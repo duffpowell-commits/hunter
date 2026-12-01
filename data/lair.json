@@ -167,8 +167,8 @@
     "camera_wide": 1.3,
     "camera_settle": 1.6,
     "lines": {
-      "first": "Same chair. Same dark. The list hasn't moved.",
-      "vesper": "Funny. The list gets shorter. The room still feels the same.",
+      "first_night": "One name off the list. Home doesn't feel any lighter.",
+      "later": "Funny. The list gets shorter. The room still feels the same.",
       "furfur": "He says the contract has more pages. He's probably right.",
       "gus": "Gus bet against the house. I work for it. Same table."
     }

@@ -594,8 +594,12 @@ var home_wait := -1.0          # seconds since arrival while the card waits; -1 
 var _home_greeted_at := -1.0
 
 
+var _home_cfg := {}
+
+
 func _start_homecoming() -> void:
 	var hc: Dictionary = GameData.load_json("lair").get("homecoming", {})
+	_home_cfg = hc
 	var rig: Node = arena.get("rig")
 	if rig != null:
 		var base: float = rig.distance
@@ -609,7 +613,7 @@ func _start_homecoming() -> void:
 func _tick_homecoming(dt: float) -> void:
 	if home_wait < 0.0:
 		return
-	var hc: Dictionary = GameData.load_json("lair").get("homecoming", {})
+	var hc: Dictionary = _home_cfg
 	home_wait += dt
 	var fox = arena.get("fox")
 	if _home_greeted_at < 0.0 and (fox == null or fox.greeted or home_wait >= float(hc.get("max_wait", 5.0))):

@@ -5,6 +5,7 @@
 - Built on #38's branch (merged onto M5 main) instead of a second ledger: the lead's call, to avoid duplicating Codex's work. #38 stays open for Duff/Vig.
 - Judgment calls: the card shows on every quiet homecoming (not on raids, Furfur or CONTINUE into the lair), because the return is the beat; BALANCE says "Not disclosed" because the game has no debt number and inventing one would be a new mechanic; Vig's sample line ("the number gets smaller") became "the list gets shorter" for the same reason; the voice line now waits for the card instead of talking over Vig. "Settled" counts trophy, eaten voice or a BRUTAL voice level.
 - Fresh-eyes on 1cf6a7f (blocker, fixed): the caged-Furfur branch came before the homecoming, so after night 3 the card never showed and the Furfur line was unreachable. Now every quiet return gets the card; caged Furfur's taunt (or the voice) plays when it closes, and Back closes it like CLOSE. Autoplay HOMECOMING CAGED / BACK PASS cover it.
+- Fresh-eyes on 07cd55d (fixed): every homecoming comes after a boss is settled (the portal opens only after EAT), so a "nothing settled" line could never show; it is now a first-night line (profile nights == 1). The full ledger counted only trophies, so after a BRUTAL Vesper it disagreed with the card; both now use `debt_ledger.gd` settled()/next_account().
 - No new Vig clip: #38 already checked, the approved model has only Survey/Walk/Run and no compatible free clip was verified. The greeting is a softer caption, not a new animation.
 
 ## 2026-11-27: Debt Ledger and presentation (Codex)

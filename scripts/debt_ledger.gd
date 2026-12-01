@@ -4,10 +4,31 @@ const UI = preload("res://scripts/ui.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const FurfurRules = preload("res://scripts/furfur_rules.gd")
 
+## The Firm's accounts in order. Shared with homecoming.gd so the card and the ledger agree.
+const BOSSES := [["vesper", "Brother Vesper", "the Pews"], ["gus", "Gus Malloy", "the Cellar Casino"]]
+
+
+## A boss counts as settled once Cain has any of his trophy (CLEAN), his voice (EAT) or a BRUTAL
+## voice level. Fresh-eyes on #42: the ledger used to count only trophies, so after a BRUTAL
+## Vesper it still named him the current account while the homecoming card said Gus.
+static func settled(p: Dictionary, id: String) -> bool:
+	return p.get("trophies", []).has(id) or p.get("voices", []).has(id) \
+		or int(p.get("voice_levels", {}).get(id, 0)) > 0
+
+
+## "Name, place" of the first unsettled boss, or "" once every account is settled.
+static func next_account(p: Dictionary) -> String:
+	for b in BOSSES:
+		if not settled(p, b[0]):
+			return "%s, %s" % [b[1], b[2]]
+	return ""
+
+
 static func entries(p: Dictionary, cfg: Dictionary) -> Array[String]:
-	var obligation := "Current account: Brother Vesper, the Pews."
-	if p.trophies.has("vesper"):
-		obligation = "Vesper’s account recorded. Consult the map room for available work."
+	var next := next_account(p)
+	var obligation := "Current account: %s." % next
+	if next.is_empty():
+		obligation = "No open account. Consult the map room for available work."
 	var pages: Array[String] = ["CAIN VANTRE\n\n" + obligation + "\n\nThe Firm spared my life. I collect its accounts for the promised freedom of my guarantor and me.\n\nNo balance has been disclosed."]
 	for clause in FurfurRules.clauses(p, cfg):
 		if clause[1]:
@@ -15,6 +36,9 @@ static func entries(p: Dictionary, cfg: Dictionary) -> Array[String]:
 	for line in FurfurRules.heard(p, cfg):
 		pages.append("FURFUR'S WORDS\n\n" + str(line))
 	var done: Array[String] = []
+	for b in BOSSES:
+		if settled(p, b[0]):
+			done.append("%s's account settled" % b[1])
 	if p.trophies.has("vesper"):
 		done.append("Vesper's collar recovered")
 	if int(p.get("hunts", 0)) > 0:
