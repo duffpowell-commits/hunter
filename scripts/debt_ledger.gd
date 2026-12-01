@@ -39,7 +39,7 @@ static func entries(p: Dictionary, cfg: Dictionary) -> Array[String]:
 	for b in BOSSES:
 		if settled(p, b[0]):
 			done.append("%s's account settled" % b[1])
-	if p.trophies.has("vesper"):
+	if p.get("trophies", []).has("vesper"):
 		done.append("Vesper's collar recovered")
 	if int(p.get("hunts", 0)) > 0:
 		done.append("Returned from a hunt")

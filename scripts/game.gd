@@ -613,6 +613,11 @@ func _start_homecoming() -> void:
 func _tick_homecoming(dt: float) -> void:
 	if home_wait < 0.0:
 		return
+	if leaving:
+		# Blitzo's review of 41335db: start_hunt inside the wait loads the next scene in the
+		# background while this one still runs; the card and the lair voice must not fire on the way out.
+		home_wait = -1.0
+		return
 	var hc: Dictionary = _home_cfg
 	home_wait += dt
 	var fox = arena.get("fox")

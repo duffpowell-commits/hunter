@@ -27,6 +27,7 @@ static func summary(p: Dictionary, furfur_cfg: Dictionary, cfg: Dictionary) -> D
 	var read := clauses.filter(func(c): return c[1]).size()
 	var rows: Array = [
 		["NEXT ACCOUNT", account],
+		# "Nobody yet." can't show in play (the portal needs EAT); it guards a hand-edited profile.
 		["SETTLED", "Nobody yet." if done.is_empty() else ", ".join(done)],
 		["CONTRACT READ", "%d of %d clauses" % [read, clauses.size()]],
 		["BALANCE", "Not disclosed."],

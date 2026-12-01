@@ -2143,9 +2143,20 @@ func _casino_checks() -> void:
 	await _click("RETURN HOME")
 	await _wait_scene("Game")
 	game = get_tree().current_scene
-	game.start_hunt("pews")
+	var lair_game: Node = game
+	_check(lair_game.home_wait >= 0.0, "HOMECOMING WAIT PASS (a quiet return starts the wait)")
+	lair_game.start_hunt("pews")         # straight out again, inside the wait (Blitzo, 41335db)
+	var leak := false
+	for i in 240:                        # the lair scene keeps running while the hunt loads
+		if not is_instance_valid(lair_game) or get_tree().current_scene != lair_game:
+			break
+		if lair_game.get_node_or_null("Homecoming") != null or lair_game.last_voice_kind == "lair":
+			leak = true
+		await _frames(1)
 	await _wait_scene("Game")
 	game = get_tree().current_scene
+	_check(not leak and game.where == "pews" and game.get_node_or_null("Homecoming") == null,
+		"HOMECOMING LEAVE PASS (heading out inside the wait: no card or lair voice on the way out)")
 	arena = game.arena
 	await _frames(6)
 	arena.encounter_started = true
