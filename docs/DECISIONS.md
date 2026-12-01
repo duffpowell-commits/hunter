@@ -1,5 +1,19 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-01: Lair homecoming (Claude, HUNTER-CREATIVE-001)
+- Scope from Vig's 07:00 creative card on the Drive board and the implementation lead's dispatch: Cain's return in three beats (Vig's greeting, a readable ledger summary with one reflective line, a close/revisit choice), presentation only.
+- Built on #38's branch (merged onto M5 main) instead of a second ledger: the lead's call, to avoid duplicating Codex's work. #38 stays open for Duff/Vig.
+- Judgment calls: the card shows on every quiet homecoming (not on raids, Furfur or CONTINUE into the lair), because the return is the beat; BALANCE says "Not disclosed" because the game has no debt number and inventing one would be a new mechanic; Vig's sample line ("the number gets smaller") became "the list gets shorter" for the same reason; the voice line now waits for the card instead of talking over Vig. "Settled" counts trophy, eaten voice or a BRUTAL voice level.
+- Fresh-eyes on 1cf6a7f (blocker, fixed): the caged-Furfur branch came before the homecoming, so after night 3 the card never showed and the Furfur line was unreachable. Now every quiet return gets the card; caged Furfur's taunt (or the voice) plays when it closes, and Back closes it like CLOSE. Autoplay HOMECOMING CAGED / BACK PASS cover it.
+- Fresh-eyes on 07cd55d (fixed): every homecoming comes after a boss is settled (the portal opens only after EAT), so a "nothing settled" line could never show; it is now a first-night line (profile nights == 1). The full ledger counted only trophies, so after a BRUTAL Vesper it disagreed with the card; both now use `debt_ledger.gd` settled()/next_account().
+- No new Vig clip: #38 already checked, the approved model has only Survey/Walk/Run and no compatible free clip was verified. The greeting is a softer caption, not a new animation.
+
+## 2026-11-27: Debt Ledger and presentation (Codex)
+- The ledger is a read-only Pause sheet, paginated and scrollable for the 720×1280 portrait canvas. It uses the existing Profile trophies, hunt count, Furfur state, contract and revealed lore rather than introducing a debt balance or quest system. No save migration is needed.
+- Intro copy names Cain, the existing bargain and Price's stated promise, without exposing Furfur's hidden clauses. The journal's first page puts the current account first. The camera is slightly wider (48° FOV, previously 45°), retains the existing fixed pitch, and captions no longer cover the idle touch labels. Existing left-handed mirroring is unchanged.
+- Vig's sanctuary uses a collision-free rug, cushion and bowl near the existing lair portal. The approved model is unchanged. Its real Survey, Walk and Run clips are the only available compatible clips; sit/sleep and an additional dedicated greeting clip remain open. No paid assets, new locations or Cellar Casino work.
+- Duff requested one PR, no merge/public release and no new blind review. Physical phone checks remain pending.
+
 ## 2026-11-27 — Cellar Casino (M5): Duff's seven-item approval
 
 - Vesper must be eaten before Casino opens; no later realm unlocks yet.

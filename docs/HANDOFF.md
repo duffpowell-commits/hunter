@@ -27,6 +27,16 @@ in every PR**, not only at the end: the log at the bottom is the running record.
     as of Nov 26).
 - Open PRs: only #12 (art generation guide, Grok's, waits on Duff). #21 and #22 merged Nov 24.
 
+## Lair homecoming pass (Dec 1, HUNTER-CREATIVE-001, Claude) — draft PR, not merged
+- Branch `claude/hunter-lair-return`: carries Codex's #38 (Debt Ledger in Pause, Vig sanctuary, portrait
+  captions) merged onto M5 main, plus the homecoming. Supersedes #38; #38 left open for Duff/Vig.
+- On a quiet return home (no raid, no Furfur): camera settles in from 1.3x wider, Vig greets Cain
+  (softer caption), then the Debt Ledger summary card opens (`scripts/homecoming.gd`): NEXT ACCOUNT,
+  SETTLED, CONTRACT READ, BALANCE "Not disclosed", one line from Cain, CLOSE THE LEDGER / READ IT AGAIN.
+  The equipped voice speaks only after the card closes. Read-only: no save, economy or rule change.
+- Data + sliders: `data/lair.json` "homecoming" (timing + the 4 lines), `lair_tuning.gd` homecoming_*.
+- **The 4 Cain lines are drafts** waiting on Duff/Vig's creative OK (PR body). Don't merge before that.
+
 ## Milestone 5 implementation checkpoint (2026-11-27)
 
 - Branch `codex/m5-cellar-casino` from `8b3a02c`; AI-nexus task T-020 (registration PR #11, lease held by Codex).
@@ -109,6 +119,8 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-01 Claude: HUNTER-CREATIVE-001 lair homecoming on `claude/hunter-lair-return` (from #38 head 1011182 + main 017a7d8; conflicts in DECISIONS/HANDOFF/run_tests kept both sides, map-sheet render taken from main then re-rendered). Homecoming card, Vig-first arrival, voice waits for the card, 1 rule test + 5 autoplay PASS lines. Draft PR; dialogue needs Duff/Vig tap.
+- 2026-11-27 Codex: presentation branch `codex/debt-ledger-presentation`: read-only Debt Ledger from Pause (existing contract, revealed Furfur lore, trophy and return/cage milestones), refreshed four-card intro, and decorative Vig sanctuary by the portal using existing primitives. No profile or run-save schema change; no new realm, economy or gameplay rules. Approved fox GLB has only Survey/Walk/Run; natural sit/sleep require compatible real clips and are not implemented. Existing greeting retained. Camera default FOV widened from 45 to 48 for portrait context; fixed pitch, wall handling and touch mechanics unchanged. Captions moved clear of idle thumb labels and touch hints increased in contrast. Final local Godot 4.7.2: `tools/test.sh` ALL PASS (86), `tools/autoplay.sh` AUTOPLAY PASS (including DEBT LEDGER, VIG SANCTUARY and FOX GREET), 720×1280 screenshots under docs/renders/, gameplay.mp4 (ignored locally) and vig_greeting.mp4 (4 s). Phone readability, left-handed touch, Safari/Android performance and animation appearance remain unverified on actual hardware.
 - 2026-11-27 Codex: M5 seven-item design approved by Duff, implemented on `codex/m5-cellar-casino`; fresh-context preflight found and prompted fixes in vault combat, save reconciliation, atomic finisher reward, voice counters and test coverage. Final local checks: 91 rule tests, full autoplay, unsigned Android and web exports passed. Exact-head reviewer found a Pews healing regression on minion-only Loaded Dice; added red-first regression test and fixed the redundant interrupt.
 - 2026-11-26 19:45 Claude: handoff refresh: free-flow (#32) and Vig (#34-35) marked merged, Pages live, #21/#22 shown merged, next steps reordered.
 - 2026-11-26 18:05 Claude: fox pet merged (PR #34); Duff named it Vig (captions + credit use it).

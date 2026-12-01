@@ -53,7 +53,7 @@ func _run() -> void:
 	# Nov 26 (8.5 pass): the cold open is the game's own story, ending on the first goal.
 	var intro: Node = get_tree().current_scene
 	var cards: Array = intro.CARDS
-	_check(cards.size() == 4 and str(cards[0][0]).begins_with("You were born") and "VESPER" in str(cards[-1][0])
+	_check(cards.size() == 4 and str(cards[0][0]).begins_with("Cain Vantre") and "VESPER" in str(cards[-1][0])
 		and str(intro.text.text) == str(cards[0][0]), "COLD OPEN PASS (%d cards, ends on the goal: Brother Vesper)" % cards.size())
 	intro.i = cards.size() - 1
 	intro._show()
@@ -616,6 +616,39 @@ func _lair_checks() -> void:
 	_check(arena.fox.greeted and arena.fox.global_position.distance_to(arena.hero.global_position) < 2.0,
 		"FOX GREET PASS (the fox runs from the lair door to greet Cain)")
 	await _shot("lair_fox_greet")
+	# Dec 1 (HUNTER-CREATIVE-001): quiet homecoming. Vig greets first, then the ledger summary opens
+	# with one line from Cain; the voice waits until the card is closed (nothing talks over the fox).
+	_check(game.get_node_or_null("Homecoming") == null and game.get_node_or_null("VoiceBox") == null,
+		"HOMECOMING QUIET PASS (no card or voice over Vig's greeting)")
+	for i in 900:
+		if game.get_node_or_null("Homecoming") != null:
+			break
+		await _frames(1)
+	var home: Node = game.get_node_or_null("Homecoming")
+	_check(home != null and _has_label("NEXT ACCOUNT") and _has_label("BALANCE") and home.find_child("CainLine", true, false) != null
+		and _find("CLOSE THE LEDGER") != null and _find("READ IT AGAIN") != null
+		and get_node("/root/Subs").showing() == "",
+		"HOMECOMING LEDGER PASS (summary, Cain's line uncovered, close/revisit choice after the greeting)")
+	await _shot("homecoming_ledger")
+	await _click("READ IT AGAIN")
+	await _frames(3)
+	_check(game.find_child("DebtLedger*", false, false) != null and game.get_node_or_null("VoiceBox") == null,
+		"HOMECOMING REVISIT PASS (READ IT AGAIN opens the full ledger; voice still waits)")
+	await _click("NEXT")
+	await _frames(3)
+	await _click("CLOSE")
+	await _frames(3)
+	_check(game.get_node_or_null("VoiceBox") != null, "HOMECOMING CLOSE PASS (closing the ledger lets the voice speak)")
+	_check(arena.has_node("VigSanctuary"), "VIG SANCTUARY PASS (decorative corner in existing lair)")
+	game.pause()
+	await _frames(3)
+	await _click("DEBT LEDGER")
+	await _frames(3)
+	_check(game.has_node("DebtLedger"), "DEBT LEDGER PASS (journal opens from pause)")
+	await _shot("debt_ledger")
+	await _click("CLOSE")
+	await _frames(3)
+	await _click("RESUME")
 	var Ex = preload("res://scripts/explainer.gd")
 	var explained: Array = Ex.LINES.keys().filter(func(id): return Ex.seen(id))
 	_check(explained.size() >= 2, "EXPLAINER PASS (first changes explained once: %s)" % [explained])
@@ -2074,6 +2107,22 @@ func _casino_checks() -> void:
 	game = get_tree().current_scene
 	_check(game.where == "lair", "CASINO RETURN PASS")
 	await _shot("casino_home")
+	# Fresh-eyes on #42: with Furfur caged the homecoming still runs; his taunt waits for the card,
+	# and Back closes it like CLOSE.
+	for i in 900:
+		if game.get_node_or_null("Homecoming") != null:
+			break
+		await _frames(1)
+	var home_line: Node = game.find_child("CainLine", true, false)
+	_check(FurfurRules.caged(profile.data) and game.get_node_or_null("Homecoming") != null and home_line != null
+		and str(home_line.text).contains(str(GameData.load_json("lair").homecoming.lines.gus))
+		and not str(game.last_voice_kind).begins_with("furfur_"),
+		"HOMECOMING CAGED PASS (Furfur caged, Gus settled: the card still opens, Gus line, taunt waits)")
+	await _shot("homecoming_caged")
+	game._go_back()
+	await _frames(3)
+	_check(game.get_node_or_null("Homecoming") == null and str(game.last_voice_kind).begins_with("furfur_"),
+		"HOMECOMING BACK PASS (Back closes the card and Furfur gets his line: %s)" % game.last_voice_kind)
 	game.start_hunt("casino")
 	await _wait_scene("Game")
 	game = get_tree().current_scene
@@ -2094,9 +2143,20 @@ func _casino_checks() -> void:
 	await _click("RETURN HOME")
 	await _wait_scene("Game")
 	game = get_tree().current_scene
-	game.start_hunt("pews")
+	var lair_game: Node = game
+	_check(lair_game.home_wait >= 0.0, "HOMECOMING WAIT PASS (a quiet return starts the wait)")
+	lair_game.start_hunt("pews")         # straight out again, inside the wait (Blitzo, 41335db)
+	var leak := false
+	for i in 240:                        # the lair scene keeps running while the hunt loads
+		if not is_instance_valid(lair_game) or get_tree().current_scene != lair_game:
+			break
+		if lair_game.get_node_or_null("Homecoming") != null or lair_game.last_voice_kind == "lair":
+			leak = true
+		await _frames(1)
 	await _wait_scene("Game")
 	game = get_tree().current_scene
+	_check(not leak and game.where == "pews" and game.get_node_or_null("Homecoming") == null,
+		"HOMECOMING LEAVE PASS (heading out inside the wait: no card or lair voice on the way out)")
 	arena = game.arena
 	await _frames(6)
 	arena.encounter_started = true
