@@ -162,7 +162,7 @@
   },
   "homecoming": {
     "_why": "Dec 1 (HUNTER-CREATIVE-001): a quiet return. Vig greets Cain first; after_greet seconds later the Debt Ledger summary opens with one line from Cain (homecoming.gd). max_wait caps the wait if the fox never reaches him. The camera starts camera_wide times further out and settles in over camera_settle seconds. Lines are drafts waiting on Duff/Vig's creative OK.",
-    "after_greet": 0.8,
+    "after_greet": 2.0,
     "max_wait": 5.0,
     "camera_wide": 1.3,
     "camera_settle": 1.6,

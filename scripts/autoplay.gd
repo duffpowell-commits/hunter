@@ -620,14 +620,15 @@ func _lair_checks() -> void:
 	# with one line from Cain; the voice waits until the card is closed (nothing talks over the fox).
 	_check(game.get_node_or_null("Homecoming") == null and game.get_node_or_null("VoiceBox") == null,
 		"HOMECOMING QUIET PASS (no card or voice over Vig's greeting)")
-	for i in 300:
+	for i in 900:
 		if game.get_node_or_null("Homecoming") != null:
 			break
 		await _frames(1)
 	var home: Node = game.get_node_or_null("Homecoming")
 	_check(home != null and _has_label("NEXT ACCOUNT") and _has_label("BALANCE") and home.find_child("CainLine", true, false) != null
-		and _find("CLOSE THE LEDGER") != null and _find("READ IT AGAIN") != null,
-		"HOMECOMING LEDGER PASS (summary, Cain's line, close/revisit choice after the greeting)")
+		and _find("CLOSE THE LEDGER") != null and _find("READ IT AGAIN") != null
+		and get_node("/root/Subs").showing() == "",
+		"HOMECOMING LEDGER PASS (summary, Cain's line uncovered, close/revisit choice after the greeting)")
 	await _shot("homecoming_ledger")
 	await _click("READ IT AGAIN")
 	await _frames(3)

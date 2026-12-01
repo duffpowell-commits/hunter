@@ -613,6 +613,7 @@ func _tick_homecoming(dt: float) -> void:
 	if not get_tree().get_nodes_in_group("sheet").is_empty():
 		speak("lair")             # something else is up (a station sheet): don't stack the card on it
 		return
+	get_node("/root/Subs").clear()   # the greeting caption sat over Cain's line on the card
 	Homecoming.open(self, func(): speak("lair"))
 
 

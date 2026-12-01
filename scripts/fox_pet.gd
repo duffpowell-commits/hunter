@@ -190,7 +190,7 @@ func _process(dt: float) -> void:
 		if state == "greet" and not greeted:
 			greeted = true
 			state = "follow"
-			_cue("[%s yips once, soft, and leans on your leg]" % pet_name())
+			_cue("[%s yips softly and leans on your leg]" % pet_name())
 
 
 ## Where the fox wants to stand: beside Cain on the screen (the camera never turns), a touch toward
