@@ -4,6 +4,7 @@
 - Scope from Vig's 07:00 creative card on the Drive board and the implementation lead's dispatch: Cain's return in three beats (Vig's greeting, a readable ledger summary with one reflective line, a close/revisit choice), presentation only.
 - Built on #38's branch (merged onto M5 main) instead of a second ledger: the lead's call, to avoid duplicating Codex's work. #38 stays open for Duff/Vig.
 - Judgment calls: the card shows on every quiet homecoming (not on raids, Furfur or CONTINUE into the lair), because the return is the beat; BALANCE says "Not disclosed" because the game has no debt number and inventing one would be a new mechanic; Vig's sample line ("the number gets smaller") became "the list gets shorter" for the same reason; the voice line now waits for the card instead of talking over Vig. "Settled" counts trophy, eaten voice or a BRUTAL voice level.
+- Fresh-eyes on 1cf6a7f (blocker, fixed): the caged-Furfur branch came before the homecoming, so after night 3 the card never showed and the Furfur line was unreachable. Now every quiet return gets the card; caged Furfur's taunt (or the voice) plays when it closes, and Back closes it like CLOSE. Autoplay HOMECOMING CAGED / BACK PASS cover it.
 - No new Vig clip: #38 already checked, the approved model has only Survey/Walk/Run and no compatible free clip was verified. The greeting is a softer caption, not a new animation.
 
 ## 2026-11-27: Debt Ledger and presentation (Codex)

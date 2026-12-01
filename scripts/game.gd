@@ -569,20 +569,27 @@ func _enter_lair() -> void:
 		arena.call("start_raid", int(arena.get("resume_wave")))     # mid-raid CONTINUE: no warning, same wave
 	elif bool(prof.data.raid_pending):
 		_raid_warning()
-	elif FurfurRules.caged(prof.data):
-		# He mocks you from the cage (DESIGN). Worse after a real loss you haven't vented.
-		furfur_says("after_fail" if int(prof.data.failures_unvented) > 0 else "home")
 	elif came_home:
-		_start_homecoming()
+		_start_homecoming()       # its card's close runs _home_voice(): Furfur's taunt if he's caged
+	else:
+		_home_voice()
+
+
+## Who talks when Cain is home and settled: caged Furfur mocks him (DESIGN; worse after a real loss
+## he hasn't vented), else the equipped voice.
+func _home_voice() -> void:
+	var prof := get_node("/root/Profile")
+	if FurfurRules.caged(prof.data):
+		furfur_says("after_fail" if int(prof.data.failures_unvented) > 0 else "home")
 	else:
 		speak("lair")
 
 
 # ---------------------------------------------------------------- homecoming (Dec 1)
 
-## A quiet homecoming (no raid, no Furfur): the camera settles in from a little wider, Vig greets
-## Cain, and only then does the Debt Ledger summary open (homecoming.gd). The equipped voice waits
-## until the card is closed, so nothing talks over the fox. Timing: data/lair.json "homecoming".
+## A quiet homecoming (no raid, no Furfur invasion; a caged Furfur waits): the camera settles in from a little wider, Vig greets
+## Cain, and only then does the Debt Ledger summary open (homecoming.gd). The voice (or caged
+## Furfur's taunt) waits until the card is closed, so nothing talks over the fox. Timing: data/lair.json "homecoming".
 var home_wait := -1.0          # seconds since arrival while the card waits; -1 = not waiting
 var _home_greeted_at := -1.0
 
@@ -611,10 +618,10 @@ func _tick_homecoming(dt: float) -> void:
 		return
 	home_wait = -1.0
 	if not get_tree().get_nodes_in_group("sheet").is_empty():
-		speak("lair")             # something else is up (a station sheet): don't stack the card on it
+		_home_voice()             # something else is up (a station sheet): don't stack the card on it
 		return
 	get_node("/root/Subs").clear()   # the greeting caption sat over Cain's line on the card
-	Homecoming.open(self, func(): speak("lair"))
+	Homecoming.open(self, _home_voice)
 
 
 # ---------------------------------------------------------------- Furfur (M4)
@@ -839,6 +846,10 @@ func _go_back() -> void:
 		arena.call("start_raid")
 	elif not sheets.is_empty() and sheets[-1] != base_sheet:
 		sheets[-1].queue_free()
+		if sheets[-1].has_meta("on_close"):    # homecoming card / its ledger: Back = CLOSE
+			var done: Callable = sheets[-1].get_meta("on_close")
+			if done.is_valid():
+				done.call()
 	elif paused and not over:
 		resume()
 	else:

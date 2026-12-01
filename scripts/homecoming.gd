@@ -58,13 +58,15 @@ static func reflection(p: Dictionary, cfg: Dictionary) -> String:
 
 
 ## The summary card. on_close runs after either choice is finished (READ IT AGAIN runs it when the
-## full ledger closes), so game.gd can let the equipped voice speak only once the card is gone.
+## full ledger closes), so game.gd lets the voice (or caged Furfur) speak only once the card is gone.
 static func open(game: Control, on_close: Callable = Callable()) -> VBoxContainer:
 	var p: Dictionary = game.get_node("/root/Profile").data
 	var cfg: Dictionary = GameData.load_json("lair").get("homecoming", {})
 	var s := summary(p, GameData.load_json("furfur"), cfg)
 	var sh := UI.sheet(game)
 	sh.get_meta("sheet").name = "Homecoming"
+	if on_close.is_valid():
+		sh.get_meta("sheet").set_meta("on_close", on_close)   # Back runs it too (game.gd _go_back)
 	var panel := sh.get_parent() as PanelContainer
 	panel.add_theme_stylebox_override("panel", Ledger.parchment())
 	sh.add_child(UI.label("HOME", 30, UI.ink()))

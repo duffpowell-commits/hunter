@@ -2107,6 +2107,22 @@ func _casino_checks() -> void:
 	game = get_tree().current_scene
 	_check(game.where == "lair", "CASINO RETURN PASS")
 	await _shot("casino_home")
+	# Fresh-eyes on #42: with Furfur caged the homecoming still runs; his taunt waits for the card,
+	# and Back closes it like CLOSE.
+	for i in 900:
+		if game.get_node_or_null("Homecoming") != null:
+			break
+		await _frames(1)
+	var home_line: Node = game.find_child("CainLine", true, false)
+	_check(FurfurRules.caged(profile.data) and game.get_node_or_null("Homecoming") != null and home_line != null
+		and str(home_line.text).contains(str(GameData.load_json("lair").homecoming.lines.gus))
+		and not str(game.last_voice_kind).begins_with("furfur_"),
+		"HOMECOMING CAGED PASS (Furfur caged, Gus settled: the card still opens, Gus line, taunt waits)")
+	await _shot("homecoming_caged")
+	game._go_back()
+	await _frames(3)
+	_check(game.get_node_or_null("Homecoming") == null and str(game.last_voice_kind).begins_with("furfur_"),
+		"HOMECOMING BACK PASS (Back closes the card and Furfur gets his line: %s)" % game.last_voice_kind)
 	game.start_hunt("casino")
 	await _wait_scene("Game")
 	game = get_tree().current_scene

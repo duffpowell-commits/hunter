@@ -43,6 +43,8 @@ static func open(game: Control, page := 0, on_close: Callable = Callable()) -> V
 	var pages := entries(game.get_node("/root/Profile").data, GameData.load_json("furfur"))
 	var sh := UI.sheet(game)
 	sh.get_meta("sheet").name = "DebtLedger"
+	if on_close.is_valid():
+		sh.get_meta("sheet").set_meta("on_close", on_close)   # Back runs it too (game.gd _go_back)
 	var panel := sh.get_parent() as PanelContainer
 	panel.add_theme_stylebox_override("panel", parchment())
 	sh.add_child(UI.label("DEBT LEDGER", 30, UI.ink()))
