@@ -24,11 +24,8 @@ static func entries(p: Dictionary, cfg: Dictionary) -> Array[String]:
 	pages.append("MILESTONES\n\n" + ("No milestones recorded yet." if done.is_empty() else "\n\n".join(done)))
 	return pages
 
-static func open(game: Control, page := 0) -> VBoxContainer:
-	var pages := entries(game.get_node("/root/Profile").data, GameData.load_json("furfur"))
-	var sh := UI.sheet(game)
-	sh.get_meta("sheet").name = "DebtLedger"
-	var panel := sh.get_parent() as PanelContainer
+## The ledger's dark parchment panel (also used by homecoming.gd).
+static func parchment() -> StyleBoxFlat:
 	var parchment := StyleBoxFlat.new()
 	parchment.bg_color = Color.BLACK if UI.contrast() else Color("282019")
 	parchment.border_color = Color.WHITE if UI.contrast() else Color("a38a55")
@@ -38,7 +35,16 @@ static func open(game: Control, page := 0) -> VBoxContainer:
 	parchment.content_margin_right = 24
 	parchment.content_margin_top = 24
 	parchment.content_margin_bottom = 24
-	panel.add_theme_stylebox_override("panel", parchment)
+	return parchment
+
+
+## on_close (optional) runs when the reader taps CLOSE, whichever page they are on.
+static func open(game: Control, page := 0, on_close: Callable = Callable()) -> VBoxContainer:
+	var pages := entries(game.get_node("/root/Profile").data, GameData.load_json("furfur"))
+	var sh := UI.sheet(game)
+	sh.get_meta("sheet").name = "DebtLedger"
+	var panel := sh.get_parent() as PanelContainer
+	panel.add_theme_stylebox_override("panel", parchment())
 	sh.add_child(UI.label("DEBT LEDGER", 30, UI.ink()))
 	sh.add_child(UI.label("PRICE & PARTNERS  •  %02d / %02d" % [page + 1, pages.size()], 16, UI.ink()))
 	var body := UI.label(pages[page], 22)
@@ -51,13 +57,16 @@ static func open(game: Control, page := 0) -> VBoxContainer:
 	sh.add_child(scroll)
 	var nav := HBoxContainer.new()
 	sh.add_child(nav)
-	var prev := UI.button("PREVIOUS", func(): UI.close_sheet(sh); open(game, page - 1))
-	var nxt := UI.button("NEXT", func(): UI.close_sheet(sh); open(game, page + 1))
+	var prev := UI.button("PREVIOUS", func(): UI.close_sheet(sh); open(game, page - 1, on_close))
+	var nxt := UI.button("NEXT", func(): UI.close_sheet(sh); open(game, page + 1, on_close))
 	for b in [prev, nxt]:
 		b.add_theme_font_size_override("font_size", UI.font_size(18))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nav.add_child(b)
 	prev.disabled = page == 0
 	nxt.disabled = page == pages.size() - 1
-	sh.add_child(UI.button("CLOSE", func(): UI.close_sheet(sh)))
+	sh.add_child(UI.button("CLOSE", func():
+		UI.close_sheet(sh)
+		if on_close.is_valid():
+			on_close.call()))
 	return sh

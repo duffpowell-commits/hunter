@@ -25,6 +25,7 @@ const LairRules = preload("res://scripts/lair_rules.gd")
 const FurfurRules = preload("res://scripts/furfur_rules.gd")
 const LairSheets = preload("res://scripts/lair_sheets.gd")
 const VoiceBox = preload("res://scripts/voice_box.gd")
+const Homecoming = preload("res://scripts/homecoming.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const VirtualStick = preload("res://scripts/virtual_stick.gd")
 const SwipePad = preload("res://scripts/swipe_pad.gd")
@@ -385,6 +386,7 @@ func _sight() -> void:
 func _process(_dt: float) -> void:
 	if paused or over or arena == null:
 		return
+	_tick_homecoming(_dt)
 	arena.stick = stick.vec if stick != null else Vector2.ZERO
 	if pad != null:                  # live TUNE sliders reach the pad every frame
 		pad.hold_time = arena.hold_time
@@ -550,6 +552,7 @@ func _enter_lair() -> void:
 	var prof := get_node("/root/Profile")
 	var lair := GameData.load_json("lair")
 	var perk := LairRules.perks(prof.data, GameData.load_json("trophies"))
+	var came_home := arrived
 	if arrived:
 		arrived = false
 		var r := LairRules.arrive_home(prof.data, lair, perk)
@@ -569,8 +572,48 @@ func _enter_lair() -> void:
 	elif FurfurRules.caged(prof.data):
 		# He mocks you from the cage (DESIGN). Worse after a real loss you haven't vented.
 		furfur_says("after_fail" if int(prof.data.failures_unvented) > 0 else "home")
+	elif came_home:
+		_start_homecoming()
 	else:
 		speak("lair")
+
+
+# ---------------------------------------------------------------- homecoming (Dec 1)
+
+## A quiet homecoming (no raid, no Furfur): the camera settles in from a little wider, Vig greets
+## Cain, and only then does the Debt Ledger summary open (homecoming.gd). The equipped voice waits
+## until the card is closed, so nothing talks over the fox. Timing: data/lair.json "homecoming".
+var home_wait := -1.0          # seconds since arrival while the card waits; -1 = not waiting
+var _home_greeted_at := -1.0
+
+
+func _start_homecoming() -> void:
+	var hc: Dictionary = GameData.load_json("lair").get("homecoming", {})
+	var rig: Node = arena.get("rig")
+	if rig != null:
+		var base: float = rig.distance
+		rig.distance = base * float(hc.get("camera_wide", 1.3))
+		create_tween().tween_property(rig, "distance", base, float(hc.get("camera_settle", 1.6))) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	home_wait = 0.0
+	_home_greeted_at = -1.0
+
+
+func _tick_homecoming(dt: float) -> void:
+	if home_wait < 0.0:
+		return
+	var hc: Dictionary = GameData.load_json("lair").get("homecoming", {})
+	home_wait += dt
+	var fox = arena.get("fox")
+	if _home_greeted_at < 0.0 and (fox == null or fox.greeted or home_wait >= float(hc.get("max_wait", 5.0))):
+		_home_greeted_at = home_wait
+	if _home_greeted_at < 0.0 or home_wait - _home_greeted_at < float(hc.get("after_greet", 0.8)):
+		return
+	home_wait = -1.0
+	if not get_tree().get_nodes_in_group("sheet").is_empty():
+		speak("lair")             # something else is up (a station sheet): don't stack the card on it
+		return
+	Homecoming.open(self, func(): speak("lair"))
 
 
 # ---------------------------------------------------------------- Furfur (M4)

@@ -2028,3 +2028,32 @@ func test_gus_dice_minion_does_not_break_vesper_heal() -> void:
 	check(a._boss_move == "laying_of_hands" and a.heals_broken == 0, "a minion-only hit must not interrupt Vesper's prayer")
 	a.queue_free()
 	await process_frame
+
+
+## Dec 1 (HUNTER-CREATIVE-001): the homecoming card reads the profile and never writes it; the
+## next account, settled names and Cain's line follow what he has actually done.
+func test_homecoming_summary() -> void:
+	var hc = preload("res://scripts/homecoming.gd")
+	var p := preload("res://scripts/lair_rules.gd").blank()
+	var fcfg := GameData.load_json("furfur")
+	var cfg: Dictionary = GameData.load_json("lair").homecoming
+	var before := p.duplicate(true)
+	var s: Dictionary = hc.summary(p, fcfg, cfg)
+	check(p == before, "homecoming never writes profile")
+	check(s.rows[0][1].begins_with("Brother Vesper") and s.rows[1][1] == "Nobody yet.", "fresh: Vesper is next, nothing settled")
+	check(s.line == cfg.lines.first, "fresh: first line")
+	check(s.rows.size() == 4 and s.rows[3][1] == "Not disclosed.", "no debt number is invented")
+	p.voice_levels["vesper"] = 1                 # BRUTAL counts as settled
+	s = hc.summary(p, fcfg, cfg)
+	check(s.rows[0][1].begins_with("Gus Malloy") and s.rows[1][1] == "Brother Vesper", "after Vesper: Gus is next")
+	check(s.line == cfg.lines.vesper, "after Vesper: the 'list gets shorter' line")
+	p.furfur = "caged"
+	check(hc.summary(p, fcfg, cfg).line == cfg.lines.furfur, "Furfur caged: his line")
+	p.trophies.append("gus")
+	s = hc.summary(p, fcfg, cfg)
+	check(s.rows[0][1].begins_with("None open") and s.line == cfg.lines.gus, "after Gus: no open account, Gus line")
+	var read0 := int(str(s.rows[2][1]).get_slice(" ", 0))
+	p.clauses_read = 1
+	check(int(str(hc.summary(p, fcfg, cfg).rows[2][1]).get_slice(" ", 0)) == read0 + 1, "contract count follows clauses read")
+	for k in ["first", "vesper", "furfur", "gus"]:
+		check(str(cfg.lines[k]).length() <= 70, "line '%s' fits one or two portrait lines" % k)

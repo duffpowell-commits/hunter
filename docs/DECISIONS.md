@@ -1,5 +1,11 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-01: Lair homecoming (Claude, HUNTER-CREATIVE-001)
+- Scope from Vig's 07:00 creative card on the Drive board and the implementation lead's dispatch: Cain's return in three beats (Vig's greeting, a readable ledger summary with one reflective line, a close/revisit choice), presentation only.
+- Built on #38's branch (merged onto M5 main) instead of a second ledger: the lead's call, to avoid duplicating Codex's work. #38 stays open for Duff/Vig.
+- Judgment calls: the card shows on every quiet homecoming (not on raids, Furfur or CONTINUE into the lair), because the return is the beat; BALANCE says "Not disclosed" because the game has no debt number and inventing one would be a new mechanic; Vig's sample line ("the number gets smaller") became "the list gets shorter" for the same reason; the voice line now waits for the card instead of talking over Vig. "Settled" counts trophy, eaten voice or a BRUTAL voice level.
+- No new Vig clip: #38 already checked, the approved model has only Survey/Walk/Run and no compatible free clip was verified. The greeting is a softer caption, not a new animation.
+
 ## 2026-11-27: Debt Ledger and presentation (Codex)
 - The ledger is a read-only Pause sheet, paginated and scrollable for the 720×1280 portrait canvas. It uses the existing Profile trophies, hunt count, Furfur state, contract and revealed lore rather than introducing a debt balance or quest system. No save migration is needed.
 - Intro copy names Cain, the existing bargain and Price's stated promise, without exposing Furfur's hidden clauses. The journal's first page puts the current account first. The camera is slightly wider (48° FOV, previously 45°), retains the existing fixed pitch, and captions no longer cover the idle touch labels. Existing left-handed mirroring is unchanged.

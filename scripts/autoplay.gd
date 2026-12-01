@@ -616,6 +616,28 @@ func _lair_checks() -> void:
 	_check(arena.fox.greeted and arena.fox.global_position.distance_to(arena.hero.global_position) < 2.0,
 		"FOX GREET PASS (the fox runs from the lair door to greet Cain)")
 	await _shot("lair_fox_greet")
+	# Dec 1 (HUNTER-CREATIVE-001): quiet homecoming. Vig greets first, then the ledger summary opens
+	# with one line from Cain; the voice waits until the card is closed (nothing talks over the fox).
+	_check(game.get_node_or_null("Homecoming") == null and game.get_node_or_null("VoiceBox") == null,
+		"HOMECOMING QUIET PASS (no card or voice over Vig's greeting)")
+	for i in 300:
+		if game.get_node_or_null("Homecoming") != null:
+			break
+		await _frames(1)
+	var home: Node = game.get_node_or_null("Homecoming")
+	_check(home != null and _has_label("NEXT ACCOUNT") and _has_label("BALANCE") and home.find_child("CainLine", true, false) != null
+		and _find("CLOSE THE LEDGER") != null and _find("READ IT AGAIN") != null,
+		"HOMECOMING LEDGER PASS (summary, Cain's line, close/revisit choice after the greeting)")
+	await _shot("homecoming_ledger")
+	await _click("READ IT AGAIN")
+	await _frames(3)
+	_check(game.find_child("DebtLedger*", false, false) != null and game.get_node_or_null("VoiceBox") == null,
+		"HOMECOMING REVISIT PASS (READ IT AGAIN opens the full ledger; voice still waits)")
+	await _click("NEXT")
+	await _frames(3)
+	await _click("CLOSE")
+	await _frames(3)
+	_check(game.get_node_or_null("VoiceBox") != null, "HOMECOMING CLOSE PASS (closing the ledger lets the voice speak)")
 	_check(arena.has_node("VigSanctuary"), "VIG SANCTUARY PASS (decorative corner in existing lair)")
 	game.pause()
 	await _frames(3)
