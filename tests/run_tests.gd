@@ -1820,13 +1820,16 @@ func test_fox_pet_follows_and_sees() -> void:
 	check(is_equal_approx(fox.eye_glow(), idle_glow), "SIGHT off closes it")
 	fox.yipped = true
 	var d0: float = fox.global_position.distance_to(a.hero.global_position)
-	a.hero.global_position += Vector3(5.0, 0, 0)
+	# 8 m, not 5 (Dec 1): if the fox stood on Cain's right, it switches to his left as he passes, so
+	# its spot is 2 x follow distance nearer; at 5 m that fell under run_at (3 m) and it walked
+	# (flaky "clip Walk"). 8 m stays far behind from either side and under catch_up_at (12 m).
+	a.hero.global_position += Vector3(8.0, 0, 0)
 	fox._process(0.1)
 	check(fox.clip == "Run" and fox.speed > fox.cfg().walk_speed, "far behind: it runs (clip %s)" % fox.clip)
 	for i in 40:
 		fox._process(0.1)
 	var d1: float = fox.global_position.distance_to(a.hero.global_position)
-	check(d1 < d0 + 5.0 - 2.0 and d1 < fox.follow_distance() + 0.5, "it catches up (%.1f m)" % d1)
+	check(d1 < d0 + 8.0 - 2.0 and d1 < fox.follow_distance() + 0.5, "it catches up (%.1f m)" % d1)
 	check(fox.clip == "Survey", "caught up: it idles")
 	a.hero.global_position += Vector3(1.2, 0, 0)
 	a.sneak = true

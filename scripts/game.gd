@@ -607,7 +607,7 @@ func _tick_homecoming(dt: float) -> void:
 	var fox = arena.get("fox")
 	if _home_greeted_at < 0.0 and (fox == null or fox.greeted or home_wait >= float(hc.get("max_wait", 5.0))):
 		_home_greeted_at = home_wait
-	if _home_greeted_at < 0.0 or home_wait - _home_greeted_at < float(hc.get("after_greet", 0.8)):
+	if _home_greeted_at < 0.0 or home_wait - _home_greeted_at < float(hc.get("after_greet", 2.0)):
 		return
 	home_wait = -1.0
 	if not get_tree().get_nodes_in_group("sheet").is_empty():
