@@ -1,0 +1,41 @@
+# tools/proto_cain_forms.sh evidence (HUNTER-RIG-001), 2026-12-03 on 4.7.2.stable.official.ed1daf0bf, xvfb + llvmpipe software GL (not a phone)
+CAIN RULES PASS
+PASS CAIN LAYERS 60 fps: fastest layer 4.50/s (halo; cap 5/s), peak form 3.00, back to rest true
+PASS CAIN LAYERS 20 fps: fastest layer 4.42/s (halo; cap 5/s), peak form 3.00, back to rest true
+PASS CAIN TRANSITION live 1->4->1: peak 3.00, biggest frame step 0.083 (cap 0.140), end 0.000
+SHOT form1_human 720x1280
+SHOT mid_1to2 720x1280
+SHOT form2_transition 720x1280
+SHOT mid_2to3 720x1280
+SHOT form3_true_demon 720x1280
+SHOT mid_3to4 720x1280
+SHOT form4_emotional_break 720x1280
+PASS CAIN CLIP form 2 idle: horn clearance 0.116 m (closest neck t=0.92), hair-to-collar 0.086 m
+PASS CAIN CLIP form 2 walk: horn clearance 0.108 m (closest neck t=0.92), hair-to-collar 0.072 m
+PASS CAIN CAMERA form 2: 66 points, nearest 6.82 m in front (near plane 0.05), 0 off screen
+PASS CAIN CLIP form 3 idle: horn clearance 0.325 m (closest neck t=0.25), hair-to-collar 99.000 m
+PASS CAIN CLIP form 3 walk: horn clearance 0.326 m (closest neck t=0.25), hair-to-collar 99.000 m
+PASS CAIN CAMERA form 3: 220 points, nearest 6.49 m in front (near plane 0.05), 0 off screen
+PASS CAIN CLIP form 4 idle: horn clearance 0.432 m (closest neck t=0.25), hair-to-collar 99.000 m
+PASS CAIN CLIP form 4 walk: horn clearance 0.418 m (closest neck t=0.25), hair-to-collar 99.000 m
+PASS CAIN CAMERA form 4: 360 points, nearest 5.53 m in front (near plane 0.05), 0 off screen
+SHOT clip_walk_form2 720x1280
+SHOT closeup_form1 720x1280
+SHOT closeup_form2 720x1280
+SHOT closeup_form3 720x1280
+SHOT closeup_form4 720x1280
+SHOT form1_shadow_horns 720x1280
+CAIN PERF BASELINE (horns, leaves, rings hidden): draws 50, triangles 85316, frame 46.8 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
+CAIN PERF form 1 (HUMAN): draws 57, triangles 88704, frame 53.2 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
+CAIN PERF form 2 (TRANSITION): draws 62, triangles 90588, frame 50.9 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
+CAIN PERF form 3 (TRUE DEMON): draws 86, triangles 101274, frame 49.6 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
+CAIN PERF form 4 (EMOTIONAL BREAK): draws 87, triangles 102724, frame 50.8 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
+SHOT tutorial_card 720x1280
+PASS CAIN TUTORIAL card open, hold button 190x190 (>= 72)
+SHOT hud_holding 720x1280
+PASS CAIN HOLD stress rose to 1.00 while held, fell to 0.00 after release
+PASS CAIN SAVES no save/profile written (new user files: [])
+CAIN FORMS PASS
+# repo suites on the same tree:
+tools/test.sh -> ALL PASS (91) / TESTS PASS
+tools/autoplay.sh -> 180 lines containing ' PASS', 0 containing 'FAIL', last: AUTOPLAY PASS
