@@ -11,8 +11,12 @@ extends Node
 ##      arcs, talons rooting into the floor.
 ##   4 EMOTIONAL BREAK: a huge faceless mass of feather/blade strands, many maws and eyes, concentric
 ##      gold rings; the man barely readable.
-## Everything is free and procedural: baked vertex colours + shaders + MultiMesh "leaves" parented to
-## bones (blades, eyes, maws, hair use one strip mesh). No paid assets, no new model files.
+## v5 refinement (Dec 3): the human guise is a modelled mesh, assets/models/cain_v5.glb (built in
+## Blender by tools/blender/build_cain_v5.py; free, original face). It is skinned to the SAME
+## skeleton node the clips, foot IK and look-at drive: only the mannequin's surface is swapped.
+## Its face has shape keys "strained" and "grin"; the bomber has real collar, cuffs, hem and pocket.
+## The demon layers stay procedural: shaders + MultiMesh "leaves" parented to bones (feathers, bark
+## strands, eyes, maws). No paid assets, no generated images.
 ##   var rig := CainRig.new(); add_child(rig); rig.setup(hero); rig.set_form(1.5)
 
 const Rules = preload("res://scripts/proto/cain_forms_rules.gd")
@@ -25,17 +29,29 @@ const RING = preload("res://shaders/proto/cain_ring.gdshader")
 const OUTLINE = preload("res://shaders/outline.gdshader")
 
 ## Outfit zones (CUSTOM0.w in the body shader) and their colours, from the v5 sheet.
-enum Zone { SKIN, HAIR, JACKET, RIB, TEE, JEANS, SNEAKER, SOLE, ZIP }
+enum Zone { SKIN, HAIR, JACKET, RIB, TEE, JEANS, SNEAKER, SOLE, ZIP, EYE, MOUTH, TEETH, BROW, PUPIL, LIP, SCLERA }
+const MODEL := "res://assets/models/cain_v5.glb"
+const BLEND_STRAINED := "strained"
+const BLEND_GRIN := "grin"
 const ZONE_COLOR := {
 	Zone.SKIN: Color("b58f79"), Zone.HAIR: Color("2c201a"), Zone.JACKET: Color("4a3529"),
 	Zone.RIB: Color("30241e"), Zone.TEE: Color("5e5954"), Zone.JEANS: Color("323743"),
 	Zone.SNEAKER: Color("66544a"), Zone.SOLE: Color("aaa290"), Zone.ZIP: Color("a07c3c"),
+	Zone.EYE: Color("d48a26"), Zone.MOUTH: Color("2a0c0e"), Zone.TEETH: Color("e0d6bc"),
+	Zone.BROW: Color("221a15"), Zone.PUPIL: Color("070606"), Zone.LIP: Color("9a7268"),
+	Zone.SCLERA: Color("d6cbb8"),
 }
-enum Kind { BLADE, EYE, MAW, HAIR }
+enum Kind { BLADE, EYE, MAW, HAIR, BARK }   # BLADE is drawn as a dark feather (v5 refinement)
 const HORN_ROOT := Vector3(0.062, 1.765, 0.02)   # skeleton space, inside the hair (his left; x flips)
 const HORN_TILT := 0.32                          # radians the horn plane leans outward
+## Gold arcs (v5 refinement: restrained, thin, partial): [most of the circle shown, radius at the
+## demon, radius at the break]. Three, the last tilted like an orbit.
+const RING_SIZES := [[0.42, 0.22, 0.75], [0.30, 0.28, 1.05], [0.24, 0.32, 0.6]]
 
 var hero: Node3D                 # the Character3D being dressed
+var modelled := true             # false = the old recoloured mannequin (kept for A/B renders)
+var face: MeshInstance3D         # the modelled Cain mesh (null when not modelled)
+var expression := ""             # "" = follow the form; "neutral" / "strained" / "grin" pins it
 var cfg := Rules.DEFAULTS.duplicate()
 var form := -1.0
 var lay := {}
@@ -53,8 +69,11 @@ var _spin := 0.0
 var _frames := {}
 
 
-func setup(h: Node3D) -> void:
+func setup(h: Node3D, use_model := true) -> void:
 	hero = h
+	modelled = use_model
+	if modelled:
+		_wear_model()
 	_bake_outfit()
 	_build_horns()
 	_build_leaves()
@@ -79,19 +98,20 @@ func set_form(f: float) -> void:
 	body_mat.set_shader_parameter("crack", lay.crack)
 	body_mat.set_shader_parameter("bark", lay.bark)
 	body_mat.set_shader_parameter("hair", lay.hair)
-	body_mat.set_shader_parameter("rim_strength", 1.2 * lay.rim)
+	body_mat.set_shader_parameter("rim_strength", (1.2 - 0.75 * float(lay.bark)) * lay.rim)   # v5: the demon gets a quiet rim, not a gold outline
 	for i in horn_nodes.size():
 		var pair: Array = horn_nodes[i]
 		for j in 2:
 			var m: ShaderMaterial = (pair[j] as MeshInstance3D).material_override
-			m.set_shader_parameter("grow", lay.horn if j == 0 else maxf(lay.horn, lay.horn_shadow))
+			var g: float = lay.horn if j == 0 else maxf(lay.horn, lay.horn_shadow)
+			m.set_shader_parameter("grow", g)
+			(pair[j] as MeshInstance3D).visible = g > 0.001     # a clean shadow at rest: nothing cast
 			m.set_shader_parameter("sweep", lay.sweep)
 			m.set_shader_parameter("scale_len", horn_len_scale)
 			if m.next_pass != null:
 				m.next_pass.set_shader_parameter("grow", lay.horn)
 				m.next_pass.set_shader_parameter("sweep", lay.sweep)
 				m.next_pass.set_shader_parameter("scale_len", horn_len_scale)
-		(pair[0] as MeshInstance3D).visible = lay.horn > 0.001
 	for m in horn_mats:
 		(m as ShaderMaterial).set_shader_parameter("gilt", lay.bark)
 	leaf_mat.set_shader_parameter("form", f)
@@ -99,20 +119,74 @@ func set_form(f: float) -> void:
 		var span: Vector2 = (leaves[bone] as Node).get_meta("span")
 		(leaves[bone] as Node3D).visible = f > span.x and f < span.y
 	leaf_mat.set_shader_parameter("eye_glow", 0.25 + 0.75 * lay.crack)
+	body_mat.set_shader_parameter("eye_glow", 0.15 + 0.9 * lay.crack)
 	var sx := 1.0 - 0.07 * float(lay.stretch) + 0.12 * float(lay.mass)
 	var sy := 1.0 + 0.13 * float(lay.stretch) + 0.08 * float(lay.mass)
 	hero.model.scale = Vector3(sx, sy, sx)
+	_set_face()
 	posture.hunch = lay.hunch
 	posture.look_up = lay.grin * (1.0 - float(lay.maw))
 	posture.slump = lay.mass
 	for r in rings:
 		var mi: MeshInstance3D = r[0]
-		var a: float = float(lay.halo) * lerpf(0.55, 1.0, lay.mass)
+		var a: float = float(lay.halo) * lerpf(0.55, 1.0, lay.mass) * float(r[4])
 		mi.visible = a > 0.001
 		(r[1] as ShaderMaterial).set_shader_parameter("arc", a)
 		var rad: float = lerpf(r[2], r[3], lay.mass)
 		mi.scale = Vector3.ONE * rad
 		mi.position = Vector3(0, lerpf(1.80, 1.25, lay.mass), lerpf(-0.10, -0.05, lay.mass))
+
+
+# ---------------------------------------------------------------- the modelled v5 mesh
+
+## Puts cain_v5.glb's mesh on the hero's own skeleton and hides the mannequin's. Bind poses are
+## rebuilt by bone NAME from that skeleton's rest, so the clips, foot IK and look-at drive it
+## exactly as they drive the mannequin (the GLB's rest matches it to 1e-6 m; tests check).
+func _wear_model() -> void:
+	var src: Node = (load(MODEL) as PackedScene).instantiate()
+	var smi: MeshInstance3D = src.find_children("*", "MeshInstance3D", true, false)[0]
+	var sk: Skeleton3D = hero.skeleton
+	var old: MeshInstance3D = null
+	for node in hero.model.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.skin != null:
+			mi.visible = false
+			mi.set_meta("cain_hidden", true)
+			old = mi
+	face = MeshInstance3D.new()
+	face.name = "CainV5"
+	face.mesh = smi.mesh
+	var skin := Skin.new()
+	for i in smi.skin.get_bind_count():
+		var bn := String(smi.skin.get_bind_name(i))
+		var bi := sk.find_bone(bn)
+		skin.add_named_bind(bn, sk.get_bone_global_rest(bi).affine_inverse() if bi >= 0 else Transform3D.IDENTITY)
+	face.skin = skin
+	face.layers = old.layers if old != null else 1
+	(old.get_parent() if old != null else sk).add_child(face)
+	face.transform = old.transform if old != null else Transform3D.IDENTITY
+	face.skeleton = face.get_path_to(sk)
+	src.free()
+
+
+## The face's shape keys: follows the form (strain, then the grin) unless `expression` pins one.
+func _set_face() -> void:
+	if face == null:
+		return
+	var st: float = lay.get("strain", 0.0)
+	var gr: float = lay.get("face_grin", 0.0)
+	match expression:
+		"neutral":
+			st = 0.0
+			gr = 0.0
+		"strained":
+			st = 1.0
+			gr = 0.0
+		"grin":
+			st = 0.0
+			gr = 1.0
+	face.set_blend_shape_value(face.find_blend_shape_by_name(BLEND_STRAINED), st)
+	face.set_blend_shape_value(face.find_blend_shape_by_name(BLEND_GRIN), gr)
 
 
 # ---------------------------------------------------------------- outfit (human guise)
@@ -129,11 +203,16 @@ func _bake_outfit() -> void:
 	body_mat.next_pass = ink
 	for node in hero.model.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
-		if mi.skin == null:
+		if mi.skin == null or mi.has_meta("cain_hidden"):
 			continue
 		var am := ArrayMesh.new()
+		var from_model := mi == face
+		for b in mi.mesh.get_blend_shape_count():
+			am.add_blend_shape(mi.mesh.get_blend_shape_name(b))
+		am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
 		for s in mi.mesh.get_surface_count():
 			var arr: Array = mi.mesh.surface_get_arrays(s)
+			var src_cols = arr[Mesh.ARRAY_COLOR]
 			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 			var weights: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
@@ -149,7 +228,8 @@ func _bake_outfit() -> void:
 						best = k
 				var bone := mi.skin.get_bind_name(bones[v * per + best])
 				var p := verts[v]
-				var z := zone_of(p, bone)
+				# The modelled mesh carries its zone in vertex colour red (zone / 15, from Blender).
+				var z := int(round((src_cols as PackedColorArray)[v].r * 15.0)) if from_model else zone_of(p, bone)
 				cols[v] = _wear(ZONE_COLOR[z], p, z)
 				custom[v * 4] = p.x
 				custom[v * 4 + 1] = p.y
@@ -157,7 +237,7 @@ func _bake_outfit() -> void:
 				custom[v * 4 + 3] = float(z)
 			arr[Mesh.ARRAY_COLOR] = cols
 			arr[Mesh.ARRAY_CUSTOM0] = custom
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {},
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, mi.mesh.surface_get_blend_shape_arrays(s), {},
 				Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		mi.mesh = am
 		for s in am.get_surface_count():
@@ -322,7 +402,7 @@ func _build_leaves() -> void:
 	leaf_mat = ShaderMaterial.new()
 	leaf_mat.shader = LEAF
 	var mesh := _leaf_mesh(10)
-	leaf_specs = leaf_layout()
+	leaf_specs = leaf_layout(modelled)
 	for bone in leaf_specs:
 		var list: Array = leaf_specs[bone]
 		var mm := MultiMesh.new()
@@ -394,11 +474,12 @@ static func _leaf(p: Vector3, dir: Vector3, face: Vector3, length: float, width:
 
 ## Every blade, eye, maw and hair lock, by the bone it rides on. Deterministic (fixed seed), all in
 ## skeleton bind-pose space. Thresholds are form values: when each one starts to grow in.
-static func leaf_layout() -> Dictionary:
+## modelled = true: the v5 mesh already has hair, eyes and a mouth, so those leaves are left out.
+static func leaf_layout(modelled := true) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var L := {}
-	# --- Head: hair (human), human eyes, grin -> maw, crown spikes, forehead eyes.
+	# --- Head: hair + eyes (mannequin fallback only), the face maw, swept crown feathers, brow eyes.
 	var head := []
 	var hc := Vector3(0, 1.70, -0.005)
 	for i in 22:
@@ -408,69 +489,87 @@ static func leaf_layout() -> Dictionary:
 		if out.z > 0.5 and out.y < 0.7:
 			out = (out + Vector3(0, 0.9, -0.2)).normalized()      # keep the face clear
 		var root := hc + out * 0.092
-		# Flow back and down along the scalp, lifted a little for volume: dark wavy hair, not spikes.
 		var flow := Vector3(sin(a) * 0.35, -0.3, -0.8)
 		flow = (flow - out * flow.dot(out)).normalized() + out * 0.18
-		head.append(_leaf(root, flow, out, rng.randf_range(0.08, 0.11), rng.randf_range(0.075, 0.1),
-			Kind.HAIR, -1.0, 1.5, rng.randf_range(0.5, 1.1) * (1.0 if i % 2 == 0 else -1.0), 0.06, rng.randf()))
+		var lk := _leaf(root, flow, out, rng.randf_range(0.08, 0.11), rng.randf_range(0.075, 0.1),
+			Kind.HAIR, -1.0, 1.5, rng.randf_range(0.5, 1.1) * (1.0 if i % 2 == 0 else -1.0), 0.06, rng.randf())
+		if not modelled:
+			head.append(lk)
 	for sx: float in [-1.0, 1.0]:
-		head.append(_leaf(Vector3(sx * 0.052, 1.705, 0.097), Vector3(-sx, 0, 0), Vector3(0, 0, 1), 0.038,
-			0.022, Kind.EYE, -1.0))
-		head.append(_leaf(Vector3(sx * 0.03, 1.74, 0.105), Vector3(0, 1, 0.2), Vector3(0, 0, 1), 0.05,
-			0.045, Kind.EYE, 1.65, 0.0, 0.0, 0.0, 0.0))
-	head.append(_leaf(Vector3(0.055, 1.632, 0.104), Vector3(-1, 0.05, 0), Vector3(0, 0, 1), 0.11, 0.03,
-		Kind.MAW, 0.55, 1.75))                                        # the too-wide grin
+		if not modelled:
+			head.append(_leaf(Vector3(sx * 0.052, 1.705, 0.097), Vector3(-sx, 0, 0), Vector3(0, 0, 1), 0.038,
+				0.022, Kind.EYE, -1.0))
+	if not modelled:
+		head.append(_leaf(Vector3(0.055, 1.632, 0.104), Vector3(-1, 0.05, 0), Vector3(0, 0, 1), 0.11, 0.03,
+			Kind.MAW, 0.55, 1.75))                                    # the too-wide grin (the model has its own)
 	head.append(_leaf(Vector3(0, 1.585, 0.112), Vector3(0, 1, 0.15), Vector3(0, 0, 1), 0.15, 0.12,
 		Kind.MAW, 1.35))                                              # the face becomes a maw
-	for i in 7:
-		var a := lerpf(-1.3, 1.3, float(i) / 6.0)
-		var d := Vector3(sin(a) * 0.8, 1.0, -0.5 - cos(a) * 0.2).normalized()
-		head.append(_leaf(Vector3(sin(a) * 0.06, 1.77, -0.02), d, Vector3(cos(a), 0, 0.3), 0.18, 0.07,
-			Kind.BLADE, 1.5 + float(i % 3) * 0.08, 0.0, -1.2, 0.08, rng.randf()))
+	# Crown: feathers laid back over the skull like a swept mane (not spikes), bark strands beneath.
+	var crown := []
+	for i in 9:
+		var a := lerpf(-1.2, 1.2, float(i) / 8.0)
+		var d := Vector3(sin(a) * 0.45, 0.55, -1.0).normalized()
+		var root := Vector3(sin(a) * 0.06, 1.79 - absf(a) * 0.03, 0.03 - absf(a) * 0.02)
+		var fe := _leaf(root, d, Vector3(sin(a) * 0.4, 1.0, 0.2), rng.randf_range(0.22, 0.3), rng.randf_range(0.06, 0.08),
+			Kind.BLADE, 1.45 + float(i % 3) * 0.08, 0.0, 0.9, 0.07, rng.randf())
+		head.append(fe)
+		crown.append(fe)
+		if i % 2 == 0:
+			head.append(_leaf(root + Vector3(0, -0.01, -0.01), d.rotated(Vector3.UP, 0.25), Vector3(0, 1, 0), 0.2, 0.03,
+				Kind.BARK, 1.5, 0.0, 0.6, 0.05, rng.randf()))
+	for sx: float in [-1.0, 1.0]:
+		head.append(_on(crown[4 + int(sx) * 2], 0.25, 0.05, 0.03, Kind.EYE, 1.65))      # eyes open in the mane
 	L["Head"] = head
-	# --- Chest: demon blades and eyes, a chest maw, then the break's great feather mass.
+	# --- Chest: a mantle of overlapping feathers and bark strands that lies down and back like a
+	# cloak (true demon), then the break's great rising mass with eyes and maws grown into it.
 	var chest := []
-	for i in 10:
+	var mantle := []
+	for i in 12:
 		var sx := 1.0 if i % 2 == 0 else -1.0
-		var y := rng.randf_range(1.22, 1.46)
-		var root := Vector3(sx * rng.randf_range(0.06, 0.17), y, rng.randf_range(-0.10, 0.08))
-		var d := Vector3(sx * rng.randf_range(0.5, 1.0), rng.randf_range(0.3, 1.0), rng.randf_range(-0.8, 0.0))
-		chest.append(_leaf(root, d, Vector3(0, 0, 1), rng.randf_range(0.22, 0.34), rng.randf_range(0.06, 0.09),
-			Kind.BLADE, rng.randf_range(1.45, 1.8), 0.0, rng.randf_range(-1.4, -0.6), 0.1, rng.randf()))
+		var y := rng.randf_range(1.25, 1.47)
+		var root := Vector3(sx * rng.randf_range(0.05, 0.16), y, rng.randf_range(-0.12, 0.06))
+		var d := Vector3(sx * rng.randf_range(0.25, 0.6), rng.randf_range(-0.9, -0.3), rng.randf_range(-0.7, -0.2))
+		var kind := Kind.BLADE if i % 3 != 2 else Kind.BARK
+		var fe := _leaf(root, d, Vector3(sx * 0.4, 0.3, 1), rng.randf_range(0.26, 0.38),
+			rng.randf_range(0.07, 0.1) if kind == Kind.BLADE else 0.035, kind, rng.randf_range(1.45, 1.8), 0.0,
+			rng.randf_range(0.4, 0.9), 0.08, rng.randf())
+		chest.append(fe)
+		mantle.append(fe)
 	for i in 6:
-		var sx := 1.0 if i % 2 == 0 else -1.0
-		var back := i >= 4
-		chest.append(_leaf(Vector3(sx * rng.randf_range(0.03, 0.13), rng.randf_range(1.18, 1.42), -0.14 if back else 0.125),
-			Vector3(1, rng.randf_range(-0.3, 0.3), 0), Vector3(0, 0, -1 if back else 1), 0.075, 0.045,
-			Kind.EYE, rng.randf_range(1.45, 1.95)))
-	chest.append(_leaf(Vector3(0, 1.17, 0.13), Vector3(0, 1, 0.1), Vector3(0, 0, 1), 0.16, 0.07, Kind.MAW, 1.85))
-	# The break: big blades sweep up, out and back from the shoulders; maws and eyes inside them.
+		chest.append(_on(mantle[i * 2], rng.randf_range(0.3, 0.6), 0.075, 0.045, Kind.EYE, rng.randf_range(1.45, 1.95)))
+	var sternum := _leaf(Vector3(0.0, 1.32, 0.12), Vector3(0.1, -1, 0.1), Vector3(0, 0, 1), 0.3, 0.05, Kind.BARK, 1.6, 0.0, 0.3, 0.0, 0.0)
+	chest.append(sternum)
+	chest.append(_on(sternum, 0.5, 0.16, 0.07, Kind.MAW, 1.85))     # a maw splits the bark at the sternum
+	# The break: big feathers sweep up, out and back from the shoulders, bark strands twist between
+	# them, and the eyes and maws open ON the feathers (not floating beside them).
+	var mass := []
 	for i in 34:
 		var a := lerpf(-PI * 0.95, PI * 0.95, float(i) / 33.0) + rng.randf_range(-0.08, 0.08)
 		var up := rng.randf_range(0.7, 1.6)
 		var d := Vector3(sin(a) * 0.75, up, -absf(cos(a)) * 0.45 - 0.15).normalized()
 		var root := Vector3(sin(a) * 0.12, rng.randf_range(1.15, 1.45), -0.05)
-		chest.append(_leaf(root, d, Vector3(cos(a), 0.0, 0.5), rng.randf_range(0.8, 1.45), rng.randf_range(0.13, 0.21),
-			Kind.BLADE, rng.randf_range(2.15, 2.65), 0.0, rng.randf_range(-1.3, -0.5) * signf(sin(a) + 0.01),
-			0.14, rng.randf()))
+		var fe := _leaf(root, d, Vector3(cos(a), 0.0, 0.5), rng.randf_range(0.8, 1.45), rng.randf_range(0.13, 0.21),
+			Kind.BLADE, rng.randf_range(2.15, 2.65), 0.0, rng.randf_range(-1.1, -0.4) * signf(sin(a) + 0.01),
+			0.14, rng.randf())
+		chest.append(fe)
+		mass.append(fe)
+		if i % 3 == 1:
+			chest.append(_leaf(root + Vector3(0, -0.02, -0.02), d.rotated(Vector3.UP, rng.randf_range(-0.2, 0.2)),
+				Vector3(cos(a), 0.0, 0.5), rng.randf_range(0.7, 1.1), 0.045, Kind.BARK, rng.randf_range(2.2, 2.6), 0.0,
+				rng.randf_range(-1.5, -0.8) * signf(sin(a) + 0.01), 0.1, rng.randf()))
 	for i in 5:
-		var a := lerpf(-1.4, 1.4, float(i) / 4.0)
-		chest.append(_leaf(Vector3(sin(a) * rng.randf_range(0.35, 0.6), rng.randf_range(1.2, 1.9), rng.randf_range(0.05, 0.25)),
-			Vector3(0, 1, 0.1), Vector3(sin(a) * 0.3, 0, 1), rng.randf_range(0.2, 0.3), rng.randf_range(0.12, 0.17),
+		chest.append(_on(mass[3 + i * 6], rng.randf_range(0.35, 0.55), rng.randf_range(0.2, 0.28), rng.randf_range(0.12, 0.16),
 			Kind.MAW, rng.randf_range(2.45, 2.7)))
 	for i in 16:
-		var a := rng.randf_range(-PI, PI)
-		var r := rng.randf_range(0.28, 0.75)
-		chest.append(_leaf(Vector3(sin(a) * r, rng.randf_range(0.9, 2.0), absf(cos(a)) * r * 0.4 + 0.08),
-			Vector3(1, rng.randf_range(-0.2, 0.2), 0), Vector3(sin(a) * 0.2, 0, 1), rng.randf_range(0.1, 0.15),
-			rng.randf_range(0.055, 0.09), Kind.EYE, rng.randf_range(2.3, 2.85)))
+		chest.append(_on(mass[(i * 7 + 2) % mass.size()], rng.randf_range(0.3, 0.85), rng.randf_range(0.1, 0.14),
+			rng.randf_range(0.055, 0.085), Kind.EYE, rng.randf_range(2.3, 2.85)))
 	L["spine_03"] = chest
-	# --- Pelvis: hanging strands (demon), then the break's sweep down into the floor.
+	# --- Pelvis: bark strands hang (demon), then feathers pour down into the floor (break).
 	var hips := []
 	for i in 8:
 		var a := lerpf(-PI, PI, float(i) / 8.0)
 		hips.append(_leaf(Vector3(sin(a) * 0.15, 0.95, cos(a) * 0.1), Vector3(sin(a) * 0.3, -1, cos(a) * 0.2),
-			Vector3(sin(a), 0, cos(a)), rng.randf_range(0.3, 0.45), 0.08, Kind.BLADE, rng.randf_range(1.6, 1.9),
+			Vector3(sin(a), 0, cos(a)), rng.randf_range(0.3, 0.45), 0.04, Kind.BARK, rng.randf_range(1.6, 1.9),
 			0.0, rng.randf_range(0.4, 0.9), 0.06, rng.randf()))
 	for i in 16:
 		var a := lerpf(-PI, PI, float(i) / 16.0) + rng.randf_range(-0.1, 0.1)
@@ -478,52 +577,87 @@ static func leaf_layout() -> Dictionary:
 			Vector3(sin(a), 0, cos(a)), rng.randf_range(0.9, 1.25), rng.randf_range(0.13, 0.2), Kind.BLADE,
 			rng.randf_range(2.2, 2.6), 0.0, rng.randf_range(0.6, 1.2), 0.05, rng.randf()))
 	L["pelvis"] = hips
-	# --- Limbs: blades and eyes along forearms, upper arms, thighs, calves; talons on hands and feet.
+	# --- Limbs: bark strands wind along them, feathers trail back off the forearms, a few eyes sit
+	# in the strands; talons on hands and roots on the feet are bark.
 	for sx: float in [1.0, -1.0]:
 		var s := "_l" if sx > 0 else "_r"
 		var fore := []
 		for i in 4:
 			var x := lerpf(0.48, 0.70, float(i) / 3.0) * sx
-			fore.append(_leaf(Vector3(x, 1.46, -0.05), Vector3(sx * 0.6, 0.5, -0.6), Vector3(0, 0, 1), 0.2, 0.06,
-				Kind.BLADE, rng.randf_range(1.55, 1.85), 0.0, -0.9, 0.08, rng.randf()))
-		fore.append(_leaf(Vector3(0.56 * sx, 1.44, 0.04), Vector3(1, 0, 0), Vector3(0, 0.3, 1), 0.045, 0.028,
-			Kind.EYE, 1.7))
-		fore.append(_leaf(Vector3(0.62 * sx, 1.40, -0.07), Vector3(1, 0, 0), Vector3(0, -1, 0), 0.04, 0.025,
-			Kind.EYE, 1.8))
+			fore.append(_leaf(Vector3(x, 1.46, -0.05), Vector3(sx * 0.7, 0.15, -0.7), Vector3(0, 1, 0.3), 0.22, 0.065,
+				Kind.BLADE, rng.randf_range(1.55, 1.85), 0.0, 0.7, 0.08, rng.randf()))
+		fore.append(_leaf(Vector3(0.47 * sx, 1.44, 0.03), Vector3(sx, 0.05, 0), Vector3(0, 0.3, 1), 0.26, 0.03,
+			Kind.BARK, 1.6, 0.0, 0.3, 0.0, 0.0))
+		fore.append(_on(fore[1], 0.2, 0.045, 0.028, Kind.EYE, 1.7))
+		fore.append(_on(fore[4], 0.55, 0.04, 0.025, Kind.EYE, 1.8))
 		L["lowerarm" + s] = fore
 		var upper := []
-		upper.append(_leaf(Vector3(0.30 * sx, 1.46, 0.05), Vector3(1, 0, 0), Vector3(0, 0.3, 1), 0.05, 0.03, Kind.EYE, 1.75))
-		upper.append(_leaf(Vector3(0.24 * sx, 1.50, -0.06), Vector3(sx * 0.3, 1, -0.4), Vector3(0, 0, 1), 0.24, 0.07,
-			Kind.BLADE, 1.6, 0.0, -1.0, 0.1, rng.randf()))
+		upper.append(_leaf(Vector3(0.24 * sx, 1.50, -0.06), Vector3(sx * 0.5, -0.2, -0.8), Vector3(0, 1, 0), 0.24, 0.07,
+			Kind.BLADE, 1.6, 0.0, 0.8, 0.1, rng.randf()))
+		upper.append(_leaf(Vector3(0.22 * sx, 1.455, 0.04), Vector3(sx, 0.0, 0.05), Vector3(0, 0.3, 1), 0.22, 0.03,
+			Kind.BARK, 1.55, 0.0, 0.25, 0.0, 0.0))
+		upper.append(_on(upper[1], 0.4, 0.05, 0.03, Kind.EYE, 1.75))
 		L["upperarm" + s] = upper
 		var hand := []
 		for i in 4:
 			var z := lerpf(-0.035, 0.035, float(i) / 3.0)
 			hand.append(_leaf(Vector3(0.80 * sx, 1.43, z), Vector3(sx, -0.25, 0), Vector3(0, 1, 0), 0.13, 0.025,
-				Kind.BLADE, 1.4 + float(i) * 0.04, 0.0, -1.1, 0.0))
+				Kind.BARK, 1.4 + float(i) * 0.04, 0.0, -1.1, 0.0))
 		L["hand" + s] = hand
 		var thigh := []
-		thigh.append(_leaf(Vector3(0.10 * sx, 0.72, 0.09), Vector3(0, 1, 0), Vector3(0.2 * sx, 0, 1), 0.05, 0.03, Kind.EYE, 1.8))
-		thigh.append(_leaf(Vector3(0.14 * sx, 0.82, -0.04), Vector3(sx * 0.5, -1, -0.3), Vector3(sx, 0, 0), 0.26, 0.07,
-			Kind.BLADE, 1.7, 0.0, 0.6, 0.05, rng.randf()))
+		thigh.append(_leaf(Vector3(0.14 * sx, 0.82, -0.04), Vector3(sx * 0.4, -1, -0.3), Vector3(sx, 0, 0), 0.28, 0.035,
+			Kind.BARK, 1.7, 0.0, 0.6, 0.05, rng.randf()))
+		thigh.append(_leaf(Vector3(0.10 * sx, 0.86, 0.07), Vector3(-sx * 0.2, -1, 0.15), Vector3(0, 0, 1), 0.3, 0.03,
+			Kind.BARK, 1.75, 0.0, -0.4, 0.04, rng.randf()))
+		thigh.append(_on(thigh[1], 0.45, 0.05, 0.03, Kind.EYE, 1.8))
 		L["thigh" + s] = thigh
 		var calf := []
-		calf.append(_leaf(Vector3(0.09 * sx, 0.33, 0.07), Vector3(1, 0, 0), Vector3(0, 0, 1), 0.045, 0.028, Kind.EYE, 1.85))
 		for i in 2:
-			calf.append(_leaf(Vector3(0.12 * sx, 0.45 - 0.15 * i, -0.04), Vector3(sx * 0.4, -1, -0.4), Vector3(sx, 0, 0),
-				0.22, 0.06, Kind.BLADE, 1.65 + 0.1 * i, 0.0, 0.7, 0.05, rng.randf()))
+			calf.append(_leaf(Vector3(0.12 * sx, 0.45 - 0.15 * i, -0.04), Vector3(sx * 0.3, -1, -0.4), Vector3(sx, 0, 0),
+				0.22, 0.03, Kind.BARK, 1.65 + 0.1 * i, 0.0, 0.7, 0.05, rng.randf()))
+		calf.append(_on(calf[0], 0.35, 0.045, 0.028, Kind.EYE, 1.85))
 		L["calf" + s] = calf
 		var foot := []
 		for i in 4:
 			var x := lerpf(-0.045, 0.045, float(i) / 3.0)
 			foot.append(_leaf(Vector3(0.089 * sx + x, 0.03, 0.16), Vector3(x * 4.0, -0.15, 1), Vector3(0, 1, 0), 0.14, 0.03,
-				Kind.BLADE, 1.35 + 0.05 * i, 0.0, 1.3, 0.0, 0.0))                 # talons hooking down
+				Kind.BARK, 1.35 + 0.05 * i, 0.0, 1.3, 0.0, 0.0))                  # talons hooking down
 		for i in 3:
 			var a := lerpf(-2.4, 2.4, float(i) / 2.0) * sx
 			foot.append(_leaf(Vector3(0.089 * sx, 0.02, 0.0), Vector3(sin(a), -0.05, cos(a) * 0.6 - 0.3), Vector3(0, 1, 0),
-				0.3, 0.05, Kind.BLADE, 1.5 + 0.1 * i, 0.0, 0.25, 0.0))         # roots spreading on the floor
+				0.3, 0.05, Kind.BARK, 1.5 + 0.1 * i, 0.0, 0.25, 0.0))          # roots spreading on the floor
 		L["foot" + s] = foot
 	return L
+
+
+## An eye or maw grown INTO a strand: placed along `host` at t (0 root..1 tip, straight-line
+## approximation of the curl), facing the way the host faces, slightly proud of its surface.
+static func _on(host: Dictionary, t: float, length: float, width: float, kind: int, appear: float) -> Dictionary:
+	var c := strand_frame(host, t)
+	var p: Vector3 = c.origin + c.basis.z * 0.012
+	var across: Vector3 = c.basis.x
+	return {"p": p - across * length * 0.5, "dir": across, "face": c.basis.z, "len": length, "width": width,
+		"kind": kind, "appear": maxf(appear, float(host.appear) + 0.25), "vanish": 0.0, "curl": 0.0,
+		"sway": 0.0, "phase": 0.0}
+
+
+## Where a strand really is at t (0 root..1 tip) once fully grown, with the same arc bend as
+## cain_leaf.gdshader (no sway): origin on the centre line, x across, y along, z its face.
+static func strand_frame(d: Dictionary, t: float) -> Transform3D:
+	var xf := leaf_xform(d)
+	var k := float(d.curl)
+	var y := t
+	var z := 0.0
+	var tan := Vector3(0, 1, 0)
+	if absf(k) > 0.01:
+		y = sin(k * t) / k
+		z = (1.0 - cos(k * t)) / k
+		tan = Vector3(0, cos(k * t), sin(k * t))
+	var o := xf * Vector3(0, y, z)
+	var along := (xf.basis * tan).normalized()
+	var across := xf.basis.x.normalized()
+	var face := across.cross(along).normalized()
+	return Transform3D(Basis(across, along, face), o)
 
 
 ## World-space points (root and tip) of every leaf drawn now, with its growth (checks read these).
@@ -550,11 +684,11 @@ func leaf_world_points() -> Array:
 func _build_rings() -> void:
 	ring_root = frame("spine_03")
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.975
+	tm.inner_radius = 0.986                      # thin: restrained gold, not a halo plate
 	tm.outer_radius = 1.0
 	tm.rings = 64
 	tm.ring_segments = 4
-	var sizes := [[0.20, 0.70], [0.26, 0.95], [0.16, 1.20], [0.30, 0.55]]
+	var sizes := RING_SIZES
 	for i in sizes.size():
 		var m := ShaderMaterial.new()
 		m.shader = RING
@@ -564,6 +698,7 @@ func _build_rings() -> void:
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# TorusMesh lies flat (XZ): stand it up facing forward; the last one tilts like an orbit.
-		mi.rotation = Vector3(PI / 2.0, 0.0, 0.0) if i < 3 else Vector3(PI / 2.0 - 0.9, 0.5, 0.0)
+		mi.rotation = Vector3(PI / 2.0, 0.0, 0.0) if i < 2 else Vector3(PI / 2.0 - 0.9, 0.5, 0.0)
 		ring_root.add_child(mi)
-		rings.append([mi, m, sizes[i][0], sizes[i][1]])
+		m.set_shader_parameter("glow", 0.8)
+		rings.append([mi, m, sizes[i][1], sizes[i][2], sizes[i][0]])

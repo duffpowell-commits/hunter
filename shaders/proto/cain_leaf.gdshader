@@ -1,8 +1,10 @@
 // One leaf-shaped strip, many jobs (HUNTER-RIG-001 prototype): MultiMesh instances on Cain's bones.
-//   kind 0 blade/feather: thorned bark blade, ink edge, gold filament (true demon, break mass, talons)
+//   kind 0 feather (v5 refinement): soft dark vane with barbs, ink edge, thin gold shaft (demon mantle,
+//          crown, the break's mass). Organic, matte: no metal sheen, no spikes.
 //   kind 1 eye:  amber iris, slit pupil, ink lids that open with the form
 //   kind 2 maw:  toothed mouth (the transition grin, the demon face, the break's extra maws)
-//   kind 3 hair: dark wavy hair lock (the human guise)
+//   kind 3 hair: dark wavy hair lock (the mannequin fallback only; the v5 mesh has modelled hair)
+//   kind 4 bark strand: a narrow fibrous twisted strand (wraps limbs, talons, roots, between feathers)
 // INSTANCE_CUSTOM: r = form it starts growing at, g = kind + sway phase * 0.5 (phase 0..1),
 //                  b = curl (radians along its length), a = form it sinks at (0 = never).
 // (Compatibility has no INSTANCE_COLOR, so everything rides in the custom data.)
@@ -37,7 +39,7 @@ void vertex() {
 	uv = UV;
 	float t = UV.y;
 	// Blades and hair sway; eyes, maws and anything with phase 0 (talons, floor roots) hold still.
-	float sways = (kind < 0.5 || kind > 2.5) && phase > 0.001 ? 1.0 : 0.0;
+	float sways = (kind < 0.5 || kind > 2.5) && phase > 0.001 ? 1.0 : 0.0;   // feathers, hair, bark
 	float k = INSTANCE_CUSTOM.b + sin(TIME * sway_speed + phase * 6.283) * sway_amt * sways;
 	vec3 v = VERTEX;
 	if (abs(k) > 0.01) {
@@ -62,17 +64,36 @@ void fragment() {
 	vec3 c;
 	vec3 emit = vec3(0.0);
 	if (kind < 0.5) {
-		// Blade / feather: barbed edge, ink rim, gold filament inside it, dark centre vein.
-		float barb = 0.22 * (1.0 - fract(t * 7.0 + e * 0.6));
-		if (e > 1.0 - barb) {
+		// Feather: a soft vane of angled barbs either side of a thin shaft; ragged, rounded tip;
+		// dark plum-black with a faint cooler sheen toward the edge; gold only as a hairline shaft.
+		float tipcut = smoothstep(0.82, 1.0, t) * 0.55;
+		float rag = 0.12 * cn_noise(vec3(uv.x * 3.0, t * 23.0, 2.0));
+		if (e > 1.0 - tipcut - rag) {
 			discard;
 		}
-		c = mix(bark_dark.rgb, bark_light.rgb, smoothstep(0.1, 0.7, e) * (0.6 + 0.4 * cn_noise(vec3(uv * 9.0, 1.0))));
-		c = mix(c, bark_dark.rgb * 0.6, 1.0 - smoothstep(0.0, 0.08, e));
-		float fil = smoothstep(0.62, 0.72, e + barb) * (1.0 - smoothstep(0.74, 0.8, e + barb));
-		c = mix(c, gold.rgb, fil * 0.85);
-		emit = gold.rgb * fil * 0.3;
-		c = mix(c, vec3(0.03, 0.02, 0.03), smoothstep(0.82, 0.9, e + barb));
+		float barb = fract(e * 2.2 - t * 9.0 + cn_noise(vec3(uv * 5.0, 4.0)) * 0.6);
+		float gaps = smoothstep(0.86, 0.95, barb) * smoothstep(0.35, 0.8, e);
+		if (gaps > 0.5 && t > 0.2) {
+			discard;                                    // split barbs: the feather frays
+		}
+		c = mix(bark_dark.rgb, bark_light.rgb * vec3(0.85, 0.85, 1.05), smoothstep(0.15, 0.95, e) * 0.7);
+		c *= 0.85 + 0.25 * smoothstep(0.3, 0.7, barb);
+		float shaft = 1.0 - smoothstep(0.02, 0.05, e);
+		c = mix(c, gold.rgb * 0.9, shaft * (1.0 - t * 0.6));
+		emit = gold.rgb * shaft * 0.18;
+		c = mix(c, vec3(0.03, 0.02, 0.03), smoothstep(0.8, 0.92, e + rag));
+	} else if (kind > 3.5) {
+		// Bark strand: fibrous, twisted ridges along the length, a seam of dim gold deep in one groove.
+		float tw = fract(uv.x * 2.0 + t * 6.0 + cn_noise(vec3(uv * 7.0, 8.0)) * 0.5);
+		float ridge = smoothstep(0.1, 0.5, tw) * (1.0 - smoothstep(0.6, 0.95, tw));
+		c = mix(bark_dark.rgb * 0.8, bark_light.rgb, ridge * 0.75);
+		float groove = 1.0 - smoothstep(0.0, 0.05, abs(tw - 0.03));
+		c = mix(c, gold.rgb * 0.7, groove * 0.5);
+		emit = gold.rgb * groove * 0.1;
+		if (e > 1.0 - 0.15 * t) {
+			discard;
+		}
+		c = mix(c, vec3(0.03, 0.02, 0.03), smoothstep(0.75, 0.9, e));
 	} else if (kind < 1.5) {
 		// Eye: almond lid opening with grow; amber iris, black slit pupil, ink rim.
 		vec2 q = vec2(uv.x - 0.5, (t - 0.5) * 2.0);

@@ -1,41 +1,73 @@
-# tools/proto_cain_forms.sh evidence (HUNTER-RIG-001), 2026-12-03 on 4.7.2.stable.official.ed1daf0bf, xvfb + llvmpipe software GL (not a phone)
+# tools/proto_cain_forms.sh evidence (HUNTER-RIG-001 v5 refinement), 2026-12-03 on 4.7.2.stable.official.ed1daf0bf, xvfb + llvmpipe software GL (not a phone). Runner exit status: exit 0
 CAIN RULES PASS
 PASS CAIN LAYERS 60 fps: fastest layer 4.50/s (halo; cap 5/s), peak form 3.00, back to rest true
 PASS CAIN LAYERS 20 fps: fastest layer 4.42/s (halo; cap 5/s), peak form 3.00, back to rest true
-PASS CAIN TRANSITION live 1->4->1: peak 3.00, biggest frame step 0.083 (cap 0.140), end 0.000
+PASS CAIN MODEL worn on the hero's skeleton (65 bones, 65/65 binds by name), 4974 tris (budget 5000), keys ["strained", "grin"], mannequin hidden 1
+PASS CAIN MODEL clips (Idle, ual2), foot IK, look-at and AnimationTree are the hero's own
+PASS CAIN MODEL NEG: an unknown bone name finds no bone (binding is by name)
+PASS CAIN TRANSITION live 1->4->1: peak 3.00, biggest frame step 0.099 (cap 0.140), end 0.000
+PASS CAIN FOCUS lost mid-hold (stress 0.10, still rising before: true): released, back to human (stress 0.00, form 0.00, shadow horns 0.00)
+PASS CAIN TOUCH 2 fingers: stick true + hold true together (stress 1.00, walked 6.09 m); lift stick -> hold kept true; lift hold -> released true
+PASS CAIN TOUCH NEG: a 2nd finger off the button does not hold
 SHOT form1_human 720x1280
+SHOT mid_1to2_shadow_first 720x1280
 SHOT mid_1to2 720x1280
 SHOT form2_transition 720x1280
 SHOT mid_2to3 720x1280
+SHOT mid_2to3_late 720x1280
 SHOT form3_true_demon 720x1280
 SHOT mid_3to4 720x1280
 SHOT form4_emotional_break 720x1280
-PASS CAIN CLIP form 2 idle: horn clearance 0.116 m (closest neck t=0.92), hair-to-collar 0.086 m
-PASS CAIN CLIP form 2 walk: horn clearance 0.108 m (closest neck t=0.92), hair-to-collar 0.072 m
-PASS CAIN CAMERA form 2: 66 points, nearest 6.82 m in front (near plane 0.05), 0 off screen
-PASS CAIN CLIP form 3 idle: horn clearance 0.325 m (closest neck t=0.25), hair-to-collar 99.000 m
-PASS CAIN CLIP form 3 walk: horn clearance 0.326 m (closest neck t=0.25), hair-to-collar 99.000 m
-PASS CAIN CAMERA form 3: 220 points, nearest 6.49 m in front (near plane 0.05), 0 off screen
-PASS CAIN CLIP form 4 idle: horn clearance 0.432 m (closest neck t=0.25), hair-to-collar 99.000 m
-PASS CAIN CLIP form 4 walk: horn clearance 0.418 m (closest neck t=0.25), hair-to-collar 99.000 m
-PASS CAIN CAMERA form 4: 360 points, nearest 5.53 m in front (near plane 0.05), 0 off screen
+PASS CAIN FACE CLIP form 1 (f 0.0) idle: head/hair clear the chest capsule by 0.023 m
+PASS CAIN FACE CLIP form 1 (f 0.0) walk: head/hair clear the chest capsule by 0.004 m
+PASS CAIN FACE CLIP form 1 (f 0.4) idle: head/hair clear the chest capsule by 0.023 m
+PASS CAIN FACE CLIP form 1 (f 0.4) walk: head/hair clear the chest capsule by 0.004 m
+PASS CAIN CLIP form 2 idle: horn clearance 0.074 m (closest skull t=0.83), hair-to-collar 99.000 m
+PASS CAIN CLIP form 2 walk: horn clearance 0.071 m (closest skull t=0.83), hair-to-collar 99.000 m
+PASS CAIN CAMERA form 2: 16 points, nearest 6.83 m in front (near plane 0.05), 0 off screen
+PASS CAIN CLIP form 3 idle: horn clearance 0.194 m (closest skull t=0.25), hair-to-collar 99.000 m
+PASS CAIN CLIP form 3 walk: horn clearance 0.195 m (closest skull t=0.25), hair-to-collar 99.000 m
+PASS CAIN CAMERA form 3: 230 points, nearest 6.47 m in front (near plane 0.05), 0 off screen
+PASS CAIN CLIP form 4 idle: horn clearance 0.386 m (closest skull t=0.25), hair-to-collar 99.000 m
+PASS CAIN CLIP form 4 walk: horn clearance 0.380 m (closest skull t=0.25), hair-to-collar 99.000 m
+PASS CAIN CAMERA form 4: 402 points, nearest 5.56 m in front (near plane 0.05), 0 off screen
 SHOT clip_walk_form2 720x1280
 SHOT closeup_form1 720x1280
 SHOT closeup_form2 720x1280
 SHOT closeup_form3 720x1280
 SHOT closeup_form4 720x1280
-SHOT form1_shadow_horns 720x1280
-CAIN PERF BASELINE (horns, leaves, rings hidden): draws 50, triangles 85316, frame 46.8 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
-CAIN PERF form 1 (HUMAN): draws 57, triangles 88704, frame 53.2 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
-CAIN PERF form 2 (TRANSITION): draws 62, triangles 90588, frame 50.9 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
-CAIN PERF form 3 (TRUE DEMON): draws 86, triangles 101274, frame 49.6 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
-CAIN PERF form 4 (EMOTIONAL BREAK): draws 87, triangles 102724, frame 50.8 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
+SHOT face_neutral_front 720x1280
+SHOT face_neutral_three_quarter 720x1280
+SHOT face_neutral_side 720x1280
+SHOT face_strained_front 720x1280
+SHOT face_strained_three_quarter 720x1280
+SHOT face_strained_side 720x1280
+SHOT face_grin_front 720x1280
+SHOT face_grin_three_quarter 720x1280
+SHOT face_grin_side 720x1280
+PASS CAIN FACE views: neutral, strained, grin x front, three-quarter, side rendered
+SHOT form1_shadow_rest 720x1280
+PASS CAIN SHADOW rest (f 0): horn shadow changes 0 px (want 0), real horns shown false
+SHOT shadow_leads_f034 720x1280
+PASS CAIN SHADOW leads (f 0.34, shadow 0.42, real horns 0.00): horn shadow changes 37 px, real horns shown false
+CAIN PERF BASELINE Cain v5 mesh only (horns, leaves, rings hidden): draws 44, triangles 32696, frame 56.2 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
+CAIN PERF BASELINE stock mannequin (13.7k tris; what the live hero draws): draws 50, triangles 49256, frame 60.7 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
+CAIN PERF form 1 (HUMAN): draws 44, triangles 32696, frame 56.3 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
+CAIN PERF form 2 (TRANSITION): draws 55, triangles 37268, frame 62.7 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
+CAIN PERF form 3 (TRUE DEMON): draws 79, triangles 49022, frame 65.2 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
+CAIN PERF form 4 (EMOTIONAL BREAK): draws 80, triangles 50752, frame 67.0 ms (renderer gl_compatibility, llvmpipe (LLVM 20.1.2, 256 bits))
 SHOT tutorial_card 720x1280
 PASS CAIN TUTORIAL card open, hold button 190x190 (>= 72)
 SHOT hud_holding 720x1280
 PASS CAIN HOLD stress rose to 1.00 while held, fell to 0.00 after release
 PASS CAIN SAVES no save/profile written (new user files: [])
+PASS CAIN SAVES NEG: the detector catches a planted save (["user://cain_probe_save.tmp"]), probe removed
 CAIN FORMS PASS
-# repo suites on the same tree:
-tools/test.sh -> ALL PASS (91) / TESTS PASS
-tools/autoplay.sh -> 180 lines containing ' PASS', 0 containing 'FAIL', last: AUTOPLAY PASS
+# prototype overhead (scene totals incl. shadow passes; the stock mannequin is what the live hero draws):
+#   Cain v5 mesh vs stock mannequin: draws 44 vs 50, triangles 32696 vs 49256 (the v5 mesh is 4974 tris vs 13743)
+#   forms over the v5 mesh alone: human +0 draws/+0 tris (shadow casters hidden at rest), transition +11/+4572, true demon +35/+16326, break +36/+18056
+#   all well inside standards/05 (<= 250 draws, <= 300k tris); frame times are llvmpipe CPU raster, not phone numbers
+# red-run (Dec 3): tests/proto shadow/organic NEG checks reject a lagging shadow, a stray eye; CAIN TOUCH passed with no extra touch handler, so none was added
+# repo suites on the same tree (Dec 3):
+tools/test.sh -> run 1: FAILED 1 of 91 (test_fox_pet_follows_and_sees: "far behind: it runs (clip Walk)"; fox pet code not touched here); run 2 unchanged tree: ALL PASS (91) / TESTS PASS. Flaky, reported, not fixed (file leased to PR #42).
+tools/autoplay.sh -> exit 0, 180 lines containing ' PASS', 0 containing 'FAIL', AUTOPLAY PASS (its refreshed docs/renders/flow_* were restored: PR #42 owns them)

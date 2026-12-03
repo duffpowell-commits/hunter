@@ -16,9 +16,10 @@ uniform vec4 rim_color : source_color = vec4(1.0, 0.62, 0.22, 1.0);
 uniform float rim_strength = 0.0;
 uniform float rim_width = 0.3;
 uniform float flash = 0.0;
+uniform float eye_glow = 0.4;          // modelled amber eyes (zone 9) glow brighter as he turns
 uniform vec4 gold : source_color = vec4(0.86, 0.64, 0.26, 1.0);
 uniform vec4 bark_dark : source_color = vec4(0.13, 0.09, 0.11, 1.0);
-uniform vec4 bark_light : source_color = vec4(0.36, 0.25, 0.30, 1.0);
+uniform vec4 bark_light : source_color = vec4(0.27, 0.19, 0.23, 1.0);   // v5: darker, quieter bark
 
 varying vec4 bind;
 
@@ -35,6 +36,9 @@ void fragment() {
 		base = mix(vec3(0.16, 0.12, 0.10), base, hair);
 	}
 	vec3 emit = vec3(0.0);
+	if (zone > 8.5 && zone < 9.5) {
+		emit += base * eye_glow;                            // amber eyes
+	}
 	if (bark > 0.001) {
 		float n = cn_noise(p * 7.0) * 0.7 + cn_noise(p * 19.0) * 0.3;
 		float reveal = bark * 1.3 - 0.15;
@@ -43,12 +47,12 @@ void fragment() {
 			+ cn_noise(p * 11.0) * 2.0;
 		float s = abs(fract(u) - 0.5) * 2.0;
 		vec3 strand = mix(bark_dark.rgb, bark_light.rgb, smoothstep(0.2, 0.9, s));
-		float filament = smoothstep(0.93, 0.99, s) * smoothstep(0.2, 0.8, bark);
-		strand = mix(strand, gold.rgb, filament * 0.8);
+		float filament = smoothstep(0.95, 0.995, s) * smoothstep(0.2, 0.8, bark);
+		strand = mix(strand, gold.rgb, filament * 0.6);
 		float inside = step(n, reveal);
 		float seam = (1.0 - smoothstep(0.0, 0.05, abs(n - reveal))) * step(0.02, bark) * (1.0 - step(0.98, bark));
 		base = mix(base, strand, inside);
-		emit += gold.rgb * (filament * inside * 0.35 + seam * 1.2);
+		emit += gold.rgb * (filament * inside * 0.12 + seam * 0.5);          // restrained gold (v5)
 	}
 	if (crack > 0.001) {
 		// Skin cracks: fine gold lines. Once the bark has him they thin to filaments between strands.

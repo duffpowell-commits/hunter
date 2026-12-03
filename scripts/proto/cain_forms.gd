@@ -15,11 +15,12 @@ const Check = preload("res://scripts/proto/cain_forms_check.gd")
 
 ## Live sliders in DEV MENU -> TUNE (standards/03): the stress feel and the horn length.
 const TUNE := {"stress_rise": [0.05, 1.0], "stress_fall": [0.05, 1.5], "form_rate": [0.3, 4.0],
-	"shadow_horn_rest": [0.0, 1.0], "horn_len_scale": [0.6, 1.6]}
+	"shadow_horn_rest": [0.0, 1.0], "shadow_lead": [0.05, 0.6], "horn_len_scale": [0.6, 1.6]}
 var stress_rise: float = Rules.DEFAULTS.stress_rise
 var stress_fall: float = Rules.DEFAULTS.stress_fall
 var form_rate: float = Rules.DEFAULTS.form_rate
 var shadow_horn_rest: float = Rules.DEFAULTS.shadow_horn_rest
+var shadow_lead: float = Rules.DEFAULTS.shadow_lead
 var horn_len_scale := 1.0
 
 var hero: Node3D
@@ -34,6 +35,7 @@ var card: VBoxContainer
 var stress := 0.0
 var form := 0.0
 var held := false
+var bot_drives := false               # the evidence bot moves Cain itself (true while it runs, except the touch test)
 var pinned := -1.0                     # >= 0: a dev chip holds the form here
 var hud: CanvasLayer
 
@@ -67,6 +69,7 @@ func _ready() -> void:
 	if "--cain-check" in OS.get_cmdline_user_args():
 		var c: Node = Check.new()
 		c.name = "CainCheck"
+		bot_drives = true
 		add_child(c)
 	else:
 		show_card()
@@ -74,7 +77,7 @@ func _ready() -> void:
 
 func rules_cfg() -> Dictionary:
 	return {"stress_rise": stress_rise, "stress_fall": stress_fall, "form_rate": form_rate,
-		"shadow_horn_rest": shadow_horn_rest}
+		"shadow_horn_rest": shadow_horn_rest, "shadow_lead": shadow_lead}
 
 
 func _process(dt: float) -> void:
@@ -92,7 +95,7 @@ func _process(dt: float) -> void:
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 	if k.length() > 0.0:
 		mv = k.normalized()
-	if not has_node("CainCheck"):
+	if not bot_drives:
 		hero.move_input = mv
 	meter.value = form / 3.0 * 100.0
 	form_label.text = Rules.form_name(form) + ("  (PINNED)" if pinned >= 0.0 else "")
@@ -281,6 +284,8 @@ func close_card() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		held = false                    # a lost finger can't keep him transformed
+		if stick != null and stick.has_method("_release"):
+			stick.call("_release")      # and the walking thumb
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_back.call_deferred()
 
