@@ -18,7 +18,7 @@ from mathutils.kdtree import KDTree
 
 OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "/tmp/cain_v5.glb"
 SRC = "assets/models/ual1_standard.glb"
-BODY_TRIS = 1650                      # decimated body budget (the whole model must stay < 5000)
+BODY_TRIS = 1440                      # decimated body budget (the whole model must stay < 5000; was 1650 before the Dec 5 lids + brows)
 
 # Zones: must match cain_rig.gd Zone.
 SKIN, HAIR, JACKET, RIB, TEE, JEANS, SNEAKER, SOLE, ZIP, EYE, MOUTH, TEETH, BROW, PUPIL, LIP, SCLERA = range(16)
@@ -266,10 +266,10 @@ def face_bump(u, y):
     """Outward offset (m) for features on the front of the head. u: angle (0 front)."""
     f = 0.0
     front = gauss(u, 0.9)
-    f += 0.026 * gauss(u, 0.13) * ss(1.645, 1.70, y) * (1 - ss(1.705, 1.72, y))           # nose bridge + tip
+    f += 0.030 * gauss(u, 0.12) * ss(1.645, 1.70, y) * (1 - ss(1.708, 1.722, y))          # nose bridge + tip (Dec 5: firmer bridge)
     f += 0.012 * gauss(u, 0.22) * gauss(y - 1.652, 0.01)                                  # nose wings
-    f += 0.010 * gauss(abs(u) - 0.42, 0.28) * gauss(y - 1.722, 0.008)                     # brow ridge
-    f -= 0.013 * gauss(abs(u) - 0.42, 0.17) * gauss(y - 1.704, 0.012)                     # eye sockets
+    f += 0.013 * gauss(abs(u) - 0.42, 0.30) * gauss(y - 1.722, 0.009)                     # brow ridge (Dec 5: heavier)
+    f -= 0.015 * gauss(abs(u) - 0.42, 0.17) * gauss(y - 1.704, 0.012)                     # eye sockets
     f += 0.009 * gauss(abs(u) - 0.85, 0.25) * gauss(y - 1.672, 0.018)                     # cheekbones
     f += 0.008 * gauss(u, 0.35) * gauss(y - 1.637, 0.006)                                  # upper lip
     f += 0.006 * gauss(u, 0.33) * gauss(y - 1.618, 0.006)                                  # lower lip
@@ -300,14 +300,12 @@ for yi, y in enumerate(YS):
     for u in US:
         p = head_point(u, y)
         z = SKIN
-        mouth_w = 0.46
+        mouth_w = 0.40
         if yi in MOUTH_ROWS and abs(u) < mouth_w:
             z = TEETH if yi in (8, 9) else MOUTH
             p.z -= 0.004 * gauss(u, 0.3)
-        elif (yi in (6, 11)) and abs(u) < 0.34:
+        elif (yi in (6, 11)) and abs(u) < 0.30:
             z = LIP
-        if 1.718 < y < 1.736 and 0.16 < abs(u) < 0.72:
-            z = BROW
         row.append(add_v(head, p, z))
         heads.append((len(head[2]) - 1, u, y, yi))
     hrows.append(row)
@@ -318,9 +316,9 @@ for i in range(NU):
 HEAD_TOP = YS[-1]
 
 # Expression shape keys as offsets per head vertex (glTF space).
-def expr_offsets(kind):
+def expr_offsets(kind, pts=None):
     out = {}
-    for idx, u, y, yi in heads:
+    for idx, u, y, yi in (heads if pts is None else pts):
         d = Vector()
         au = abs(u)
         side = 1 if u >= 0 else -1
@@ -374,11 +372,11 @@ for sx in (1, -1):
 EYE_C = 0.034
 for sx in (1, -1):
     eye = new_part("eye")
-    ec = Vector((sx * EYE_C, 1.704, head_radius(1.704)[1] - 0.0185))
-    r = 0.0125
+    ec = Vector((sx * EYE_C, 1.704, head_radius(1.704)[1] - 0.0205))
+    r = 0.0112
     # Pole points straight ahead: pupil at the pole, amber iris ring, then the white.
     rings = []
-    for j, (th, z) in enumerate(((0.32, PUPIL), (0.62, EYE), (0.95, EYE), (1.35, SCLERA), (1.9, SCLERA), (2.5, SCLERA))):
+    for j, (th, z) in enumerate(((0.36, PUPIL), (0.70, EYE), (1.05, EYE), (1.45, SCLERA), (2.2, SCLERA))):
         ring = []
         for k in range(10):
             ph = 2 * math.pi * k / 10
@@ -391,6 +389,62 @@ for sx in (1, -1):
     for k in range(10):
         eye[1].faces.new([rings[0][k], rings[0][(k + 1) % 10], front])
         eye[1].faces.new([rings[-1][(k + 1) % 10], rings[-1][k], back])
+
+# Lids and brows (Dec 5 refinement, Gemini review: eyes read googly, brows smeared). Upper and lower
+# lids are skin shells just outside the eyeball, so the iris sits under a lid line instead of a full
+# white ring; a dark lash line on the upper lid edge. Brows are thin raised wedges, not painted bands.
+lid_pts = []
+brow_pts = []
+
+
+def _uy(p):
+    return math.atan2(p.x - HC.x, p.z - (HC.z - 0.008)), p.y
+
+
+def lid_shell(part, ec, r, y0, y1, rows, edge_zone, amax=1.75):
+    """Rows of a spherical shell around the eye centre ec, between heights y0 and y1 (relative)."""
+    out = []
+    for i in range(rows):
+        t = i / (rows - 1)
+        yy = y0 + (y1 - y0) * t
+        s = math.sqrt(max(0.0, r * r - yy * yy))
+        row = []
+        for k in range(9):
+            a = -amax + 2 * amax * k / 8
+            p = ec + Vector((math.sin(a) * s, yy, math.cos(a) * s))
+            v = add_v(part, p, edge_zone if i == 0 else SKIN)
+            lid_pts.append((len(part[2]) - 1, *_uy(p), -1))
+            row.append(v)
+        out.append(row)
+    grid_faces(part, out, close=False)
+
+
+for sx in (1, -1):
+    ec = Vector((sx * EYE_C, 1.704, head_radius(1.704)[1] - 0.0205))
+    rl = 0.0112 * 1.12
+    up = new_part("lid")
+    lid_shell(up, ec + Vector((0, 0.0006, 0)), rl, 0.30 * rl, 0.98 * rl, 4, BROW)   # upper lid, lash line on its edge
+    lo = new_part("lid")
+    lid_shell(lo, ec, rl * 0.98, -0.55 * rl, -0.97 * rl, 3, SKIN, amax=1.6)          # lower lid
+
+for sx in (1, -1):
+    br = new_part("brow")
+    rows = []
+    for k in range(7):
+        t = k / 6
+        x = sx * (0.012 + 0.046 * t)
+        y = 1.724 + 0.0055 * math.sin(math.pi * min(1.0, t * 1.25)) - 0.003 * t          # arched, tail drops
+        u = math.asin(max(-1.0, min(1.0, x / head_radius(y)[0])))
+        base = head_point(u, y)
+        n = Vector((math.sin(u), 0.0, math.cos(u))).normalized()
+        w = 0.0042 * (1.15 - 0.55 * t)                                                    # thick head, thin tail
+        ring = [base + n * 0.0012 + Vector((0, -w, 0)), base + n * 0.0032, base + n * 0.0012 + Vector((0, w, 0)), base - n * 0.002]
+        row = []
+        for q in ring:
+            row.append(add_v(br, q, BROW))
+            brow_pts.append((len(br[2]) - 1, *_uy(q), -1))
+        rows.append(row)
+    grid_faces(br, rows)
 
 # ------------------------------------------------------------------ hair: dark, wavy, swept back
 random.seed(5)
@@ -471,10 +525,17 @@ def orient_out(bmx, per_island, centre=None):
         bmesh.ops.reverse_faces(bmx, faces=bmx.faces[:])
 
 
+lid_seen = []
+EYE_CENTRES = [Vector((sx * EYE_C, 1.704, head_radius(1.704)[1] - 0.0205)) for sx in (1, 1, -1, -1)]
+
+
 def part_mesh(part):
     name, bmx, zones, _ = part
     me = bpy.data.meshes.new(name)
-    orient_out(bmx, name == "locks", B(HC) if name == "ear" else None)
+    centre = B(HC) if name == "ear" else (B(EYE_CENTRES[len(lid_seen)]) if name == "lid" else None)
+    orient_out(bmx, name in ("locks", "brow"), centre)
+    if name == "lid":
+        lid_seen.append(1)
     for f in bmx.faces:
         f.smooth = True
     bmx.normal_update()
@@ -486,7 +547,7 @@ def part_mesh(part):
     return ob
 
 objs = [part_mesh(p) for p in parts]
-HEAD_PARTS = ("head", "ear", "eye", "hair", "locks")
+HEAD_PARTS = ("head", "ear", "eye", "hair", "locks", "lid", "brow")
 for ob in objs:
     for gname in GROUPS:
         ob.vertex_groups.new(name=gname)
@@ -523,6 +584,22 @@ for kname in ("strained", "grin"):
     offs = expr_offsets(kname)
     for idx, d in offs.items():
         kb.data[idx].co = head_ob.data.vertices[idx].co + B(d)
+
+# Lids and brows follow the same expressions (offsets by their face position; keys join by name).
+_pts = {"lid": lid_pts, "brow": brow_pts}
+_base = {"lid": 0, "brow": 0}
+for ob in objs:
+    base = ob.name.split(".")[0]
+    if base not in _pts:
+        continue
+    n = len(ob.data.vertices)
+    sub = [(i, u, y, yi) for (i0, u, y, yi), i in zip(_pts[base][_base[base]:_base[base] + n], range(n))]
+    _base[base] += n
+    ob.shape_key_add(name="Basis")
+    for kname in ("strained", "grin"):
+        kb = ob.shape_key_add(name=kname, from_mix=False)
+        for idx, d in expr_offsets(kname, sub).items():
+            kb.data[idx].co = ob.data.vertices[idx].co + B(d)
 
 # Zones -> one colour attribute (red = zone / 15, green/blue = zone colour for previews) on every part, then join.
 for ob in [body] + objs:

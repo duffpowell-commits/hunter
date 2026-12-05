@@ -51,10 +51,11 @@ Everything is procedural and free. It uses no paid generation, no new model file
   default 0.30 form units): the shadow's horns grow over the same window as the real horns, that much
   earlier, so the shadow always shows them first and never less. At rest the shadow casters are
   hidden, so nothing extra is drawn. `Rules.shadow_horn()` / `Rules.shadow_leads()`.
-- **Modelled human guise:** `assets/models/cain_v5.glb`, 4,974 tris, one material, built by
+- **Modelled human guise:** `assets/models/cain_v5.glb`, 4,979 tris, one material, built by
   `tools/blender/build_cain_v5.py` in free Blender 4.2 LTS (provenance: `assets/models/SOURCES.md`).
   Original low-poly head with a modelled nose, brow, cheekbones, lips, chin, ears, amber eyes
-  (pupil, iris, white) and teeth behind the lips. Shape keys `strained` (brows down and in, squint,
+  (pupil, iris, white) under modelled upper and lower lids, modelled brows (Dec 5: they replaced
+  the painted brow band, which read as a smear) and teeth behind the lips. Shape keys `strained` (brows down and in, squint,
   lips pressed, jaw set) and `grin` (too-wide, corners pulled up and back, lips part over teeth). The
   bomber is real geometry now: pushed-out body and sleeves, stand-up collar, cuffs, hem, zip edges,
   sleeve pocket; sneakers have a sole lip. Vertex colour red carries the outfit zone (/15).
@@ -94,7 +95,12 @@ main. If this graduates, fold `tests/proto` into `run_tests.gd` and add a CAIN l
   as a black hoodie with orange forearm veins and an orange rim. The prototype follows v5 (bomber,
   gold cracks, amber rim). The live hero is unchanged. To promote v5, those two docs need updating.
 - **Horns in the shadow at rest:** resolved Dec 3: 0 at rest; they lead the real horns (`shadow_lead`).
-- **Face:** resolved Dec 3: modelled head with three expressions. Still low-poly; judge it on the phone.
+- **Face:** resolved Dec 3: modelled head with three expressions. Dec 5 refinement (less mannequin):
+  smaller eyes set deeper under lids (less white showing), solid brow geometry, firmer nose bridge and
+  brow ridge, narrower mouth; body budget 1650 -> 1440 tris to pay for it. Still low-poly; judge it on the phone.
+- **Captions (checked Dec 5, not changed here):** a two-line caption (`Subs`, top at 78%) clears every
+  button at 390x844 and 360x800 but covers the MOVE / TAP · HOLD · SWIPE pad labels; on a 9:16 phone
+  (360x640) it covers the top 6 px of DODGE (input passes through). Shared layout: needs its own fix.
 - **Canon:** the two style docs now carry v5 as the *proposed* authoritative design, clearly apart from
   the live hero, which is unchanged until Duff approves.
 - **Focus loss** releases the hold, so stress drains and he settles back to human. The prototype
