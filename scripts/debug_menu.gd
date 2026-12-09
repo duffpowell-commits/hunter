@@ -119,6 +119,10 @@ func open() -> void:
 	box.add_child(UI.button("3D CHARACTER TEST", func():
 		close()
 		get_node("/root/Loader").go("res://scenes/character_test.tscn")))
+	# Isolated prototype (HUNTER-RIG-001, Dec 3): Cain's four forms; no save, no live mechanics.
+	box.add_child(UI.button("CAIN FORMS (PROTO)", func():
+		close()
+		get_node("/root/Loader").go("res://scenes/proto/cain_forms.tscn")))
 	box.add_child(UI.button("PHONE SPEED TEST", func():
 		close()
 		get_tree().root.set_meta("perf_test", true)

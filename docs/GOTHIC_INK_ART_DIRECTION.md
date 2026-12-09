@@ -9,11 +9,12 @@ This document refines `docs/style-guide.md`. The established 3D comic-ink look, 
 
 ## Lighting states
 1. **Exploration:** cold blue-gray ambient, charcoal shadows, sparse candle-gold pools. Occult emission normally OFF. Keep enemies readable at 720x1280.
-2. **Combat:** same restrained world palette, stronger silhouettes, ink-like impact streaks and existing white hit flash; blood red for physical danger, orange for hero's established demonic accents.
+2. **Combat:** same restrained world palette, stronger silhouettes, ink-like impact streaks and existing white hit flash; blood red for physical danger, orange for hero's established demonic accents (live hero; proposed Cain v5 uses amber and thin gold instead, see below).
 3. **Occult event:** short, unmistakable magenta/violet glow at the source, optional nearby purple tint, then fade back to normal. Never make all ordinary church candles pink.
 
 ## Existing character canon (do not overwrite with the concept illustration)
-- Hero remains the established lean, horned, black-hoodie half-demon with glowing orange forearm veins; the white-haired sword-bearing figure in the concept image is **not** a redesign approval.
+- **Live implementation:** the in-game hero remains the established lean, horned, black-hoodie half-demon with glowing orange forearm veins until Duff approves v5. The white-haired sword-bearing figure in the concept image is **not** a redesign approval.
+- **Proposed future canon: Cain v5** (HUNTER-RIG-001, Dec 3 2026; prototype only, `docs/proto/CAIN_FORMS.md`; becomes canon only after Duff approves the visuals and the phone test). Brown bomber over a grey tee, dark jeans, sneakers, dark wavy hair, amber eyes. Stress-only, reversible forms: human, transition, true demon, emotional break. Clean shadow at rest; shadow horns lead the real ones. True demon and break read as organic celestial horror: dark feather and bark strands, integrated eyes and maws, restrained thin gold arcs; no metal armour, no generic spikes. Shared skeleton, clips, foot IK and look-at unchanged. The Gothic Ink rules in this file (palette restraint, occult emission only on events, readability, budgets) apply to v5 unchanged; its gold is not the occult magenta/violet.
 - Brother Vesper Lyle is the established male cult preacher, with a distinctive candle halo and **no horns**. The floating female figure in the concept image is a mood reference only.
 - Preserve the top-down 3D camera, 360-degree movement and shared skeleton/animation system.
 
@@ -40,6 +41,6 @@ This document refines `docs/style-guide.md`. The established 3D comic-ink look, 
 ## Next asset order
 1. Pews altar + pews + cracked floor kit.
 2. Vesper candle-halo mesh and ability telegraph effects.
-3. Hero hoodie/forearm detail pass without changing the shared skeleton.
+3. Hero detail pass without changing the shared skeleton: if Duff approves v5, this becomes "promote the Cain v5 mesh and forms"; otherwise the hoodie/forearm pass as written.
 4. Zealot and Choir silhouettes.
 5. Material palette reused in later realms.
