@@ -281,6 +281,21 @@ func close_card() -> void:
 	card = null
 
 
+## The LET IT OUT card is a hint, not a choice, so the first press of any kind closes it: a finger or
+## a click anywhere, or Escape / Enter / Space. Why (Torque, Dec 10): on his review build no input
+## got past the card and the scene soft-locked. Closing on the press also means a release that never
+## arrives (a cancelled touch) can't hold it open.
+func _input(e: InputEvent) -> void:
+	if card == null:
+		return
+	var hit: bool = (e is InputEventScreenTouch and e.pressed) \
+			or (e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]) \
+			or (e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE])
+	if hit:
+		get_viewport().set_input_as_handled()
+		close_card()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		held = false                    # a lost finger can't keep him transformed

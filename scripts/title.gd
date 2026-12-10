@@ -87,6 +87,11 @@ func _build() -> void:
 	col.add_child(UI.button("NEW GAME", func(): _play(false), 88 if not save.exists() else UI.MIN_TOUCH))
 	col.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
 	col.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
+	# Debug and review builds only: a visible way into the dev menu by touch. Why (Torque, Dec 10):
+	# F1, three fingers and five taps on the version were all hidden, so a phone reviewer couldn't
+	# reach CAIN FORMS. Release builds never show it (DebugMenu.enabled is off there).
+	if get_node("/root/DebugMenu").enabled:
+		col.add_child(UI.button("DEV MENU", func(): get_node("/root/DebugMenu").open()))
 	var ver := UI.label(Config.version_label(), 18, UI.DIM)
 	ver.name = "Version"
 	ver.anchor_top = 1.0

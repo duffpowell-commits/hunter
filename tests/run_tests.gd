@@ -2012,3 +2012,40 @@ func test_gus_dice_minion_does_not_break_vesper_heal() -> void:
 	check(a._boss_move == "laying_of_hands" and a.heals_broken == 0, "a minion-only hit must not interrupt Vesper's prayer")
 	a.queue_free()
 	await process_frame
+
+
+## Torque (Dec 10): at TEXT SIZE LARGE the SETTINGS panel ran off the screen and TEXT SIZE couldn't
+## be cycled back to NORMAL from the panel. At every size the panel must fit the screen's width, and
+## after a TEXT SIZE tap the reopened sheet must show the TEXT SIZE button inside its scroll area.
+func test_settings_fit_every_text_size() -> void:
+	const SettingsSheet = preload("res://scripts/settings_sheet.gd")
+	var s: Node = root.get_node("Settings")
+	var was: int = int(s.get_value("text_size"))
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(host)
+	# The UI canvas is 540 wide on a portrait phone (720 / stretch scale 1.3333; project.godot).
+	var ui_w: float = float(ProjectSettings.get_setting("display/window/size/viewport_width")) \
+			/ float(ProjectSettings.get_setting("display/window/stretch/scale"))
+	for size in range(s.TEXT_SCALES.size()):
+		s.set_value("text_size", (size + s.TEXT_SCALES.size() - 1) % s.TEXT_SCALES.size())
+		var box: VBoxContainer = SettingsSheet.open(host)
+		await process_frame
+		var b: Button = box.find_child("text_size", true, false)
+		b.pressed.emit()                              # cycles to `size` and reopens the sheet
+		for i in 6:
+			await process_frame
+		var sheets := host.get_children().filter(func(c): return not c.is_queued_for_deletion())
+		var panel: Control = sheets[-1].find_children("*", "PanelContainer", true, false)[0]
+		var p := panel.get_global_rect()
+		check(p.size.x <= ui_w - 16.0,
+			"%s: settings panel is %d wide, fits the %d-wide screen" % [s.text_name(), p.size.x, ui_w])
+		var nb: Button = sheets[-1].find_child("text_size", true, false)
+		var sc: ScrollContainer = sheets[-1].find_children("*", "ScrollContainer", true, false)[0]
+		check(sc.get_global_rect().encloses(nb.get_global_rect()),
+			"%s: TEXT SIZE button %s shows inside the scroll area %s after the tap" % [s.text_name(), nb.get_global_rect(), sc.get_global_rect()])
+		for c in host.get_children():
+			c.queue_free()
+		await process_frame
+	s.set_value("text_size", was)
+	host.queue_free()
