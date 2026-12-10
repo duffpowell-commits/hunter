@@ -73,9 +73,9 @@ func _run() -> void:
 	if "--only=looks" in OS.get_cmdline_user_args():
 		await _looks_only()
 		return
-	# One check alone, for fast red/green work: --only=touch | --only=shadow | --only=focus
+	# One check alone, for fast red/green work: --only=touch | --only=shadow | --only=focus | --only=card
 	for a in OS.get_cmdline_user_args():
-		if a in ["--only=touch", "--only=shadow", "--only=focus"]:
+		if a in ["--only=touch", "--only=shadow", "--only=focus", "--only=card"]:
 			var which := a.trim_prefix("--only=")
 			match which:
 				"touch":
@@ -84,6 +84,8 @@ func _run() -> void:
 					await _check_shadow()
 				"focus":
 					await _check_focus_loss()
+				"card":
+					await _check_card_taps()
 			print("CAIN ONLY %s %s" % [which, "PASS" if fails == 0 else "FAIL"])
 			get_tree().quit(0 if fails == 0 else 1)
 			return
@@ -92,6 +94,7 @@ func _run() -> void:
 	await _check_transition_live()
 	await _check_focus_loss()
 	await _check_multitouch()
+	await _check_card_taps()
 	# 1) Every form, plus mid-transitions, at the normal gameplay camera.
 	var stops := [[0.0, "form1_human"], [0.3, "mid_1to2_shadow_first"], [0.5, "mid_1to2"], [1.0, "form2_transition"],
 		[1.5, "mid_2to3"], [1.75, "mid_2to3_late"], [2.0, "form3_true_demon"], [2.5, "mid_3to4"],
@@ -500,6 +503,67 @@ func _drag(idx: int, pos: Vector2, rel: Vector2) -> void:
 	e.position = pos
 	e.relative = rel
 	Input.parse_input_event(e)
+
+
+## The LET IT OUT card must close from any normal input (Torque, Dec 10: on his review build no
+## input closed it and the scene soft-locked). Each way gets a fresh card: a tap on GOT IT by touch
+## and by mouse, a touch whose release never arrives, a tap outside the panel, Escape and Enter.
+func _check_card_taps() -> void:
+	var ft := get_viewport().get_final_transform()
+	for how in ["touch", "mouse", "touch_no_release", "outside", "escape", "enter"]:
+		scene.show_card()
+		await _frames(6)
+		var btn: Button = null
+		for b in scene.card.find_children("*", "Button", true, false):
+			if (b as Button).text == "GOT IT":
+				btn = b
+		if btn == null:
+			_ok(false, "CAIN CARD %s: GOT IT button found" % how)
+			continue
+		var at: Vector2 = ft * (btn.get_global_transform_with_canvas() * (btn.size * 0.5))
+		match how:
+			"touch":
+				_touch(0, at, true)
+				await _frames(2)
+				_touch(0, at, false)
+			"touch_no_release":
+				_touch(0, at, true)
+			"outside":
+				at = ft * Vector2(get_viewport().get_visible_rect().size.x * 0.5, 8.0)   # top edge, off the panel
+				_touch(0, at, true)
+				await _frames(2)
+				_touch(0, at, false)
+			"mouse":
+				var m := InputEventMouseButton.new()
+				m.button_index = MOUSE_BUTTON_LEFT
+				m.position = at
+				m.global_position = at
+				m.pressed = true
+				Input.parse_input_event(m)
+				await _frames(2)
+				m = m.duplicate()
+				m.pressed = false
+				Input.parse_input_event(m)
+			"escape", "enter":
+				var k := InputEventKey.new()
+				k.keycode = KEY_ESCAPE if how == "escape" else KEY_ENTER
+				k.physical_keycode = k.keycode
+				k.pressed = true
+				Input.parse_input_event(k)
+				await _frames(2)
+				k = k.duplicate()
+				k.pressed = false
+				Input.parse_input_event(k)
+		await _frames(6)
+		var gone: bool = scene.card == null and get_tree().get_nodes_in_group("sheet").filter(
+			func(n): return is_instance_valid(n) and not n.is_queued_for_deletion()).is_empty()
+		_ok(gone, "CAIN CARD %s at (%d, %d) closes the card" % [how, at.x, at.y])
+		if how == "touch_no_release":
+			_touch(0, at, false)                # tidy: lift the finger before the next case
+			await _frames(2)
+		if not gone:
+			scene.close_card()
+			await _frames(2)
 
 
 ## Two fingers: finger 0 walks on the stick, finger 1 holds the ember button. Both must work at

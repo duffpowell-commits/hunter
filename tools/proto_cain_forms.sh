@@ -13,5 +13,5 @@ XDG_DATA_HOME=$XDG timeout 600 xvfb-run -a -s "-screen 0 1080x1920x24" godot --p
   --rendering-driver opengl3 --resolution 720x1280 res://scenes/proto/cain_forms.tscn -- --cain-check --shots="$SHOTS" $2 2>&1 | tee "$LOGS/forms.log"
 rm -rf "$XDG"
 [ "$2" = "--only=looks" ] && { grep -q "^CAIN LOOKS DONE" "$LOGS/forms.log" && exit 0 || exit 1; }
-case "$2" in --only=touch|--only=shadow|--only=focus) grep -q "^CAIN ONLY .* PASS" "$LOGS/forms.log" && exit 0 || exit 1;; esac
+case "$2" in --only=touch|--only=shadow|--only=focus|--only=card) grep -q "^CAIN ONLY .* PASS" "$LOGS/forms.log" && exit 0 || exit 1;; esac
 grep -q "^CAIN FORMS PASS" "$LOGS/forms.log" && ! grep -qE "^FAIL|SCRIPT ERROR" "$LOGS/forms.log" || { echo "CAIN FORMS FAIL"; exit 1; }

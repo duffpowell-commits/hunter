@@ -7,7 +7,8 @@ const Quality = preload("res://scripts/quality.gd")
 const StudioSplash = preload("res://branding/studio_splash.gd")
 
 
-static func open(parent: Node) -> VBoxContainer:
+## `show_key`: after a rebuild, scroll so the button with that name is in view (the one just tapped).
+static func open(parent: Node, show_key: String = "") -> VBoxContainer:
 	var s: Node = parent.get_node("/root/Settings")
 	var box := UI.sheet(parent, 500)
 	box.add_child(UI.label("SETTINGS", 28, UI.ACCENT))
@@ -29,10 +30,10 @@ static func open(parent: Node) -> VBoxContainer:
 	text_b.name = "text_size"
 	text_b.pressed.connect(func():
 		s.set_value("text_size", (int(s.get_value("text_size")) + 1) % s.TEXT_SCALES.size())
-		_reopen(box, parent))
+		_reopen(box, parent, "text_size"))
 	col.add_child(text_b)
 	_toggle(col, s, "SUBTITLES", "subtitles")
-	_toggle(col, s, "HIGH CONTRAST", "high_contrast", func(): _reopen(box, parent))
+	_toggle(col, s, "HIGH CONTRAST", "high_contrast", func(): _reopen(box, parent, "high_contrast"))
 	_toggle(col, s, "COLORBLIND COLORS", "colorblind")
 	_toggle(col, s, "LEFT-HANDED CONTROLS", "left_handed")
 	_toggle(col, s, "INVERT LOOK", "invert_y")
@@ -49,6 +50,15 @@ static func open(parent: Node) -> VBoxContainer:
 	col.add_child(UI.button("CONTROLS", func(): open_controls(parent)))
 	col.add_child(UI.button("CREDITS", func(): _open_credits(parent)))
 	box.add_child(UI.button("DONE", func(): UI.close_sheet(box)))
+	# Why (Torque, Dec 10): at LARGE and HUGE text the long labels pushed the panel off a 540-wide
+	# screen, and the rebuilt sheet opened at the top with TEXT SIZE out of view, so it couldn't be
+	# cycled back. Long button labels wrap instead, and a rebuild scrolls back to the tapped button.
+	for b in col.find_children("*", "Button", true, false):
+		(b as Button).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if show_key != "":
+		var shown: Control = col.get_node_or_null(show_key)
+		if shown != null:
+			scroll.get_tree().process_frame.connect(_scroll_to.bind(scroll, shown), CONNECT_ONE_SHOT)
 	return box
 
 
@@ -66,9 +76,14 @@ static func _open_credits(parent: Node) -> void:
 	box.add_child(UI.button("DONE", func(): UI.close_sheet(box)))
 
 
-static func _reopen(box: VBoxContainer, parent: Node) -> void:
+static func _scroll_to(scroll: ScrollContainer, shown: Control) -> void:
+	if is_instance_valid(scroll) and is_instance_valid(shown):
+		scroll.ensure_control_visible(shown)
+
+
+static func _reopen(box: VBoxContainer, parent: Node, show_key: String = "") -> void:
 	UI.close_sheet(box)
-	open(parent)
+	open(parent, show_key)
 
 
 static func _toggle(col: Control, s: Node, title: String, key: String, after: Callable = Callable()) -> void:

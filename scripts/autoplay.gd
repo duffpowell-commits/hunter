@@ -93,6 +93,20 @@ func _run() -> void:
 	var vp_h: int = ProjectSettings.get_setting("display/window/size/viewport_height")
 	_check(_has_label("THE DEVIL YOU OWE") and vp_w == 720 and vp_h == 1280,
 		"HUNTER PASS (title shows THE DEVIL YOU OWE, base canvas %dx%d)" % [vp_w, vp_h])
+	# Torque (Dec 10): debug/review builds show DEV MENU on the title, and a tap opens the menu.
+	var dmenu: Node = get_node("/root/DebugMenu")
+	var dev_btn := _find("DEV MENU")
+	var dev_shown: bool = (dev_btn != null) == bool(dmenu.enabled)
+	var dev_opens: bool = not dmenu.enabled
+	if dev_btn != null:
+		await _click("DEV MENU")
+		await _frames(3)
+		dev_opens = dmenu.box != null and _find("CAIN FORMS") != null
+		_shot("title_dev_menu")
+		dmenu.close()
+		await _frames(3)
+	_check(dev_shown and dev_opens and dmenu.box == null,
+		"DEV TOUCH PASS (DEV MENU on the title: %s; a tap opens it with CAIN FORMS)" % ("shown" if dev_btn != null else "hidden, release build"))
 	await _click("NEW GAME")
 	# Why (Nov 24 review): Game loads in the background with the title still current; that counts as play.
 	var upd: Node = get_node("/root/Updater")
