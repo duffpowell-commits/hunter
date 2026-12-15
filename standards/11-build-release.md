@@ -28,9 +28,9 @@ create key -> repo Settings -> Secrets -> Actions). Free Buffer = 3 channels, 10
 The clip link must be public (public repos). `tools/test_buffer_drafts.py` proves drafts-only.
 
 ## Engine version
-Godot 4.7.2 (`GODOT_VERSION` in `.github/workflows/build.yml`, `config/features` in
-`project.godot`). Every game builds on 4.7.x only (Duff, Nov 25); CI's Install Godot step fails
-if either drifts off 4.7. Patch releases (4.7.3...) once every check passes; never downgrade.
+Use Godot 4.8 stable for every game. Set `GODOT_VERSION` to `4.8-stable` in `.github/workflows/build.yml`
+and `config/features` to include `4.8` in `project.godot`. CI checks both the 4.8.x engine and the project version.
+Adopt 4.8.x patch releases only after every check passes. Never downgrade.
 Downloads use `curl -fsSL --retry 5` (a failed download once unzipped an HTML error page).
 After an engine upgrade, delete `.godot/imported/` (or Project -> Reimport): a cache from the old
 version left the mannequin's mesh unlinked from its skeleton (T-pose). `Character3D` re-links it
