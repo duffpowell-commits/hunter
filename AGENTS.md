@@ -18,9 +18,10 @@ Why: Claude Code hooks only fire inside Claude Code, so Grok and other agents co
 ## Commands
 Merged from godot-game-starter's AGENTS.md at Milestone 0 (Nov 21, 2026). Why: Hunter is now a copy
 of the starter, so its commands apply here; this file stays the one rulebook (docs/DECISIONS.md).
-- Engine: Godot 4.7.x only, 4.7.2-stable today (Duff, Nov 25: "Lets only build on 4.7"; never
-  downgrade; CI fails off 4.7). History: 4.6.3 on Nov 21, 4.7.2 on Nov 24. Version lives in `GODOT_VERSION` (`.github/workflows/build.yml`) + `config/features`.
-- Godot in a cloud sandbox: 4.7.2-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`.
+- Use Godot 4.8 stable. Never downgrade. CI requires a 4.8.x engine and `4.8` in `config/features`.
+  The engine pin is `GODOT_VERSION` in `.github/workflows/build.yml`. The project declares its version in `project.godot`.
+  History: 4.6.3 on Nov 21, 4.7.2 on Nov 24.
+- Godot in a cloud sandbox: 4.8-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`.
   Fresh clone: `godot --headless --path . --import`.
 - Tests: `tools/test.sh` -> `TESTS PASS` (runs `test_cmd` from `.claude/hooks/guard.cfg`: parse
   check `tools/check_scripts.gd` + rule tests `tests/run_tests.gd` -> `ALL PASS`; records the

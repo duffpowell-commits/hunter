@@ -11,7 +11,7 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   `data/fox.json`). Details: `docs/MASCOT.md`. Its name is **Vig** (Duff, Nov 26).
 
 ## Current state (updated 2026-11-26, 19:45 UTC)
-- Game: **The Devil You Owe**, hero **Cain Vantre**. Godot 4.7.2, GDScript, Compatibility renderer,
+- Game: **The Devil You Owe**, hero **Cain Vantre**. Godot 4.8, GDScript, Compatibility renderer,
   portrait 720x1280. Repo duffpowell-commits/hunter.
 - On main: Milestones 0-4 (training arena, The Pews + Brother Vesper, the lair, Furfur Kemp), the
   8.5 pass (PR #30) + polish (#31), **free-flow combat + predator stealth (#32)**, the mascot rule
@@ -79,11 +79,11 @@ score against 8.5. No one-fix-per-PR loops.
    round starts with a plan on one card for Duff; blind reviews only when he asks.
 
 ## Build and test (cloud sandbox)
-- Godot: 4.7.2-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`; fresh clone:
+- Godot: 4.8-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`; fresh clone:
   `godot --headless --path . --import`. Run `git config core.hooksPath .githooks` once.
 - Before every push: `tools/test.sh` -> `TESTS PASS` (82 tests), then `tools/autoplay.sh` ->
   `AUTOPLAY PASS` (~8 min; renders land in docs/renders/, commit them).
-- Local web build: export templates for 4.7.2 web into `~/.local/share/godot/export_templates/4.7.2.stable`,
+- Local web build: export templates for 4.8 web into `~/.local/share/godot/export_templates/4.8.stable`,
   then `godot --headless --path . --export-release "Web" build/web/index.html`; serve with
   `python3 -m http.server`. Headless Chromium needs `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
 - CI: `gh api repos/duffpowell-commits/hunter/actions/runs?per_page=3` (GraphQL is blocked).
@@ -101,7 +101,7 @@ score against 8.5. No one-fix-per-PR loops.
   user://explain.cfg, not the save, so no `Save.VERSION` bump.
 - Never: force push, push to main, `--no-verify`, add the `duff-ok` label, make a signing key,
   put secrets anywhere. Rule-locked files need Duff's tap (AGENTS.md "Rule lock").
-- `bool(x)` on a null Variant is a runtime error in Godot 4.7; compare `== true` instead.
+- `bool(x)` on a null Variant is a runtime error in Godot 4.8; compare `== true` instead.
 - Free-flow: a strike at someone past reach doesn't swing at once: `_move` stays empty while
   `_lunge` runs, and `_free()` is false. Tests that fire several moves in a row must call
   `_end_lunge()` between them, and checks must read `_lunge.move` as well as `_move`.

@@ -48,7 +48,7 @@ Why the import (Nov 21): Claude Code skips AGENTS.md when CLAUDE.md exists unles
 - **Nov 26: browser build** (Duff wanted the same as Lethemoor/Rush): https://duffpowell-commits.github.io/hunter/
   plays in iPhone Safari, upright or sideways (sideways = smaller text). Pages is on (live Nov 26). CI job `web` exports it on
   every run and force-pushes it to `gh-pages` on main. Web preset: threads off, no COOP/COEP needed.
-- **Nov 25: Godot 4.7.x only** (Duff). CI fails if the engine or `config/features` drifts off 4.7.
+- **Godot 4.8 stable** (PR #45). CI requires Godot 4.8.x and `4.8` in `config/features`. This supersedes the Nov 25 engine rule.
 - **Nov 24: Milestone 3 built** (Claude, one PR): profile save (Save v4 + `Profile` autoload), every
   M2-review carry-over, and the lair (trophy wall, workshop, cold room, voice shrine, map room, heat,
   LAIR RAID, three corruption looks). RETURN HOME now opens the lair. Details + judgment calls:
