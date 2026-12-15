@@ -1820,13 +1820,16 @@ func test_fox_pet_follows_and_sees() -> void:
 	check(is_equal_approx(fox.eye_glow(), idle_glow), "SIGHT off closes it")
 	fox.yipped = true
 	var d0: float = fox.global_position.distance_to(a.hero.global_position)
-	a.hero.global_position += Vector3(5.0, 0, 0)
+	# 8 m, not 5 (Dec 1): if the fox stood on Cain's right, it switches to his left as he passes, so
+	# its spot is 2 x follow distance nearer; at 5 m that fell under run_at (3 m) and it walked
+	# (flaky "clip Walk"). 8 m stays far behind from either side and under catch_up_at (12 m).
+	a.hero.global_position += Vector3(8.0, 0, 0)
 	fox._process(0.1)
 	check(fox.clip == "Run" and fox.speed > fox.cfg().walk_speed, "far behind: it runs (clip %s)" % fox.clip)
 	for i in 40:
 		fox._process(0.1)
 	var d1: float = fox.global_position.distance_to(a.hero.global_position)
-	check(d1 < d0 + 5.0 - 2.0 and d1 < fox.follow_distance() + 0.5, "it catches up (%.1f m)" % d1)
+	check(d1 < d0 + 8.0 - 2.0 and d1 < fox.follow_distance() + 0.5, "it catches up (%.1f m)" % d1)
 	check(fox.clip == "Survey", "caught up: it idles")
 	a.hero.global_position += Vector3(1.2, 0, 0)
 	a.sneak = true
@@ -1880,6 +1883,22 @@ func test_fox_pet_yip_and_lair_greet() -> void:
 	l.queue_free()
 	await process_frame
 	_restore_profile(prof)
+
+
+func test_debt_ledger_read_only() -> void:
+	var ledger = preload("res://scripts/debt_ledger.gd")
+	var p := preload("res://scripts/lair_rules.gd").blank()
+	var cfg := GameData.load_json("furfur")
+	var before := p.duplicate(true)
+	var fresh: Array[String] = ledger.entries(p, cfg)
+	check(p == before, "journal never writes profile")
+	check(not "\n".join(fresh).contains(cfg.contract.hidden[0]), "unread clause stays hidden")
+	p.clauses_read = 1
+	p.furfur_lore = 1
+	p.trophies.append("vesper")
+	var later := "\n".join(ledger.entries(p, cfg))
+	check(later.contains(cfg.contract.hidden[0]) and later.contains(cfg.lore[0]), "discovered lore appears")
+	check(later.contains("Vesper's collar recovered"), "existing milestone appears")
 
 
 func test_casino_unlock_checkpoint() -> void:
@@ -2012,3 +2031,40 @@ func test_gus_dice_minion_does_not_break_vesper_heal() -> void:
 	check(a._boss_move == "laying_of_hands" and a.heals_broken == 0, "a minion-only hit must not interrupt Vesper's prayer")
 	a.queue_free()
 	await process_frame
+
+
+## Dec 1 (HUNTER-CREATIVE-001): the homecoming card reads the profile and never writes it; the
+## next account, settled names and Cain's line follow what he has actually done.
+func test_homecoming_summary() -> void:
+	var hc = preload("res://scripts/homecoming.gd")
+	var ledger = preload("res://scripts/debt_ledger.gd")
+	var p := preload("res://scripts/lair_rules.gd").blank()
+	var fcfg := GameData.load_json("furfur")
+	var cfg: Dictionary = GameData.load_json("lair").homecoming
+	var before := p.duplicate(true)
+	var s: Dictionary = hc.summary(p, fcfg, cfg)
+	check(p == before, "homecoming never writes profile")
+	check(s.rows[0][1].begins_with("Brother Vesper") and s.rows[1][1] == "Nobody yet.", "fresh profile: Vesper is next, nothing settled")
+	check(s.rows.size() == 4 and s.rows[3][1] == "Not disclosed.", "no debt number is invented")
+	# The first real homecoming: Vesper eaten/BRUTAL (the portal needs EAT), arrive_home counted night 1.
+	p.voice_levels["vesper"] = 1
+	p.nights = 1
+	s = hc.summary(p, fcfg, cfg)
+	check(s.rows[0][1].begins_with("Gus Malloy") and s.rows[1][1] == "Brother Vesper", "after a BRUTAL Vesper: Gus is next")
+	check(s.line == cfg.lines.first_night, "first night home: its own line")
+	var page1: String = ledger.entries(p, fcfg)[0]
+	check(page1.contains("Gus Malloy") and not page1.contains("Current account: Brother Vesper"),
+		"the full ledger agrees with the card after a BRUTAL Vesper")
+	p.nights = 2
+	check(hc.summary(p, fcfg, cfg).line == cfg.lines.later, "later nights: the 'list gets shorter' line")
+	p.furfur = "caged"
+	check(hc.summary(p, fcfg, cfg).line == cfg.lines.furfur, "Furfur caged: his line")
+	var read0 := int(str(s.rows[2][1]).get_slice(" ", 0))
+	p.trophies.append("gus")
+	s = hc.summary(p, fcfg, cfg)
+	check(s.rows[0][1].begins_with("None open") and s.line == cfg.lines.gus, "after Gus: no open account, Gus line")
+	check(ledger.entries(p, fcfg)[0].contains("No open account"), "the ledger agrees after Gus")
+	p.clauses_read = 1
+	check(int(str(hc.summary(p, fcfg, cfg).rows[2][1]).get_slice(" ", 0)) == read0 + 1, "contract count follows clauses read")
+	for k in ["first_night", "later", "furfur", "gus"]:
+		check(str(cfg.lines[k]).length() <= 70, "line '%s' fits one or two portrait lines" % k)

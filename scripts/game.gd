@@ -25,6 +25,7 @@ const LairRules = preload("res://scripts/lair_rules.gd")
 const FurfurRules = preload("res://scripts/furfur_rules.gd")
 const LairSheets = preload("res://scripts/lair_sheets.gd")
 const VoiceBox = preload("res://scripts/voice_box.gd")
+const Homecoming = preload("res://scripts/homecoming.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const VirtualStick = preload("res://scripts/virtual_stick.gd")
 const SwipePad = preload("res://scripts/swipe_pad.gd")
@@ -385,6 +386,7 @@ func _sight() -> void:
 func _process(_dt: float) -> void:
 	if paused or over or arena == null:
 		return
+	_tick_homecoming(_dt)
 	arena.stick = stick.vec if stick != null else Vector2.ZERO
 	if pad != null:                  # live TUNE sliders reach the pad every frame
 		pad.hold_time = arena.hold_time
@@ -550,6 +552,7 @@ func _enter_lair() -> void:
 	var prof := get_node("/root/Profile")
 	var lair := GameData.load_json("lair")
 	var perk := LairRules.perks(prof.data, GameData.load_json("trophies"))
+	var came_home := arrived
 	if arrived:
 		arrived = false
 		var r := LairRules.arrive_home(prof.data, lair, perk)
@@ -566,11 +569,68 @@ func _enter_lair() -> void:
 		arena.call("start_raid", int(arena.get("resume_wave")))     # mid-raid CONTINUE: no warning, same wave
 	elif bool(prof.data.raid_pending):
 		_raid_warning()
-	elif FurfurRules.caged(prof.data):
-		# He mocks you from the cage (DESIGN). Worse after a real loss you haven't vented.
+	elif came_home:
+		_start_homecoming()       # its card's close runs _home_voice(): Furfur's taunt if he's caged
+	else:
+		_home_voice()
+
+
+## Who talks when Cain is home and settled: caged Furfur mocks him (DESIGN; worse after a real loss
+## he hasn't vented), else the equipped voice.
+func _home_voice() -> void:
+	var prof := get_node("/root/Profile")
+	if FurfurRules.caged(prof.data):
 		furfur_says("after_fail" if int(prof.data.failures_unvented) > 0 else "home")
 	else:
 		speak("lair")
+
+
+# ---------------------------------------------------------------- homecoming (Dec 1)
+
+## A quiet homecoming (no raid, no Furfur invasion; a caged Furfur waits): the camera settles in from a little wider, Vig greets
+## Cain, and only then does the Debt Ledger summary open (homecoming.gd). The voice (or caged
+## Furfur's taunt) waits until the card is closed, so nothing talks over the fox. Timing: data/lair.json "homecoming".
+var home_wait := -1.0          # seconds since arrival while the card waits; -1 = not waiting
+var _home_greeted_at := -1.0
+
+
+var _home_cfg := {}
+
+
+func _start_homecoming() -> void:
+	var hc: Dictionary = GameData.load_json("lair").get("homecoming", {})
+	_home_cfg = hc
+	var rig: Node = arena.get("rig")
+	if rig != null:
+		var base: float = rig.distance
+		rig.distance = base * float(hc.get("camera_wide", 1.3))
+		create_tween().tween_property(rig, "distance", base, float(hc.get("camera_settle", 1.6))) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	home_wait = 0.0
+	_home_greeted_at = -1.0
+
+
+func _tick_homecoming(dt: float) -> void:
+	if home_wait < 0.0:
+		return
+	if leaving:
+		# Blitzo's review of 41335db: start_hunt inside the wait loads the next scene in the
+		# background while this one still runs; the card and the lair voice must not fire on the way out.
+		home_wait = -1.0
+		return
+	var hc: Dictionary = _home_cfg
+	home_wait += dt
+	var fox = arena.get("fox")
+	if _home_greeted_at < 0.0 and (fox == null or fox.greeted or home_wait >= float(hc.get("max_wait", 5.0))):
+		_home_greeted_at = home_wait
+	if _home_greeted_at < 0.0 or home_wait - _home_greeted_at < float(hc.get("after_greet", 2.0)):
+		return
+	home_wait = -1.0
+	if not get_tree().get_nodes_in_group("sheet").is_empty():
+		_home_voice()             # something else is up (a station sheet): don't stack the card on it
+		return
+	get_node("/root/Subs").clear()   # the greeting caption sat over Cain's line on the card
+	Homecoming.open(self, _home_voice)
 
 
 # ---------------------------------------------------------------- Furfur (M4)
@@ -706,6 +766,7 @@ func pause() -> void:
 	sheet_box = UI.sheet(self)
 	sheet_box.add_child(UI.label("PAUSED", 30, UI.ACCENT))
 	sheet_box.add_child(UI.button("RESUME", resume, 88))
+	sheet_box.add_child(UI.button("DEBT LEDGER", func(): preload("res://scripts/debt_ledger.gd").open(self)))
 	sheet_box.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
 	sheet_box.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
 	sheet_box.add_child(UI.button("QUIT TO TITLE", quit_to_title))
@@ -794,6 +855,10 @@ func _go_back() -> void:
 		arena.call("start_raid")
 	elif not sheets.is_empty() and sheets[-1] != base_sheet:
 		sheets[-1].queue_free()
+		if sheets[-1].has_meta("on_close"):    # homecoming card / its ledger: Back = CLOSE
+			var done: Callable = sheets[-1].get_meta("on_close")
+			if done.is_valid():
+				done.call()
 	elif paused and not over:
 		resume()
 	else:
