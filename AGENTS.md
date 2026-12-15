@@ -20,7 +20,7 @@ Merged from godot-game-starter's AGENTS.md at Milestone 0 (Nov 21, 2026). Why: H
 of the starter, so its commands apply here; this file stays the one rulebook (docs/DECISIONS.md).
 - Use Godot 4.8 stable. Never downgrade. CI requires a 4.8.x engine and `4.8` in `config/features`.
   The engine pin is `GODOT_VERSION` in `.github/workflows/build.yml`. The project declares its version in `project.godot`.
-  History: 4.6.3 on Nov 21, 4.7.2 on Nov 24.
+  History: 4.6.3 on Nov 21, 4.7.2 on Nov 24. Godot 4.8 stable on Dec 15, 2026.
 - Godot in a cloud sandbox: 4.8-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`.
   Fresh clone: `godot --headless --path . --import`.
 - Tests: `tools/test.sh` -> `TESTS PASS` (runs `test_cmd` from `.claude/hooks/guard.cfg`: parse

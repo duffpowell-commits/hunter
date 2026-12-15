@@ -462,3 +462,7 @@ Same hook and rulebook change as godot-game-starter PR #11 (that repo's docs/DEC
 ## 2026-11-24: Godot 4.7.2 for every game
 
 - Duff: "Lets go 4.7 for all of our games." 4.7.2 is the latest stable; 4.7 adds a stable Godot Android Build Environment (GABE) for exporting from the phone, HDR output and AreaLight3D. CI `GODOT_VERSION`, `config/features` and the engine lines in AGENTS.md / standards moved from 4.6.3 to 4.7.2. Older entries below keep their original version numbers as history.
+
+## 2026-12-15: Godot 4.8 for every game
+
+- Duff set Godot 4.8 stable as the standard for every game. PR #45 migrated Hunter and its CI to 4.8. PR #46 updates the current documentation and preserves the earlier engine decisions.
