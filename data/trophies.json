@@ -36,6 +36,36 @@
         "what": "Heat falls 5 more per night",
         "heat_per_night": 5
       }
+    },
+    "rook": {
+      "name": "ROOK'S IRON MASK",
+      "offence": {
+        "what": "+10% special damage",
+        "special_damage": 0.1
+      },
+      "defence": {
+        "what": "+30 max HP",
+        "max_hp": 30
+      },
+      "utility": {
+        "what": "Heat falls 4 more per night",
+        "heat_per_night": 4
+      }
+    },
+    "ines": {
+      "name": "INES'S BROKEN RAPIER",
+      "offence": {
+        "what": "+25% special damage",
+        "special_damage": 0.25
+      },
+      "defence": {
+        "what": "+10 max HP",
+        "max_hp": 10
+      },
+      "utility": {
+        "what": "Heat falls 6 more per night",
+        "heat_per_night": 6
+      }
     }
   }
 }

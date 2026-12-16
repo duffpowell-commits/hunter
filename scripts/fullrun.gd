@@ -28,6 +28,7 @@ var seed_n := 1
 var until := "end"                 # stop once this boss's voice is owned and we're home ("end" = as far as built)
 var finisher := "CLEAN"
 var max_minutes := 60.0            # game time, not wall time
+var first := ""                    # a realm to take first when two are open (Quarry or Ballroom)
 var style := "fighter"             # "passive" = walks up and never fights back: the control that must die
 var reaction := 0.3                # seconds before the bot answers a wind-up (a person is not instant)
 var notice := 0.75                 # share of wind-ups it notices at all
@@ -72,6 +73,8 @@ func _ready() -> void:
 			seed_n = int(a.trim_prefix("--seed="))
 		elif a.begins_with("--until="):
 			until = a.trim_prefix("--until=").to_lower()
+		elif a.begins_with("--first="):
+			first = a.trim_prefix("--first=").to_lower()
 		elif a.begins_with("--reaction="):
 			reaction = float(a.trim_prefix("--reaction="))
 		elif a.begins_with("--notice="):
@@ -246,10 +249,15 @@ func _answer_sheet(game: Node, sheet: Node, prof: Dictionary) -> void:
 ## The next hunt: the first open realm whose boss isn't eaten yet; else a realm with unfinished
 ## business (the Casino's vault while Gus's debt is unpaid).
 func _next_realm(prof: Dictionary) -> String:
+	var open_now: Array[String] = []
 	for r: Dictionary in Realms.all():
 		var id := str(r.id)
 		if Realms.open_for(prof.voices, id) and not prof.voices.has(str(r.boss_short).to_lower()):
-			return id
+			open_now.append(id)
+	if open_now.has(first):
+		return first                     # --first ballroom: where the order is the player's choice
+	if not open_now.is_empty():
+		return open_now[0]
 	if prof.voices.has("gus") and prof.get("gus_debt_paid", false) != true and Realms.open_for(prof.voices, "casino"):
 		return "casino"
 	return ""
@@ -284,7 +292,9 @@ func _hunt(game: Node, arena: Node, _prof: Dictionary) -> void:
 	var goal: Variant = arena.call("objective_position") if arena.has_method("objective_position") else null
 	if label == "RETURN HOME" and goal != null:
 		label = ""
-	if label in ["FINISH", "EAT", "RETURN HOME", "AMBUSH", "TAKEDOWN", "FINISHER", "SILENT KILL", "ROB VAULT", "PICK UP"]:
+	if label == "SHATTER" and float(arena.hp) < float(arena.max_hp) * 0.35:
+		label = ""                       # a mirror cuts you too: not when nearly dead
+	if label in ["FINISH", "EAT", "RETURN HOME", "AMBUSH", "TAKEDOWN", "FINISHER", "SILENT KILL", "ROB VAULT", "PICK UP", "SHATTER"]:
 		if _ready_to_press():
 			if label in ["EAT", "ROB VAULT"]:
 				_note("%s in %s" % [label, game.where])
@@ -398,9 +408,10 @@ func _danger(arena: Node) -> Vector3:
 	if rules == null or arena.get("encounter_started") != true or arena.get("boss_defeated") == true:
 		return Vector3.INF
 	var here := hero.global_position
-	for z: Dictionary in arena.get("_zones") if arena.get("_zones") != null else []:
-		if Vector2(here.x - z.at.x, here.z - z.at.z).length() < float(z.radius) + 0.4:
-			return z.at
+	if arena.has_method("danger_spots"):
+		for z: Dictionary in arena.danger_spots():
+			if Vector2(here.x - z.at.x, here.z - z.at.z).length() < float(z.radius) + 0.5:
+				return z.at
 	var flock: Variant = arena.get("_flock_node")
 	if flock != null and is_instance_valid(flock):
 		var fr := float(rules.config.boss.moves.get("flock", {}).get("radius", 2.4))
@@ -459,8 +470,8 @@ func _finish(ok: bool, why: String) -> void:
 	_done = true
 	var p: Dictionary = get_node("/root/Profile").data
 	# The RESULT line is what two runs of one seed must share: what was reached and what it cost.
-	_say("FULLRUN RESULT seed=%d voices=%s trophies=%s debt_paid=%s nights=%d hunts=%d deaths=%d limps=%d damage_taken=%d corruption=%d cash=%d parts=%d furfur=%s" % [
-		seed_n, ",".join(p.voices), ",".join(p.trophies), str(p.get("gus_debt_paid", false)), int(p.nights), hunts, deaths, limps, damage_taken,
+	_say("FULLRUN RESULT seed=%d first=%s voices=%s trophies=%s debt_paid=%s nights=%d hunts=%d deaths=%d limps=%d damage_taken=%d corruption=%d cash=%d parts=%d furfur=%s" % [
+		seed_n, first if not first.is_empty() else "-", ",".join(p.voices), ",".join(p.trophies), str(p.get("gus_debt_paid", false)), int(p.nights), hunts, deaths, limps, damage_taken,
 		int(p.corruption), int(p.cash), int(p.parts), str(p.furfur)])
 	_say("FULLRUN TIME %.1f game minutes" % (t / 60.0))
 	_say(("FULLRUN PASS " if ok else "FULLRUN FAIL ") + why)

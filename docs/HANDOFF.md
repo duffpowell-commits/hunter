@@ -19,8 +19,9 @@ in every PR**, not only at the end: the log at the bottom is the running record.
 - On main: Milestones 0-5: training arena, the Pews + Vesper, the lair (raids, heat, corruption
   looks), Furfur Kemp, free-flow combat + stealth, Vig, the Cellar Casino + Gus (slots, vault
   grudge, three voice moves).
-- On `claude/hunter-full` (not merged): **M6, the spine** (see below). M7 is next.
-- Not built: Quarry/Rook, Ballroom/Ines, Nursery/Hollis, Price & Partners, any ending or credits,
+- On `claude/hunter-full` (not merged, draft PR #48): **M6, the spine** and **M7, the Quarry and
+  the Ballroom** (see below). M8 is next.
+- Not built: Nursery/Hollis, Price & Partners, any ending or credits,
   Mom, Detective Wren, the story between hunts.
 - Live builds (from main, by CI): APK at Releases -> `dev` -> `hunter.apk`; browser at
   https://duffpowell-commits.github.io/hunter/.
@@ -44,6 +45,22 @@ No new content; it makes the next four realms cheap and gives a way to prove the
   line. `--style passive` is the control that must die. It is not in CI (Duff's call 12).
 - Voice grudges are data (`data/voices/<id>.json` "grudge"). BRUTAL is capped at voice level 3.
 - The Pews and the Casino keep their own scripts on purpose (DECISIONS 2026-12-16, call 1).
+
+## Milestone 7: the Quarry and the Ballroom, thin (2026-12-16, branch `claude/hunter-full`)
+- Both are data only: `data/realms/quarry.json` (Rook: Bulwark, Battering Ram, Quake; two stone
+  brutes; rockfall) and `data/realms/ballroom.json` (Ines: Riposte, Fleche, Thousand Cuts; two
+  duelists; mirrors). Voices `data/voices/rook.json`, `ines.json` (one special each; lines are
+  placeholder writing for Torque or Blitzo to review). Trophies in `data/trophies.json`.
+- Gus opens both at once; the map room takes them in either order.
+- Hazards live in `realm_arena.gd`: `rockfall` (marks where you stand, then hurts whoever is under
+  it: bait minions and Rook) and `mirror` (context button SHATTER: cuts every enemy near it, and you).
+- Thin means: one room each, one enemy type, one voice special, simple hazard. Mirror copies of the
+  hero, second enemy types, loot uses and weapons are M9; full voice kits and grudges are M10.
+- Checks: 5 rule tests, 8 autoplay lines (`QUARRY ...`, `BALLROOM ...`), and the full-run bot clears
+  both in both orders (`tools/fullrun.sh --seed 1` and `--first ballroom`).
+- Art is placeholder: the shared mannequin flat-painted per character, boxes for Rook's mask and
+  Ines's rapier, flat floors in each realm's accent colour. Swap by replacing models and the
+  `world.boxes` list; no code changes.
 
 ## Milestone 5 implementation checkpoint (2026-11-27, merged as PR #39)
 
@@ -88,10 +105,11 @@ score against 8.5. No one-fix-per-PR loops.
 8. Captions: `scripts/subs.gd` newest wins; dialogue never cut by a cue.
 
 ## Next steps, in order
-1. **M7** (docs/FULL_GAME_SCOPE.md section 5): the Quarry + Rook and the Ballroom + Ines as thin
-   data-built realms, either order from the map room. Start from `tests/fixtures/realm_fixture.json`.
-   Set `built: true` in `data/realms.json` when each plays.
-2. Then M8 (Nursery, Price & Partners, one ending, credits): the first point the game can be finished.
+1. **M8** (docs/FULL_GAME_SCOPE.md section 5): the Nursery + Hollis and Price & Partners + Price as
+   thin data-built realms (copy `data/realms/quarry.json`; set `built: true` in `data/realms.json`),
+   then one ending card by corruption band and a credits roll. Price needs three phases (supported),
+   "objection" (voids your specials) and fine-print zones: new code in `realm_arena.gd`. That is the
+   first point the game can be finished: `tools/fullrun.sh` must then reach credits.
 3. Duff's phone notes outrank the list whenever they arrive (feel, performance, difficulty).
 4. Left over from earlier rounds: a vault-over dodge clip; Vig sit/sleep clips; Furfur's lines are
    still placeholders waiting on Duff.
@@ -122,6 +140,9 @@ score against 8.5. No one-fix-per-PR loops.
   or `sermon` in a realm file (the base treats those names specially); use `kind` instead.
 - The full-run bot counts game time in frames, not wall time; a parse error in `scripts/fullrun.gd`
   makes the game idle forever, so run `tools/test.sh` (it parse-checks every script) first.
+- A character's `tint` multiplies the shared model's orange. For a true colour, re-apply the toon
+  material after the character is in the tree (`Character3D.apply_toon`), as the bosses and the
+  data-realm minions do. Nothing may hang over the floor in a realm: the camera looks down through it.
 - Never: force push, push to main, `--no-verify`, add the `duff-ok` label, make a signing key,
   put secrets anywhere. Rule-locked files need Duff's tap (AGENTS.md "Rule lock").
 - `bool(x)` on a null Variant is a runtime error in Godot 4.8; compare `== true` instead.
@@ -132,6 +153,7 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-16 Claude: M7 built: the Quarry (Rook) and the Ballroom (Ines) from data, rockfall and mirror hazards, voices and trophies. Tests 112, autoplay 188 lines, full run reaches Ines and Rook in both orders with seed 1 repeated identically. Looked at the renders: fixed an overhead slab that hid the floor, orange minions (tints multiply the model's orange; realm minions are flat-painted now) and a warning label that ran off screen.
 - 2026-12-16 Claude: M6 review (three fresh-context reviewers, each finding re-checked by a second): 9 confirmed, all fixed with a test seen failing first. The one players could hit on main today: **the hero could fall out of the lair's open south end during the Furfur fight** (the bot found it); the edge is now closed to bodies. Tests 107, autoplay 180 lines, full run seeds 1-3 pass.
 - 2026-12-16 Claude: M6 the spine on `claude/hunter-full`: realm registry, data-built realms, Save v6, seeded full-run bot, grudges as data, BRUTAL cap. Tests 101 pass (10 new, six rules broken on purpose to see them fail), autoplay 180 PASS lines, full run seeds 1-5 pass with seed 1 repeated identically.
 - 2026-12-16 Claude: audited main on Godot 4.8 (91 tests, autoplay green), wrote docs/FULL_GAME_SCOPE.md; Duff approved it with all defaults.

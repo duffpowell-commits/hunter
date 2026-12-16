@@ -1,0 +1,42 @@
+{
+  "_why": "M7 (Dec 16, 2026): Lady Ines Calder's voice. DESIGN.md: vain; critiques your form, outfit and lair decor. One special for the thin run; her full kit and grudge are M10. Lines are placeholder writing, to be reviewed by Torque or Blitzo.",
+  "id": "ines",
+  "name": "LADY INES CALDER",
+  "short": "INES",
+  "color": "a884d8",
+  "special": {
+    "id": "voice_ines",
+    "name": "FLECHE",
+    "action": "spin",
+    "damage": 26,
+    "per_level": 6,
+    "power": 0.6,
+    "reach": 4.2,
+    "arc": 70,
+    "cooldown": 3.5,
+    "hit_at": 0.2,
+    "recover": 0.45
+  },
+  "lines": {
+    "lair": [
+      "You live like this on purpose?",
+      "One trophy wall and no mirror. Typical."
+    ],
+    "fight": [
+      "Shoulders back. You are about to be watched.",
+      "Do try to make it look intended."
+    ],
+    "low_hp": [
+      "Bleeding on the floor is not a style.",
+      "Stand up. You're embarrassing both of us."
+    ],
+    "combo": [
+      "Better. Almost a line.",
+      "There. That one had posture."
+    ],
+    "kill": [
+      "Adequate.",
+      "I'd have done it in three."
+    ]
+  }
+}

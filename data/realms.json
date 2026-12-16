@@ -3,8 +3,8 @@
   "realms": [
     {"id": "pews", "name": "THE PEWS", "place": "The Pews", "target": "BROTHER VESPER LYLE", "boss_short": "Vesper", "open": true, "built": true, "script": "res://scripts/pews_arena.gd"},
     {"id": "casino", "name": "THE CELLAR CASINO", "place": "the Casino", "target": "GUS MALLOY", "boss_short": "Gus", "open": false, "built": true, "requires_voice": "vesper", "requires": ["vesper"], "script": "res://scripts/casino_arena.gd"},
-    {"id": "quarry", "name": "THE QUARRY", "place": "the Quarry", "target": "ROOK", "boss_short": "Rook", "open": false, "built": false, "requires": ["gus"]},
-    {"id": "ballroom", "name": "THE BALLROOM", "place": "the Ballroom", "target": "INES", "boss_short": "Ines", "open": false, "built": false, "requires": ["gus"]},
+    {"id": "quarry", "name": "THE QUARRY", "place": "the Quarry", "target": "ROOK", "boss_short": "Rook", "open": false, "built": true, "requires": ["gus"]},
+    {"id": "ballroom", "name": "THE BALLROOM", "place": "the Ballroom", "target": "INES", "boss_short": "Ines", "open": false, "built": true, "requires": ["gus"]},
     {"id": "nursery", "name": "THE NURSERY", "place": "the Nursery", "target": "HOLLIS", "boss_short": "Hollis", "open": false, "built": false, "requires": ["rook", "ines"]},
     {"id": "price", "name": "PRICE & PARTNERS", "place": "Price & Partners", "target": "SAMAEL PRICE", "boss_short": "Price", "open": false, "built": false, "requires": ["hollis"]}
   ]

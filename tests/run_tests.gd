@@ -2130,7 +2130,7 @@ func test_realm_boss_powers() -> void:
 		arena._begin_boss_move()
 	# burst: in the radius it hurts, outside it doesn't.
 	use.call("shout", Vector3(0, 0, -2))
-	check(arena._warn.visible and arena._warn.text == "! SHOUT" and arena._boss_telegraph > 0.5, "a power is telegraphed with a shape and its name (%s)" % arena._warn.text)
+	check(arena._warn.visible and arena._warn.text == "!\nSHOUT" and arena._boss_telegraph > 0.5, "a power is telegraphed with a shape and its name (%s)" % arena._warn.text)
 	arena._execute_boss_move()
 	check(arena.hp == 990, "burst hurts inside its radius (hp %d)" % arena.hp)
 	use.call("shout", Vector3(0, 0, 5))
@@ -2419,3 +2419,170 @@ func test_unbuilt_realm_save_opens_a_clean_pews() -> void:
 	var ok: Dictionary = Realms.sane_save({"where": "casino", "realm": {"phase": 2}})
 	check(ok.where == "casino" and int(ok.realm.phase) == 2, "a good save is left alone")
 	check(Realms.sane_save({"where": "lair", "realm": {"raid_wave": 2}}).realm.raid_wave == 2, "so is the lair's")
+
+
+# ---------------------------------------------------------------- M7: Quarry and Ballroom (Dec 16)
+
+func _data_realms() -> Array:
+	return Realms.all().filter(func(r): return r.get("built", false) == true and not r.has("script"))
+
+
+func test_data_realms_are_complete() -> void:
+	check(_data_realms().map(func(r): return r.id).has("quarry") and _data_realms().map(func(r): return r.id).has("ballroom"), "the Quarry and the Ballroom are built from data")
+	var kinds := ["burst", "zone", "heal", "shots", "charge", "slam", "armor", "grab", "counter"]
+	for r: Dictionary in _data_realms():
+		var id := str(r.id)
+		var c: Dictionary = RealmArena.build_config(GameData.load_json("realms/" + id))
+		check(c.boss.phase_hp.size() >= 2 and c.boss.moves.size() == 3, "%s: at least two phases and three powers" % id)
+		for m in c.boss.moves:
+			check(kinds.has(str(c.boss.moves[m].get("kind", ""))), "%s: power '%s' has a known kind" % [id, m])
+			check(float(c.boss.moves[m].get("telegraph", 0.0)) >= 0.5, "%s: '%s' is telegraphed for 0.5 s or more (BUILD_SPEC)" % [id, m])
+		var used := {}
+		for phase: Array in c.boss.get("phase_moves", []):
+			for m in phase:
+				used[m] = true
+				check(c.boss.moves.has(m), "%s: phase list names a real power (%s)" % [id, m])
+		check(used.size() == 3, "%s: every power is used in some phase" % id)
+		check(c.foes.size() >= 1 and c.hazards.size() >= 1, "%s: an enemy type and a hazard" % id)
+		for item: Dictionary in c.loot:
+			check(c.field.loot_at.has(str(item.id)), "%s: loot '%s' has a place in the room" % [id, item.id])
+		var voice: Dictionary = GameData.load_json("voices/" + str(c.voice.id))
+		check(str(voice.get("id", "")) == str(c.voice.id) and voice.has("special"), "%s: its voice file exists with a special" % id)
+		for k in ["lair", "fight", "low_hp", "combo", "kill"]:
+			check(not voice.get("lines", {}).get(k, []).is_empty(), "%s: the voice has a '%s' line" % [id, k])
+		check(GameData.load_json("trophies").trophies.has(str(c.boss.id)), "%s: its trophy exists" % id)
+		check(not str(c.voice.get("dialogue", "")).is_empty(), "%s: the eaten boss says something" % id)
+	var q: Dictionary = RealmArena.build_config(GameData.load_json("realms/quarry")).boss.moves
+	check(q.bulwark.kind == "armor" and q.battering_ram.kind == "charge" and q.quake.kind == "slam", "Rook: Bulwark, Battering Ram, Quake (DESIGN.md)")
+	var b: Dictionary = RealmArena.build_config(GameData.load_json("realms/ballroom")).boss.moves
+	check(b.riposte.kind == "counter" and b.fleche.kind == "charge" and b.thousand_cuts.kind == "burst" and int(b.thousand_cuts.hits) > 1, "Ines: Riposte, Fleche, Thousand Cuts (DESIGN.md)")
+
+
+func test_quarry_and_ballroom_open_in_either_order() -> void:
+	check(not Realms.open_for(["vesper"], "quarry") and not Realms.open_for(["vesper"], "ballroom"), "neither opens before Gus is eaten")
+	check(Realms.open_for(["vesper", "gus"], "quarry") and Realms.open_for(["vesper", "gus"], "ballroom"), "Gus opens both at once")
+	check(Realms.open_for(["vesper", "gus", "ines"], "quarry") and Realms.open_for(["vesper", "gus", "rook"], "ballroom"), "doing one first leaves the other open")
+	check(not Realms.open_for(["vesper", "gus", "rook"], "nursery") and not Realms.open_for(["vesper", "gus", "ines"], "nursery"), "the Nursery needs both")
+
+
+func test_realms_build_and_run() -> void:
+	var prof := _fresh_profile("test_prof_m7")
+	for r: Dictionary in _data_realms():
+		var arena: Node = Realms.make(str(r.id))
+		root.add_child(arena)
+		await process_frame
+		check(arena.get_script().resource_path == "res://scripts/realm_arena.gd" and arena.boss_short() == str(r.boss_short), "%s builds from data with its own boss" % r.id)
+		check(arena._foes.size() == arena.rules.config.foes.size() and arena._loot_nodes.size() == arena.rules.config.loot.size(), "%s: foes and loot are in the room" % r.id)
+		check(not arena.blocked(arena.hero.position, 0.3) and not arena.blocked(arena.dummy.position, 0.3), "%s: nobody spawns inside a prop" % r.id)
+		for foe in arena._foes:
+			check(not arena.blocked(foe.actor.position, 0.3), "%s: no minion spawns inside a prop" % r.id)
+		# Nothing hangs over the floor: the camera looks straight down through it (Dec 16 render).
+		for b: Dictionary in arena.rules.config.world.boxes:
+			if b.get("solid", true) != true:
+				check(maxf(float(b.a[1]), float(b.b[1])) <= 0.5, "%s: no unsolid slab floats over the floor" % r.id)
+		arena.debug_defeat()
+		arena.choose_finisher("CLEAN")
+		arena.context_action()
+		check(prof.data.voices.has(str(r.boss_short).to_lower()) and prof.data.trophies.has(str(r.boss_short).to_lower()) and arena.portal_ready, "%s: the hunt ends in a trophy, a voice and the way home" % r.id)
+		arena.queue_free()
+		await process_frame
+	_restore_profile(prof)
+
+
+func test_rockfall_hurts_whoever_is_under_it() -> void:
+	var prof := _fresh_profile("test_prof_rock")
+	var dm: Node = root.get_node("DebugMenu")
+	var old_god: bool = dm.god_mode
+	dm.god_mode = false
+	var arena: Node = Realms.make("quarry")
+	root.add_child(arena)
+	await process_frame
+	var rock: Dictionary = arena._hazard("rockfall")
+	arena.moves = arena.moves.duplicate(true)
+	arena._tick_hazards(float(rock.every) + 1.0)
+	check(arena._rocks.is_empty(), "no rock falls before the fight starts")
+	arena.encounter_started = true
+	arena.rules.engaged = true
+	arena._boss_cd = 999.0
+	arena.max_hp = 500
+	arena.hp = 500
+	arena.hero.position = Vector3(0, 0, 3)
+	arena._foes[0].actor.position = Vector3(0.8, 0, 3)
+	arena._foes[1].actor.position = Vector3(7, 0, 7)
+	arena.dummy.position = Vector3(-0.8, 0, 3)
+	var boss_before: float = arena.dummy_hp
+	arena._tick_hazards(float(rock.every) + 0.01)
+	check(arena._rocks.size() == 1 and arena.get_node_or_null("RockMark") != null, "a ring marks the ground first")
+	check(arena.danger_spots().size() == 1 and arena.danger_spots()[0].at.distance_to(Vector3(0, 0, 3)) < 0.01, "the mark is where the hero stood")
+	check(arena.hp == 500 and arena.rockfalls == 0, "nothing lands during the warning")
+	arena._tick_hazards(float(rock.delay) + 0.01)
+	check(arena.rockfalls == 1 and arena.hp == 500 - int(rock.damage), "rock hurts a hero who stays (hp %d)" % arena.hp)
+	check(is_equal_approx(arena._foes[0].hp, 70.0 - float(rock.foe_damage)) and is_equal_approx(arena._foes[1].hp, 70.0), "it hurts the minion under it and not the one across the pit")
+	check(is_equal_approx(arena.dummy_hp, boss_before - float(rock.boss_damage)), "and Rook, if you bait him under it")
+	arena.hp = 500
+	arena._iframes = 0.0
+	arena._tick_hazards(float(rock.every) + 0.01)
+	arena.hero.position = Vector3(6, 0, -3)
+	arena._tick_hazards(float(rock.delay) + 0.01)
+	check(arena.hp == 500 and arena.rockfalls == 2, "walking off the mark avoids it")
+	arena.queue_free()
+	await process_frame
+	dm.god_mode = old_god
+	_restore_profile(prof)
+
+
+func test_mirror_cuts_both_ways() -> void:
+	var prof := _fresh_profile("test_prof_mirror")
+	var dm: Node = root.get_node("DebugMenu")
+	var old_god: bool = dm.god_mode
+	dm.god_mode = false
+	var arena: Node = Realms.make("ballroom")
+	root.add_child(arena)
+	await process_frame
+	var mirror: Dictionary = arena._hazard("mirror")
+	check(arena._mirrors.size() == 2, "two mirrors in the room")
+	var at: Vector3 = arena._mirrors[0].at
+	var inside := at + Vector3(1.4, 0, 0) if at.x < 0 else at - Vector3(1.4, 0, 0)
+	arena.hero.position = inside
+	arena._tick_hazards(0.016)
+	check(arena.context_label() != "SHATTER", "no SHATTER before the fight (a hunter doesn't announce himself)")
+	arena.encounter_started = true
+	arena.rules.engaged = true
+	arena._boss_cd = 999.0
+	arena.moves = arena.moves.duplicate(true)
+	arena.max_hp = 500
+	arena.hp = 500
+	arena._foes[0].actor.position = inside + Vector3(0, 0, 1.0)
+	arena._foes[1].actor.position = Vector3(0, 0, 7.5)
+	arena.dummy.position = inside + Vector3(0, 0, -1.2)
+	var boss_before: float = arena.dummy_hp
+	arena._tick_hazards(0.016)
+	check(arena.context_label() == "SHATTER", "SHATTER is offered beside a mirror in the fight")
+	arena.context_action()
+	check(arena._mirrors[0].broken and arena.mirrors_shattered == 1, "it breaks")
+	check(arena.hp == 500 - int(mirror.self_damage), "it cuts you too (hp %d)" % arena.hp)
+	check(is_equal_approx(arena._foes[0].hp, 34.0 - float(mirror.foe_damage)) and is_equal_approx(arena._foes[1].hp, 34.0), "it cuts the duelist beside it, not the one across the room")
+	check(is_equal_approx(arena.dummy_hp, boss_before - float(mirror.boss_damage)), "and Ines when she stands close")
+	arena._tick_hazards(0.016)
+	check(arena.context_label() != "SHATTER" and not arena.shatter_mirror(0), "a mirror breaks once")
+	# A stance never punishes the mirror: only a strike does.
+	arena.rules.config.boss.phase_moves = [["riposte"], ["riposte"]]
+	arena._boss_move_index = 0
+	arena.dummy.position = arena._mirrors[1].at
+	arena._begin_boss_move()
+	arena.hp = 500
+	arena._iframes = 0.0
+	arena.shatter_mirror(1)
+	check(arena.stance_punishes == 0 and arena.hp == 500 - int(mirror.self_damage), "shattering a mirror on a riposting Ines is not punished as a strike")
+	var blob: Dictionary = arena.save_state()
+	arena.queue_free()
+	await process_frame
+	var again: Node = Realms.make("ballroom")
+	root.add_child(again)
+	await process_frame
+	again.restore_state(blob)
+	check(again._mirrors[0].broken and again._mirrors[1].broken, "broken mirrors stay broken on CONTINUE")
+	again.queue_free()
+	await process_frame
+	dm.god_mode = old_god
+	_restore_profile(prof)

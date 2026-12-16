@@ -234,6 +234,7 @@ func _run() -> void:
 		await _record_clip(get_tree().current_scene)
 	await _pews_checks()
 	await _casino_checks()
+	await _realm_checks()
 
 	if not failed:
 		print("AUTOPLAY PASS")
@@ -1991,6 +1992,85 @@ func _tap_at(p: Vector2) -> void:
 		e.global_position = w
 		Input.parse_input_event(e)
 		await _frames(2)
+
+
+# ---------------------------------------------------------------- M7: realms built from data
+
+## One short visit to each data-built realm (docs/FULL_GAME_SCOPE.md, call 12: CI's autoplay stays a
+## smoke test; the whole game is tools/fullrun.sh). Real taps on the context button and the sheets.
+func _realm_checks() -> void:
+	var profile: Node = get_node("/root/Profile")
+	for id: String in ["quarry", "ballroom"]:
+		profile.data.raid_pending = false
+		profile.data.heat = 0
+		for v in ["vesper", "gus"]:
+			LairRules.add_voice(profile.data, v)
+		profile.save()
+		get_node("/root/Save").write({"where": id})
+		get_tree().change_scene_to_file("res://scenes/game.tscn")
+		await _frames(4)
+		await _wait_scene("Game")
+		var game := get_tree().current_scene
+		var arena = game.arena
+		await _frames(12)
+		var who: String = arena.boss_short()
+		var up := id.to_upper()
+		_check(game.where == id and arena.rules.config.boss.id == who.to_lower() and arena.fox != null and arena._foes.size() == 2,
+			"%s ENTRY PASS (%s, two minions and Vig, built from data)" % [up, who])
+		await _shot(id + "_entry")
+		get_node("/root/DebugMenu").god_mode = true
+		arena.encounter_started = true
+		arena.rules.engaged = true
+		# Stand in front of the boss so the screenshot shows his silhouette and a minion.
+		_place(arena.hero, arena.dummy.position + Vector3(0.8, 0.05, 2.0), PI)
+		arena._foes[1].actor.position = arena.dummy.position + Vector3(-1.6, 0, 1.6)
+		arena.rig.snap()
+		arena._boss_cd = 0.0
+		var until := Time.get_ticks_msec() + 4000
+		while arena._boss_telegraph <= 0.0 and Time.get_ticks_msec() < until:
+			await get_tree().process_frame
+		_check(arena._boss_telegraph >= 0.5 and arena._warn.visible and arena._warn.text.length() > 2,
+			"%s TELL PASS (%s warns with a shape and a name: %s)" % [up, who, arena._warn.text])
+		await _shot(id + "_tell")
+		if id == "quarry":
+			arena._rock_t = 0.05
+			until = Time.get_ticks_msec() + 3000
+			while arena._rocks.is_empty() and Time.get_ticks_msec() < until:
+				await get_tree().process_frame
+			var marked: bool = arena.get_node_or_null("RockMark") != null
+			await _shot("quarry_rock_mark")
+			until = Time.get_ticks_msec() + 5000
+			while arena.rockfalls < 1 and Time.get_ticks_msec() < until:
+				await get_tree().process_frame
+			_check(marked and arena.rockfalls >= 1, "QUARRY ROCKFALL PASS (the ground is marked, then rock lands)")
+		else:
+			var at: Vector3 = arena._mirrors[0].at
+			_place(arena.hero, at + Vector3(1.3 if at.x < 0 else -1.3, 0.05, 0), PI)
+			arena.rig.snap()
+			arena._foes[0].actor.position = arena.hero.position + Vector3(0, 0, 1.2)
+			await _frames(6)
+			var offered: bool = game.pick_btn.visible and game.pick_btn.text == "SHATTER"
+			await _shot("ballroom_mirror")
+			var hp_before: float = arena._foes[0].hp
+			await _click_node(game.pick_btn)
+			await _frames(4)
+			_check(offered and arena.mirrors_shattered == 1 and (arena._foes[0].dead or arena._foes[0].hp < hp_before),
+				"BALLROOM MIRROR PASS (a real tap on SHATTER breaks it and cuts the duelist)")
+		arena.debug_defeat()
+		await _frames(10)
+		await _click_node(game.pick_btn)                 # FINISH
+		await _frames(8)
+		await _shot(id + "_finish")
+		await _click("CLEAN")
+		await _frames(8)
+		await _click_node(game.pick_btn)                 # EAT
+		await _frames(8)
+		await _shot(id + "_voice")
+		_check(profile.data.voices.has(who.to_lower()) and profile.data.trophies.has(who.to_lower()) and arena.portal_ready,
+			"%s HUNT PASS (%s finished clean and eaten: trophy, voice, portal home)" % [up, who])
+		await _click("CLOSE")
+		await _frames(6)
+	get_node("/root/DebugMenu").god_mode = false
 
 
 func _casino_checks() -> void:

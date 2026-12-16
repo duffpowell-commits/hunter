@@ -19,6 +19,13 @@ extends "res://scripts/pews_arena.gd"
 ##   armor   for `duration` s hits on the boss do `scale` of their damage.
 ##   grab    within `radius`: `damage` to the hero and the boss heals `heal`.
 ##   counter a stance for the wind-up: strike him and you take `damage` (COUNTER still works).
+##
+## A hazard is an entry in `hazards` with a `kind` (M7):
+##   rockfall  during the fight, every `every` s a ring marks where the hero stands; `delay` s
+##             later rock lands there and hurts whoever is under it: you (`damage`), minions
+##             (`foe_damage`), the boss (`boss_damage`). Bait them under it.
+##   mirror    props at `at`. SHATTER near one hurts every enemy within `radius` (`foe_damage`,
+##             `boss_damage`) and cuts you (`self_damage`). Each mirror breaks once.
 
 const RealmTuning = preload("res://scripts/realm_tuning.gd")
 
@@ -40,6 +47,13 @@ var moves_done := {}             # kind -> how many times the boss finished that
 var move_hits := {}              # kind -> how many times it hurt the hero
 var charge_hits := 0
 var stance_punishes := 0
+var _rock_t := -1.0                # seconds to the next rockfall mark (-1 = not started)
+var _rocks: Array[Dictionary] = []  # marks on the ground waiting to land
+var rockfalls := 0               # rockfalls that landed
+var rock_hits := {"hero": 0, "foe": 0, "boss": 0}
+var _mirrors: Array[Dictionary] = []   # {"node", "at", "cfg", "broken"}
+var _near_mirror := -1
+var mirrors_shattered := 0
 
 
 # ---------------------------------------------------------------- data
@@ -169,6 +183,14 @@ func _ready() -> void:
 	rig.distance = default_camera_distance()
 	rig.snap()
 	_build_boss_prop()
+	# Bulk is part of a silhouette (Rook). Only the drawn model grows; the collider stays.
+	dummy.model.scale = Vector3.ONE * float(rules.config.boss.get("scale", 1.0))
+	# The HP bar and the warning ride above the head, whatever his size, and clear of each other
+	# (the two-line warning sat on the bar in the first render).
+	var tall := float(rules.config.boss.get("scale", 1.0))
+	_boss_bar.position.y = 2.15 * tall
+	_warn.position.y = 2.15 * tall + 0.5
+	_build_hazards()
 
 
 ## The halo is Vesper's silhouette; other bosses get their own prop from data.
@@ -197,6 +219,10 @@ func _build_boss_prop() -> void:
 func spawn_realm_foes() -> void:
 	for foe: Dictionary in rules.config.foes:
 		_spawn_foe(str(foe.kind), _v3(foe.at), Color(str(foe.get("tint", "a84c42"))), float(foe.hp))
+		# A flat repaint, like the boss gets. Why (Dec 16 render): a tint only multiplies the shared
+		# model's orange, so a pale duelist still came out orange. Flat colour is the style guide's rule.
+		var actor: Character3D = _foes[-1].actor
+		actor._mats = Character3D.apply_toon(actor.model, actor.tint, actor.rim, actor.outline_px)
 		if foe.has("mark"):
 			_foes[-1].warn.text = str(foe.mark)
 
@@ -210,6 +236,183 @@ func _spawn_realm_props() -> void:
 		prop.set_meta("loot_id", item.id)
 		_loot_nodes.append(prop)
 	_nearest_plate = null
+
+
+# ---------------------------------------------------------------- hazards
+
+func _hazard(kind: String) -> Dictionary:
+	for h: Dictionary in rules.config.hazards:
+		if str(h.get("kind", "")) == kind:
+			return h
+	return {}
+
+
+func _build_hazards() -> void:
+	var mirror := _hazard("mirror")
+	for spot in mirror.get("at", []):
+		var at := _v3(spot)
+		# A tall pale pane against the wall, with a dark frame: reads as a mirror from above.
+		var node := Node3D.new()
+		node.name = "Mirror%d" % _mirrors.size()
+		node.position = at
+		add_child(node)
+		var along_x: bool = absf(at.x) < absf(at.z)        # which wall it hangs on
+		var half := Vector3(0.8, 0, 0.06) if along_x else Vector3(0.06, 0, 0.8)
+		var frame := _box(at - half * 1.15, at + half * 1.15 + Vector3(0, 2.2, 0), Color("2b2233"), false)
+		var glass := _box(at - half, at + half + Vector3(0, 2.0, 0), Color("cdbfe6"), false)
+		glass.name = "Glass%d" % _mirrors.size()
+		for part in [frame, glass]:
+			remove_child(part)
+			node.add_child(part)
+			part.position -= at
+		_prop_label("◇ MIRROR", at + Vector3(0, 2.5, 0))
+		_mirrors.append({"node": node, "glass": glass, "at": at, "broken": false})
+
+
+func _tick_hazards(dt: float) -> void:
+	_near_mirror = -1
+	var mirror := _hazard("mirror")
+	if not mirror.is_empty() and encounter_started and not boss_defeated and not hero.dead:
+		var best := float(rules.config.field.interact_radius) + 0.6
+		for i in _mirrors.size():
+			if _mirrors[i].broken:
+				continue
+			var d := Vector2(hero.global_position.x - _mirrors[i].at.x, hero.global_position.z - _mirrors[i].at.z).length()
+			if d < best:
+				best = d
+				_near_mirror = i
+	var rock := _hazard("rockfall")
+	if rock.is_empty():
+		return
+	if not encounter_started or boss_defeated or hero.dead:
+		for r in _rocks:
+			if is_instance_valid(r.node):
+				r.node.queue_free()
+		_rocks.clear()
+		return
+	if _rock_t < 0.0:
+		_rock_t = float(rock.every)
+	# Land the marks already down first, so a new mark always gets its full warning.
+	for i in range(_rocks.size() - 1, -1, -1):
+		var r: Dictionary = _rocks[i]
+		r.left = float(r.left) - dt
+		if r.left <= 0.0:
+			r.node.queue_free()
+			_rocks.remove_at(i)
+			_land_rock(r.at, rock)
+	_rock_t -= dt
+	if _rock_t <= 0.0:
+		_rock_t = float(rock.every)
+		var at := hero.global_position
+		at.y = 0.0
+		var mark := _disc(at, float(rock.radius), UI.key("bad"))
+		mark.name = "RockMark"
+		_rocks.append({"node": mark, "at": at, "left": float(rock.delay)})
+		get_node("/root/Subs").cue("[rock groans overhead: move]")
+
+
+## Rock lands: everyone under it is hurt, whichever side they are on.
+func _land_rock(at: Vector3, rock: Dictionary) -> void:
+	rockfalls += 1
+	var radius := float(rock.radius)
+	get_node("/root/Feel").impact(at + Vector3(0, 0.3, 0), 0.9, self)
+	get_node("/root/Subs").cue("[rockfall]")
+	var rubble := _box(Vector3(-0.5, 0, -0.4), Vector3(0.5, 0.35, 0.4), Color("4a433d"), false)
+	rubble.position = at + Vector3(0, 0.17, 0)
+	var tw := create_tween()
+	tw.tween_interval(2.5)
+	tw.tween_callback(rubble.queue_free)
+	if Vector2(hero.global_position.x - at.x, hero.global_position.z - at.z).length() < radius:
+		if _hurt("rockfall", int(rock.damage), at, 0.8):
+			rock_hits.hero += 1
+	for i in _foes.size():
+		if _foes[i].dead:
+			continue
+		var fp: Vector3 = _foes[i].actor.global_position
+		if Vector2(fp.x - at.x, fp.z - at.z).length() < radius:
+			rock_hits.foe += 1
+			_foes[i].actor.hit(at + Vector3(0, 1.2, 0), 0.8)
+			_damage_foe(i, float(rock.foe_damage))
+	if not dummy.dead and Vector2(dummy.global_position.x - at.x, dummy.global_position.z - at.z).length() < radius:
+		rock_hits.boss += 1
+		dummy.hit(at + Vector3(0, 1.2, 0), 0.6)
+		_damage_dummy({"damage": float(rock.get("boss_damage", 0)), "kind": "hazard"})
+
+
+## SHATTER: every enemy near the mirror is cut, and so are you.
+func shatter_mirror(i: int) -> bool:
+	if i < 0 or i >= _mirrors.size() or _mirrors[i].broken:
+		return false
+	var mirror := _hazard("mirror")
+	var m: Dictionary = _mirrors[i]
+	m.broken = true
+	_mirrors[i] = m
+	mirrors_shattered += 1
+	if is_instance_valid(m.glass):
+		m.glass.queue_free()
+	get_node("/root/Feel").burst(m.at + Vector3(0, 1.2, 0), 1.0, self)
+	get_node("/root/Audio").sfx("hit_heavy", 1.3)
+	get_node("/root/Subs").cue("[mirror shatters]")
+	var radius := float(mirror.radius)
+	for f in _foes.size():
+		if _foes[f].dead:
+			continue
+		var fp: Vector3 = _foes[f].actor.global_position
+		if Vector2(fp.x - m.at.x, fp.z - m.at.z).length() < radius:
+			_foes[f].actor.hit(m.at + Vector3(0, 1.2, 0), 0.6)
+			_damage_foe(f, float(mirror.foe_damage))
+	if encounter_started and not dummy.dead and Vector2(dummy.global_position.x - m.at.x, dummy.global_position.z - m.at.z).length() < radius:
+		dummy.hit(m.at + Vector3(0, 1.2, 0), 0.5)
+		_damage_dummy({"damage": float(mirror.get("boss_damage", 0)), "kind": "hazard"})
+	_hurt("mirror", int(mirror.self_damage), m.at, 0.2)
+	return true
+
+
+func context_label() -> String:
+	var base := super.context_label()
+	# Fight offers (TAKEDOWN, FINISHER, PICK UP) and the hunt's own steps come first.
+	if _near_mirror >= 0 and base in ["", "SCAVENGE"]:
+		return "SHATTER"
+	return base
+
+
+func context_action() -> void:
+	if context_label() == "SHATTER":
+		shatter_mirror(_near_mirror)
+		return
+	super.context_action()
+
+
+## Ground that is about to hurt: lingering zones, a slam mark, rockfall marks. The full-run bot
+## steps out of these; a future on-screen warning can read the same list.
+func danger_spots() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for z in _zones:
+		out.append({"at": z.at, "radius": float(z.radius)})
+	if _slam_mark != null and _boss_telegraph > 0.0:
+		out.append({"at": _slam_at, "radius": float(_move_data(_boss_move).get("radius", 2.0))})
+	var rock := _hazard("rockfall")
+	for r in _rocks:
+		out.append({"at": r.at, "radius": float(rock.get("radius", 2.0))})
+	return out
+
+
+func save_state() -> Dictionary:
+	var state := super.save_state()
+	state["mirrors_broken"] = range(_mirrors.size()).filter(func(i): return _mirrors[i].broken)
+	return state
+
+
+func restore_state(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	super.restore_state(state)
+	for v in state.get("mirrors_broken", []):
+		var i := int(v)
+		if i >= 0 and i < _mirrors.size():
+			_mirrors[i].broken = true
+			if is_instance_valid(_mirrors[i].glass):
+				_mirrors[i].glass.queue_free()
 
 
 func _windup_cue(kind: String) -> String:
@@ -273,8 +476,10 @@ func _begin_boss_move() -> void:
 	# A shape and a word, never colour alone (colourblind rule): "+" heals, "◆" is a stance,
 	# "▼" marks the ground, "!" is everything else.
 	var healing := kind == "heal"
-	_warn.text = "+ HEALING" if healing else ("◆ " if _stance else "▼ " if kind == "slam" else "! ") + str(data.get("label", _boss_move.replace("_", " "))).to_upper()
-	_warn.font_size = 90 if healing else 70
+	# The shape sits on its own line above the name, so a long name ("BATTERING RAM") stays on
+	# screen at phone width (it ran off the left edge in the first render, Dec 16).
+	_warn.text = "+ HEALING" if healing else ("◆" if _stance else "▼" if kind == "slam" else "!") + "\n" + str(data.get("label", _boss_move.replace("_", " "))).to_upper()
+	_warn.font_size = 90 if healing else (58 if _warn.text.length() <= 10 else 44)
 	_warn.modulate = UI.key("good") if healing else UI.key("bad")
 	_warn.visible = true
 	if kind == "slam":
@@ -451,7 +656,7 @@ func _damage_dummy(r: Dictionary) -> void:
 	if not encounter_started or boss_defeated or r.get("missed", false):
 		return
 	# The stance: strike him during the wind-up and you take it instead. COUNTER is the answer.
-	if _stance and _boss_telegraph > 0.0 and r.get("kind", "") != "counter":
+	if _stance and _boss_telegraph > 0.0 and not r.get("kind", "") in ["counter", "hazard"]:
 		stance_punishes += 1
 		_hurt("counter", int(_move_data(_boss_move).get("damage", 12)), dummy.global_position)
 		_cancel_boss_attack()
@@ -465,6 +670,7 @@ func _damage_dummy(r: Dictionary) -> void:
 func _process(dt: float) -> void:
 	super._process(dt)
 	_tick_powers(dt)
+	_tick_hazards(dt)
 
 
 ## Everything a power leaves in the air: flurries, zones, shots, the charge, armor.

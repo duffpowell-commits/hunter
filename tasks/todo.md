@@ -25,7 +25,8 @@
 - [ ] Duff: play M4 on the phone; sign off (or rewrite) Furfur's lines, lore and contract clauses (placeholders).
 - [x] Milestone 5: the Cellar Casino and Gus (Nov 27, PR #39).
 - [x] Milestone 6: the spine (Dec 16, branch claude/hunter-full; docs/FULL_GAME_SCOPE.md).
-- [ ] Milestones 7-13: docs/FULL_GAME_SCOPE.md section 5, in order.
+- [x] Milestone 7: the Quarry and the Ballroom, thin (Dec 16).
+- [ ] Milestones 8-13: docs/FULL_GAME_SCOPE.md section 5, in order.
 - [ ] Duff: Flock is fixed (damage on the shadows, no knockback) but still his tune/redesign call.
 - [x] PR #21: merged Nov 24.
 

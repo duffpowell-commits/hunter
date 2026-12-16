@@ -2,7 +2,8 @@
 
 ## NOW
 - Code: the plan is docs/FULL_GAME_SCOPE.md (Duff approved it Dec 16, 2026). Milestones 0-5 are on
-  main; M6 (the spine) is on branch `claude/hunter-full`; **M7 (Quarry + Ballroom, thin) is next**.
+  main; M6 (the spine) and M7 (Quarry + Ballroom, thin) are on branch `claude/hunter-full` (draft PR #48);
+  **M8 (Nursery, Price & Partners, ending, credits) is next**.
   State and next steps: docs/HANDOFF.md. Actions minutes are tight: one push per milestone after
   all local checks pass, and never push docs-only commits to a PR.
 - Design: the calls that were open (Cain's day life, Mom, the detective, endings) have approved
