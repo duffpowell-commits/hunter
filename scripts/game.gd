@@ -15,8 +15,7 @@ const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
 const ControlsLegend = preload("res://scripts/controls_legend.gd")
 const Arena = preload("res://scripts/arena.gd")
-const PewsArena = preload("res://scripts/pews_arena.gd")
-const CasinoArena = preload("res://scripts/casino_arena.gd")
+const Realms = preload("res://scripts/realms.gd")
 const FirstHunt = preload("res://scripts/first_hunt.gd")
 const Explainer = preload("res://scripts/explainer.gd")
 const Coach = preload("res://scripts/coach.gd")
@@ -80,17 +79,18 @@ func _ready() -> void:
 		arrived = bool(d.get("arrived", false))
 		limped = bool(d.get("limped", false))
 	# The 3D arena lives for the whole scene; _build() only rebuilds the 2D layer on top.
+	Realms.seed_scene()
 	var autoplay := get_node_or_null("/root/Autoplay")
 	if autoplay != null and autoplay.training_arena:
 		where = "training"
 		arena = Arena.new()
 	elif where == "lair":
 		arena = LairArena.new()
-	elif where == "casino":
-		arena = CasinoArena.new()
 	else:
-		where = "pews"
-		arena = PewsArena.new()
+		# M6: any realm in data/realms.json; a bad or unbuilt id opens the Pews.
+		if not Realms.built(where):
+			where = "pews"
+		arena = Realms.make(where)
 	arena.add_to_group("keep")
 	add_child(arena)
 	if where == "pews":
@@ -123,7 +123,7 @@ func _ready() -> void:
 		arena.connect("furfur_beaten", Callable(self, "_on_furfur_beaten"))
 		arena.connect("furfur_line", Callable(self, "furfur_says"))
 	if arena.has_method("restore_state"):
-		arena.call("restore_state", d.get("pews", {}))
+		arena.call("restore_state", d.get("realm", {}))
 	_build()
 	checkpoint()
 	get_node("/root/Audio").music_layers("music_loop", "music_combat")
@@ -136,7 +136,7 @@ func _ready() -> void:
 func state() -> Dictionary:
 	var result := {"level": level, "score": score, "hp": arena.hp if arena != null else 100, "where": where}
 	if arena != null and arena.has_method("save_state"):
-		result["pews"] = arena.call("save_state")
+		result["realm"] = arena.call("save_state")
 	return result
 
 
@@ -311,7 +311,7 @@ func _refresh_hud() -> void:
 			"\n" + status if not status.is_empty() else ""]
 	if explainer != null:
 		var vals := {"cash": int(p.cash), "heat": int(p.heat), "parts": int(p.parts), "corruption": int(p.corruption)}
-		if where == "pews" and arena.get("encounter_started") != true:
+		if Realms.is_hunt(where) and arena.get("rules") != null and arena.get("encounter_started") != true:
 			vals["study"] = int(arena.rules.studied) / 10
 		if arena.combat.weapon != "":
 			vals["wear"] = arena.combat.durability
@@ -441,11 +441,11 @@ func _on_finish_requested() -> void:
 	var outcomes: Dictionary = pews_rules.config.get("finishers", {}) if pews_rules != null else {}
 	var clean: Dictionary = outcomes.get("clean", {})
 	var brutal: Dictionary = outcomes.get("brutal", {})
-	sh.add_child(UI.label("GUS IS BROKEN" if where == "casino" else "VESPER IS BROKEN", 28, UI.ACCENT))
+	sh.add_child(UI.label("%s IS BROKEN" % Realms.boss_short(where).to_upper(), 28, UI.ACCENT))
 	sh.add_child(UI.label("Choose what remains of him.", 18))
 	sh.add_child(UI.label("CLEAN: intact trophy, %d parts, +%d corruption" % [int(clean.get("parts", 0)), int(clean.get("corruption", 0))], 15))
 	sh.add_child(UI.button("CLEAN", func(): _choose_finish(sh, "CLEAN"), 88))
-	sh.add_child(UI.label("BRUTAL: +%d voice slot, %d parts, +%d corruption" % [int(brutal.get("extra_special_slots", 0)), int(brutal.get("parts", 0)), int(brutal.get("corruption", 0))], 15))
+	sh.add_child(UI.label("BRUTAL: +%d voice power, %d parts, +%d corruption" % [int(brutal.get("extra_special_slots", 0)), int(brutal.get("parts", 0)), int(brutal.get("corruption", 0))], 15))
 	sh.add_child(UI.button("BRUTAL", func(): _choose_finish(sh, "BRUTAL"), 88))
 
 
@@ -520,7 +520,7 @@ func _on_hero_died() -> void:
 	dying = true                     # from this moment nothing saves, and the run is over
 	_save.clear()
 	get_node("/root/Subs").clear()   # 8.5 pass: old fight captions don't trail into GAME OVER
-	if where in ["pews", "casino"]:
+	if Realms.is_hunt(where):
 		# A real failed hunt (BUILD_SPEC Furfur: VENT unlocks one combo per real failure, M4).
 		var prof := get_node("/root/Profile")
 		prof.data.failures_unvented = int(prof.data.failures_unvented) + 1
@@ -532,7 +532,7 @@ func _on_hero_died() -> void:
 
 ## SKIP LEVEL in the dev menu: the next round in training, Vesper down in the Pews, raid won in the lair.
 func debug_skip_level() -> void:
-	if where in ["pews", "casino"] and arena.has_method("debug_defeat"):
+	if Realms.is_hunt(where) and arena.has_method("debug_defeat"):
 		arena.call("debug_defeat")
 	elif where == "lair" and bool(arena.get("invasion_active")):
 		var f: Dictionary = arena.call("furfur_foe")
@@ -737,18 +737,18 @@ func game_over() -> void:
 	get_node("/root/Subs").cue("[game over sting]")
 	sheet_box = UI.sheet(self)
 	sheet_box.add_child(UI.label("GAME OVER", 40, UI.key("bad")))
-	if where in ["pews", "casino"]:
+	if Realms.is_hunt(where):
 		# Training-arena wording ("Round 1, 0 knockouts") left over in the church (M2 review).
 		var phase := int(arena.get("rules").boss_phase) if arena.get("rules") != null else 1
-		sheet_box.add_child(UI.label(("You fell in the Casino. Gus, phase %d." if where == "casino" else "You fell in The Pews. Vesper, phase %d.") % phase, 22))
+		sheet_box.add_child(UI.label("You fell in %s. %s, phase %d." % [Realms.place(where), Realms.boss_short(where), phase], 22))
 		sheet_box.add_child(UI.label("What you earned is still yours.", 18, UI.DIM))
 		# M4: the lost hunt. You crawl home through the portal, and something follows the blood.
 		sheet_box.add_child(UI.button("LIMP HOME", limp_home, 88))
 	else:
 		sheet_box.add_child(UI.label("Round %d, %d knockouts" % [level, score], 24))
 	sheet_box.add_child(UI.button("TRY AGAIN", func():
-		if where == "casino":
-			_save.write({"where": "casino"})
+		if Realms.is_hunt(where) and where != "pews":
+			_save.write({"where": where})
 		get_tree().reload_current_scene(), 88))
 	sheet_box.add_child(UI.button("TITLE", quit_to_title))
 

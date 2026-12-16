@@ -480,7 +480,7 @@ func test_save_migrates_v1() -> void:
 	f.store_string(JSON.stringify({"level": 3, "score": 7, "lives": 2, "_version": 1}))
 	f.close()
 	var d: Dictionary = save.read()
-	check(int(d.get("_version", 0)) == 5 and int(d.get("hp", 0)) == 100 and not d.has("lives") and int(d.level) == 3 and d.get("pews") == {} and d.get("where") == "pews", "v1 -> v4")
+	check(int(d.get("_version", 0)) == 6 and int(d.get("hp", 0)) == 100 and not d.has("lives") and int(d.level) == 3 and d.get("realm") == {} and not d.has("pews") and d.get("where") == "pews", "v1 -> v4")
 	save.clear()
 	save.path = "user://run.json"
 
@@ -489,11 +489,11 @@ func test_save_migrates_v2() -> void:
 	var save: Node = root.get_node("Save")
 	var base := {"level": 3, "score": 7, "hp": 48, "_version": 2}
 	var migrated: Dictionary = save._migrate(base.duplicate())
-	check(migrated._version == 5 and migrated.hp == 48 and migrated.level == 3
-		and migrated.score == 7 and migrated.get("pews") == {}, "v2 arena save keeps progress")
+	check(migrated._version == 6 and migrated.hp == 48 and migrated.level == 3
+		and migrated.score == 7 and migrated.get("realm") == {}, "v2 arena save keeps progress")
 	base["pews"] = {"phase": 2, "boss_hp": 39}
 	migrated = save._migrate(base.duplicate(true))
-	check(migrated._version == 5 and migrated.pews == base.pews, "v2 Pews preview keeps encounter")
+	check(migrated._version == 6 and migrated.realm == base.pews, "v2 Pews preview keeps encounter")
 
 
 ## The arena: ink look on every surface, the 50-degree camera, the hero's rim, tunable.
@@ -980,8 +980,8 @@ func test_save_v3_rewards_move_to_profile_once() -> void:
 		"trophies": ["vesper"], "unlocked_voices": ["vesper"], "extra_special_slots": {"vesper": 1}}}))
 	f.close()
 	var d: Dictionary = save.read()
-	check(d.pews.get("looted", []) == ["candle"], "the v3 run's looted props stay looted")
-	check(int(d._version) == 5 and d.where == "pews" and int(d.pews.phase) == 2 and not d.pews.has("cash"),
+	check(d.realm.get("looted", []) == ["candle"], "the v3 run's looted props stay looted")
+	check(int(d._version) == 6 and d.where == "pews" and int(d.realm.phase) == 2 and not d.realm.has("cash"),
 		"v3 -> v4 keeps the encounter, drops the rewards from the run")
 	save.read()
 	check(int(prof.data.cash) == 10 and int(prof.data.parts) == 8 and int(prof.data.inventory.candle) == 1
@@ -1103,7 +1103,7 @@ func test_raid_resumes_at_its_wave() -> void:
 	g.arena.start_raid()
 	g.arena._next_wave()                       # wave 2 of the raid is on
 	g.save_for_quit()
-	check(int(save.read().get("pews", {}).get("raid_wave", 0)) == 2, "quitting mid-raid saves the wave")
+	check(int(save.read().get("realm", {}).get("raid_wave", 0)) == 2, "quitting mid-raid saves the wave")
 	g.queue_free()
 	await process_frame
 	g = load("res://scenes/game.tscn").instantiate()

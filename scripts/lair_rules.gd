@@ -285,7 +285,4 @@ static func spend_trap(p: Dictionary, spot: int) -> void:
 
 
 static func realm_open(p: Dictionary, id: String) -> bool:
-	for realm in GameData.load_json("realms").realms:
-		if realm.id == id:
-			return bool(realm.open) or p.voices.has(realm.get("requires_voice", ""))
-	return false
+	return preload("res://scripts/realms.gd").open_for(p.voices, id)

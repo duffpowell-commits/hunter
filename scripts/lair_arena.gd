@@ -564,7 +564,7 @@ func _enemy(dt: float) -> void:
 	_end_raid(true)
 
 
-## The run save's encounter blob (game.gd stores it under "pews" for every arena).
+## The run save's encounter blob (game.gd stores it under "realm" for every arena; "pews" before Save v6).
 # ---------------------------------------------------------------- Furfur (M4)
 
 func _build_cage(at: Vector3) -> void:

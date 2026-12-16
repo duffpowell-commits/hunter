@@ -82,7 +82,8 @@ func _build() -> void:
 	if save.exists():
 		var d: Dictionary = save.read()
 		# M3: the run save says where you are (Save v4 "where").
-		var at := {"lair": "THE LAIR", "casino": "THE CELLAR CASINO"}.get(str(d.get("where", "pews")), "THE PEWS") as String
+		var w := str(d.get("where", "pews"))
+		var at := "THE LAIR" if w == "lair" else str(preload("res://scripts/realms.gd").info(w).get("name", "THE PEWS"))
 		col.add_child(UI.button("CONTINUE  (%s)" % at, func(): _play(true), 88))
 	col.add_child(UI.button("NEW GAME", func(): _play(false), 88 if not save.exists() else UI.MIN_TOUCH))
 	col.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))

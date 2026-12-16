@@ -188,13 +188,19 @@ static func _map(game: Control, sh: VBoxContainer) -> void:
 	_title(sh, "MAP ROOM", "Hold the lair first: a raid is coming." if pending else "Pick a realm and a target.")
 	for r: Dictionary in GameData.load_json("realms").realms:
 		var open_: bool = LairRules.realm_open(_p(game), str(r.id))
-		var b := UI.button(("HUNT %s: %s" % [r.name, r.target]) if open_ else ("LOCKED: %s" % r.name), func():
+		var b := UI.button(("HUNT %s: %s" % [r.name, r.target]) if open_ else _locked_text(_p(game), r), func():
 			UI.close_sheet(sh)
 			game.call("start_hunt", str(r.id)), 80)
 		b.name = "Realm_" + str(r.id)
 		b.disabled = not open_ or pending
 		b.add_theme_font_size_override("font_size", UI.font_size(17))
 		sh.add_child(b)
+
+
+## "LOCKED: THE QUARRY (EAT GUS)": a locked portal says what opens it (M6; it said nothing).
+static func _locked_text(p: Dictionary, r: Dictionary) -> String:
+	var why := preload("res://scripts/realms.gd").lock_reason(p.voices, str(r.id))
+	return "LOCKED: %s" % r.name if why.is_empty() else "LOCKED: %s\n(%s)" % [r.name, why]
 
 
 # ---------------------------------------------------------------- Furfur's cage (M4)
