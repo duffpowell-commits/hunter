@@ -143,18 +143,23 @@ static func _voices(game: Control, sh: VBoxContainer) -> void:
 		var b := UI.button(text, func(): _pick_voice(game, sh, slot), 88)
 		b.name = "VoiceSlot%d" % slot
 		b.add_theme_font_size_override("font_size", UI.font_size(17))
-		if id == "gus" and not p.get("gus_debt_paid",false):
+		if not id.is_empty() and LairRules.voice_locked(p, id):
 			b.modulate = Color(0.7,0.7,0.7)
 		sh.add_child(b)
-	if p.voices.has("gus"):
-		sh.add_child(UI.label("Gus: debt settled. Equip him to use his powers." if p.get("gus_debt_paid",false) else "Gus debt: return to the Casino and rob its vault.", 16))
-		if p.get("gus_debt_paid",false):
-			sh.add_child(UI.label("Slot swipe: Double or Nothing • Toward: Loaded Dice • Away: House Edge", 16))
+	# Every voice with a grudge says where it stands (data: voices/<id>.json "grudge").
+	for vid in p.voices:
+		var g := LairRules.voice_grudge(str(vid))
+		if g.is_empty():
+			continue
+		var locked := LairRules.voice_locked(p, str(vid))
+		sh.add_child(UI.label(str(g.get("todo", "")) if locked else str(g.get("done", "")), 16))
+		if not locked and g.has("moves"):
+			sh.add_child(UI.label(str(g.moves), 16))
 
 
 static func _voice_label(p: Dictionary, id: String) -> String:
-	if id == "gus" and not p.get("gus_debt_paid", false):
-		return "🔒 GUS LOCKED — ROB VAULT"
+	if LairRules.voice_locked(p, id):
+		return str(LairRules.voice_grudge(id).get("locked", "🔒 LOCKED"))
 	var v := GameData.load_json("voices/" + id)
 	var m := LairRules.voice_move(v, int(p.voice_levels.get(id, 0)))
 	return "%s: %s %d" % [str(v.get("short", id)).to_upper(), m.get("name", ""), int(m.get("damage", 0))]
@@ -171,7 +176,7 @@ static func _pick_voice(game: Control, sh: VBoxContainer, slot: int) -> void:
 			LairRules.equip_voice(p, slot, str(id))
 			UI.close_sheet(pick)
 			_changed(game, sh, "voices"), 88)
-		if id == "gus" and not p.get("gus_debt_paid",false):
+		if LairRules.voice_locked(p, str(id)):
 			choice.modulate = Color(0.7,0.7,0.7)
 		pick.add_child(choice)
 	pick.add_child(UI.button("EMPTY THIS SLOT", func():

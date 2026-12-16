@@ -39,6 +39,7 @@ Battery="*res://scripts/battery.gd"
 Updater="*res://scripts/updater.gd"
 DebugMenu="*res://scripts/debug_menu.gd"
 Autoplay="*res://scripts/autoplay.gd"
+Fullrun="*res://scripts/fullrun.gd"
 
 [display]
 

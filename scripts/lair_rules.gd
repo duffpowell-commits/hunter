@@ -208,9 +208,20 @@ static func voice_slots(p: Dictionary) -> Dictionary:
 	var out := {}
 	var dirs := ["up", "down"]
 	for i in mini(p.equipped.size(), 2):
-		if not str(p.equipped[i]).is_empty() and (p.equipped[i] != "gus" or p.get("gus_debt_paid", false)):
+		if not str(p.equipped[i]).is_empty() and not voice_locked(p, str(p.equipped[i])):
 			out[dirs[i]] = str(p.equipped[i])
 	return out
+
+
+## A voice's grudge (voices/<id>.json "grudge"): its moves stay locked until the profile flag it
+## names is set (Gus: `gus_debt_paid`, set by robbing the vault). No grudge = never locked.
+static func voice_grudge(id: String) -> Dictionary:
+	return GameData.load_json("voices/" + id).get("grudge", {})
+
+
+static func voice_locked(p: Dictionary, id: String) -> bool:
+	var g := voice_grudge(id)
+	return not g.is_empty() and p.get(str(g.get("flag", "")), false) != true
 
 
 ## BRUTAL raises a voice's power, up to lair.json "voice_level_cap" (Duff, Dec 16: capped at 3,

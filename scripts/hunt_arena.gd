@@ -96,8 +96,9 @@ func _apply_loadout() -> void:
 		var m := LairRules.voice_move(GameData.load_json("voices/" + id), int(p.voice_levels.get(id, 0)))
 		if not m.is_empty():
 			moves.specials[dir] = m
-			if id == "gus":
-				var extra: Dictionary = GameData.load_json("voices/gus").get("extra_specials", {})
+			# A voice can own more swipes than its slot (Gus: toward and away).
+			if true:
+				var extra: Dictionary = GameData.load_json("voices/" + id).get("extra_specials", {})
 				for other in extra:
 					moves.specials[other] = LairRules.voice_move({"special": extra[other]}, int(p.voice_levels.get(id, 0)))
 	for dir in moves.specials:

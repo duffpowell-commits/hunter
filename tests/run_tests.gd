@@ -2312,3 +2312,21 @@ func test_run_seed_repeats() -> void:
 	check(s1 != s2 and s1 != 0, "each scene load gets its own seed")
 	Realms.run_seed = old
 	randomize()
+
+
+func test_voice_grudge_is_data() -> void:
+	var p := LairRules.blank()
+	LairRules.add_voice(p, "vesper")
+	LairRules.add_voice(p, "gus")
+	check(not LairRules.voice_locked(p, "vesper") and LairRules.voice_grudge("vesper").is_empty(), "a voice with no grudge is never locked")
+	check(LairRules.voice_locked(p, "gus") and LairRules.voice_slots(p) == {"up": "vesper"}, "Gus's moves stay locked while his debt is unpaid")
+	check(str(LairRules.voice_grudge("gus").flag) == "gus_debt_paid", "the lock names its profile flag in data")
+	p.gus_debt_paid = true
+	check(not LairRules.voice_locked(p, "gus") and LairRules.voice_slots(p) == {"up": "vesper", "down": "gus"}, "paying it unlocks him")
+	for f in DirAccess.get_files_at("res://data/voices"):
+		var v: Dictionary = GameData.load_json("voices/" + f.get_basename())
+		if v.has("grudge"):
+			for k in ["flag", "locked", "todo", "done"]:
+				check(v.grudge.has(k), "%s's grudge has '%s'" % [f, k])
+	check(not FileAccess.get_file_as_string("res://scripts/lair_sheets.gd").contains('"gus"')
+		and not FileAccess.get_file_as_string("res://scripts/hunt_arena.gd").contains('== "gus"'), "no voice is special-cased by name in the sheets or the loadout")

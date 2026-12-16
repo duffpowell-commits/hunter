@@ -404,6 +404,12 @@ func _floor_tile(surface: SurfaceTool,x: float,z: float,size: float,tint: Color)
 func realm_combat_active() -> bool:
 	return _vault_run or not boss_defeated
 
+
+## Where a bot (or a future objective marker) should head when nobody is left to fight: the
+## vault, while Gus's debt is unpaid.
+func objective_position() -> Variant:
+	return _vault.global_position + Vector3(0, 0, 1.2) if _vault_run and _vault != null else null
+
 func _enemy(dt: float) -> void:
 	if _vault_run and not hero.dead:
 		_foe_ai(dt)
