@@ -1,0 +1,25 @@
+{
+  "_why": "M6 test realm: built by scripts/realm_arena.gd with no script of its own. One power of every kind, three phases, two foes, two loot props.",
+  "id": "fixture",
+  "world": {"size": 9.0, "accent": "e8641e", "boxes": [{"name": "Pillar", "a": [-4, 0, -1], "b": [-3, 2, 0], "color": "2b2a2e"}]},
+  "field": {"hero_spawn": [0, 0, 6], "loot_at": {"rebar": [5, 0.12, 2], "chisel": [-6, 0.12, -3]}},
+  "boss": {"id": "testboss", "name": "THE TEST BOSS", "short": "Tester", "tint": "708090", "phase_hp": [50, 60, 70],
+    "prop": [{"bone": "Head", "a": [-0.15, 0.0, -0.15], "b": [0.15, 0.3, 0.15], "color": "2b2a2e"}],
+    "moves": {
+      "shout": {"kind": "burst", "damage": 10, "radius": 4.0, "telegraph": 0.6, "cooldown": 3.0},
+      "cuts": {"kind": "burst", "damage": 4, "radius": 4.0, "hits": 3, "gap": 0.2, "telegraph": 0.6, "cooldown": 3.0},
+      "swarm": {"kind": "zone", "at": "hero", "damage": 5, "radius": 2.0, "duration": 2.0, "tick": 0.5, "first_tick": 0.1, "telegraph": 0.6, "cooldown": 3.0},
+      "mend": {"kind": "heal", "heal": 20, "telegraph": 1.2, "cooldown": 3.0, "interrupt": 1},
+      "volley": {"kind": "shots", "count": 3, "spread": 15, "speed": 8.0, "range": 9.0, "hit_radius": 0.7, "damage": 6, "telegraph": 0.6, "cooldown": 3.0},
+      "ram": {"kind": "charge", "distance": 7.0, "speed": 10.0, "hit_radius": 1.2, "damage": 16, "telegraph": 0.7, "cooldown": 3.0},
+      "quake": {"kind": "slam", "radius": 2.2, "damage": 18, "telegraph": 0.9, "cooldown": 3.0},
+      "bulwark": {"kind": "armor", "duration": 3.0, "scale": 0.5, "telegraph": 0.5, "cooldown": 3.0},
+      "embrace": {"kind": "grab", "radius": 2.0, "damage": 12, "heal": 15, "telegraph": 0.7, "cooldown": 3.0},
+      "riposte": {"kind": "counter", "damage": 14, "telegraph": 1.0, "cooldown": 3.0}
+    },
+    "phase_moves": [["shout", "ram"], ["quake", "volley"], ["riposte", "embrace"]]},
+  "foes": [{"kind": "Brute", "at": [-3, 0, -1.6], "tint": "8a8478", "hp": 40, "damage": 9, "chase_speed": 0.5},
+           {"kind": "Thrower", "at": [3, 0, -2], "tint": "b0a090", "hp": 30, "damage": 6, "mark": "♦"}],
+  "loot": [{"id": "rebar", "name": "Rebar", "parts": 2}, {"id": "chisel", "name": "Chisel", "parts": 1}],
+  "voice": {"id": "testboss", "name": "THE TEST BOSS", "dialogue": "Fixture line."}
+}

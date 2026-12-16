@@ -90,7 +90,8 @@ func _ready() -> void:
 	_spawn_pickup("roulette_duster")
 	pipe_durability = float(weapon_data.roulette_duster.durability)
 	add_child(preload("res://scripts/duster_tuning.gd").new(weapon_data.roulette_duster))
-	rng.randomize()
+	# M6: the engine's seed drives it, so a seeded full run repeats (scripts/realms.gd).
+	rng.seed = randi()
 	get_node("/root/Subs").cue("[Gus: The house always wins, Cain!]")
 	var prof := get_node_or_null("/root/Profile")
 	if prof != null and prof.data.voices.has("gus"):
@@ -374,7 +375,7 @@ func choose_finisher(method: String) -> Dictionary:
 	if result.trophy:
 		LairRules.add_trophy(prof.data, "gus")
 	if int(result.extra_special_slots) > 0:
-		prof.data.voice_levels.gus = int(prof.data.voice_levels.get("gus", 0)) + int(result.extra_special_slots)
+		LairRules.raise_voice(prof.data, "gus", int(result.extra_special_slots), GameData.load_json("lair"))
 	prof.data.gus_finisher = method
 	_profile_gain({"corruption": int(result.corruption), "parts": int(result.parts)})
 	return result

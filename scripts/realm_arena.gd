@@ -1,0 +1,512 @@
+extends "res://scripts/pews_arena.gd"
+## A realm built from data (M6, Dec 16 2026): data/realms/<realm_id>.json over
+## data/realms/_defaults.json. The room, the minions, the loot and the boss's powers all come from
+## that file, so a new realm is a JSON file plus art (BUILD_SPEC: "content is data").
+##
+## Why it extends the Pews: pews_arena.gd holds the whole tested hunt (stalk, ambush, boss phases,
+## CLEAN/BRUTAL, EAT, voice, portal home, save and resume) behind hooks. The Casino overrode those
+## hooks in 465 lines of its own; this class overrides them once, from data, for every later realm.
+## The Pews and the Casino keep their own scripts (they work and are tested); they join through the
+## registry (scripts/realms.gd).
+##
+## A boss power is `boss.moves.<name>` with a `kind`:
+##   burst   damage to the hero within `radius` of the boss. `hits` + `gap` repeats it.
+##   zone    a patch (`at`: "boss" or "hero") that ticks `damage` every `tick` s for `duration` s.
+##   heal    the boss heals `heal`; a hit during the wind-up breaks it when `interrupt` is 1.
+##   shots   `count` projectiles in a fan of `spread` degrees: `speed`, `range`, `hit_radius`.
+##   charge  the boss runs `distance` at `speed` along where the hero stood; contact = `damage`.
+##   slam    marks where the hero stands, then hits that spot (`radius`): walk out of the ring.
+##   armor   for `duration` s hits on the boss do `scale` of their damage.
+##   grab    within `radius`: `damage` to the hero and the boss heals `heal`.
+##   counter a stance for the wind-up: strike him and you take `damage` (COUNTER still works).
+
+const RealmTuning = preload("res://scripts/realm_tuning.gd")
+
+var realm_id := ""
+var config_data := {}            # tests hand a realm in directly; else it is read from data/realms/
+var _cfg := {}
+var _zones: Array[Dictionary] = []
+var _shots: Array[Dictionary] = []
+var _charge := {}
+var _flurry := {}
+var _slam_mark: Node3D
+var _slam_at := Vector3.ZERO
+var _armor_time := 0.0
+var _armor_scale := 1.0
+var _stance := false
+var _aim := Vector3.FORWARD
+# Counters read by tests and the bots.
+var moves_done := {}             # kind -> how many times the boss finished that power
+var move_hits := {}              # kind -> how many times it hurt the hero
+var charge_hits := 0
+var stance_punishes := 0
+
+
+# ---------------------------------------------------------------- data
+
+## Deep merge: `over` wins; dictionaries merge key by key, everything else is replaced.
+static func merged(base: Dictionary, over: Dictionary) -> Dictionary:
+	var out := base.duplicate(true)
+	for k in over:
+		if out.has(k) and typeof(out[k]) == TYPE_DICTIONARY and typeof(over[k]) == TYPE_DICTIONARY:
+			out[k] = merged(out[k], over[k])
+		else:
+			out[k] = over[k].duplicate(true) if typeof(over[k]) in [TYPE_DICTIONARY, TYPE_ARRAY] else over[k]
+	return out
+
+
+## The realm's full configuration. Each foe in `foes` also fills the per-kind minion numbers the
+## shared foe code reads (`<kind>_hp`, `<kind>_damage`, and any other `<kind>_<key>` override).
+static func build_config(data: Dictionary) -> Dictionary:
+	var c := merged(GameData.load_json("realms/_defaults"), data)
+	c.erase("_why")
+	for foe: Dictionary in c.foes:
+		var key := str(foe.kind).to_lower()
+		for k in foe:
+			if k in ["kind", "at", "tint", "mark"]:
+				continue
+			c.minions[key + "_" + str(k)] = foe[k]
+	if c.boss.move_order.is_empty():
+		c.boss.move_order = c.boss.moves.keys()
+	return c
+
+
+func realm_config() -> Dictionary:
+	if _cfg.is_empty():
+		_cfg = build_config(config_data if not config_data.is_empty() else GameData.load_json("realms/" + realm_id))
+	return _cfg
+
+
+func boss_short() -> String:
+	return str(realm_config().boss.get("short", "Boss"))
+
+
+func boss_tint() -> Color:
+	return Color(str(realm_config().boss.tint))
+
+
+func add_realm_tuning() -> void:
+	add_child(RealmTuning.new(str(rules.config.get("id", realm_id)), rules.config))
+
+
+func default_camera_distance() -> float:
+	return float(realm_config().field.camera_distance)
+
+
+# ---------------------------------------------------------------- the room
+
+func _build_world() -> void:
+	var w: Dictionary = realm_config().world
+	var low: bool = get_node("/root/Settings").get_value("low_graphics")
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(str(w.background))
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(str(w.ambient))
+	e.ambient_light_energy = float(w.ambient_energy)
+	env.environment = e
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(deg_to_rad(-55), deg_to_rad(-35), 0)   # style guide: key light upper left
+	sun.light_energy = 1.2
+	sun.shadow_enabled = not low
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 22.0
+	add_child(sun)
+	var s := float(w.size)
+	var wall := Color(str(w.wall))
+	_box(Vector3(-s, -1, -s), Vector3(s, 0, s), Color(str(w.floor)))
+	_box(Vector3(-s, 0, -s - 0.6), Vector3(s, 2.0, -s), wall)
+	_box(Vector3(-s - 0.6, 0, -s), Vector3(-s, 2.0, s), wall)
+	_box(Vector3(s, 0, -s), Vector3(s + 0.6, 2.0, s), wall)
+	_box(Vector3(-s, 0, s), Vector3(s, 0.6, s + 0.6), wall)     # the near wall stays low: the camera looks over it
+	# Hand-drawn crack lines (style guide: flat colours, no noisy textures). Placed by a fixed
+	# pattern, not the RNG, so the room is the same every visit.
+	for i in int(w.cracks):
+		var a := float(i) * 2.399963
+		var r := s * (0.25 + 0.6 * fmod(float(i) * 0.618034, 1.0))
+		var crack := _box(Vector3(-0.025, 0, -0.9), Vector3(0.025, 0.006, 0.9), Color("0d0c0c"), false)
+		crack.position = Vector3(cos(a) * r, 0.003, sin(a) * r)
+		crack.rotation.y = a * 1.7
+	for b: Dictionary in w.boxes:
+		var solid: bool = b.get("solid", true) == true
+		var node := _box(_v3(b.a), _v3(b.b), Color(str(b.get("color", w.wall))), solid)
+		if b.has("name"):
+			node.name = str(b.name)
+	for l: Dictionary in w.get("labels", []):
+		_prop_label(str(l.text), _v3(l.at))
+
+
+func _prop_label(text: String, at: Vector3) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 44
+	label.outline_size = 12
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = at
+	add_child(label)
+
+
+func _ready() -> void:
+	super._ready()
+	name = "RealmArena_" + str(rules.config.get("id", realm_id))
+	rig.distance = default_camera_distance()
+	rig.snap()
+	_build_boss_prop()
+
+
+## The halo is Vesper's silhouette; other bosses get their own prop from data.
+func _build_occult_halo() -> void:
+	pass
+
+
+## A boss reads from its outline alone (style guide): a few flat-coloured boxes on a bone.
+## `boss.prop`: [{"bone": "Head", "a": [..], "b": [..], "color": "hex"}]. Placeholder art, swappable.
+func _build_boss_prop() -> void:
+	for part: Dictionary in rules.config.boss.get("prop", []):
+		var att := BoneAttachment3D.new()
+		att.bone_name = str(part.get("bone", "Head"))
+		dummy.skeleton.add_child(att)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		var a := _v3(part.a)
+		var b := _v3(part.b)
+		bm.size = (b - a).abs()
+		mi.mesh = bm
+		mi.position = (a + b) * 0.5
+		mi.material_override = _toon(Color(str(part.get("color", "2b2a2e"))))
+		att.add_child(mi)
+
+
+func spawn_realm_foes() -> void:
+	for foe: Dictionary in rules.config.foes:
+		_spawn_foe(str(foe.kind), _v3(foe.at), Color(str(foe.get("tint", "a84c42"))), float(foe.hp))
+		if foe.has("mark"):
+			_foes[-1].warn.text = str(foe.mark)
+
+
+func _spawn_realm_props() -> void:
+	var accent := Color(str(rules.config.world.accent))
+	for item: Dictionary in rules.config.loot:
+		var at := _v3(rules.config.field.loot_at.get(str(item.id), [0, 0.12, 0]))
+		var prop := _box(at - Vector3(0.22, 0.1, 0.22), at + Vector3(0.22, 0.12, 0.22), accent, false)
+		prop.name = str(item.id)
+		prop.set_meta("loot_id", item.id)
+		_loot_nodes.append(prop)
+	_nearest_plate = null
+
+
+func _windup_cue(kind: String) -> String:
+	return "[%s winds up]" % kind.to_lower().replace("_", " ")
+
+
+func status_text() -> String:
+	if rules == null:
+		return ""
+	var who := boss_short().to_upper()
+	if portal_ready:
+		return "RETURN HOME"
+	if not encounter_started:
+		return "GOAL: HUNT %s  STUDY %d%%" % [who, int(round(rules.studied))]
+	return "%s  PHASE %d  %d HP" % [who, rules.boss_phase, int(round(rules.boss_hp))]
+
+
+## DEV MENU SKIP LEVEL: the boss goes down through every phase he has (the Pews' version knew two).
+func debug_defeat() -> void:
+	encounter_started = true
+	rules.engaged = true
+	var guard := 0
+	while not boss_defeated and guard < 8:
+		guard += 1
+		dummy_hp = 0.0
+		_ko({})
+
+
+# ---------------------------------------------------------------- the boss's powers
+
+func _move_data(move_name: String) -> Dictionary:
+	return rules.config.boss.moves.get(move_name, {})
+
+
+func _kind() -> String:
+	return str(_move_data(_boss_move).get("kind", ""))
+
+
+## Which powers a phase uses: `boss.phase_moves` (one list per phase) or `move_order` for all.
+func _move_list() -> Array:
+	var by_phase: Array = rules.config.boss.get("phase_moves", [])
+	if rules.boss_phase - 1 < by_phase.size():
+		return by_phase[rules.boss_phase - 1]
+	return rules.config.boss.move_order
+
+
+func _begin_boss_move() -> void:
+	var names := _move_list()
+	if names.is_empty():
+		_boss_cd = 2.0
+		return
+	_boss_move = str(names[_boss_move_index % names.size()])
+	_boss_move_index += 1
+	var data := _move_data(_boss_move)
+	var kind := str(data.get("kind", "burst"))
+	_boss_telegraph = maxf(float(rules.config.boss.min_telegraph), float(data.get("telegraph", 0.8)))
+	var to := hero.global_position - dummy.global_position
+	to.y = 0.0
+	_aim = to.normalized() if to.length() > 0.01 else Vector3(sin(dummy.heading), 0, cos(dummy.heading))
+	_stance = kind == "counter"
+	# A shape and a word, never colour alone (colourblind rule): "+" heals, "◆" is a stance,
+	# "▼" marks the ground, "!" is everything else.
+	var healing := kind == "heal"
+	_warn.text = "+ HEALING" if healing else ("◆ " if _stance else "▼ " if kind == "slam" else "! ") + str(data.get("label", _boss_move.replace("_", " "))).to_upper()
+	_warn.font_size = 90 if healing else 70
+	_warn.modulate = UI.key("good") if healing else UI.key("bad")
+	_warn.visible = true
+	if kind == "slam":
+		_slam_at = hero.global_position
+		_slam_at.y = 0.0
+		_show_slam(float(data.get("radius", 2.0)))
+	get_node("/root/Audio").sfx("whoosh", 0.8)
+	if healing:
+		get_node("/root/Subs").cue("[%s starts healing: hit him]" % boss_short())
+	elif _stance:
+		get_node("/root/Subs").cue("[%s takes a stance: don't strike]" % boss_short())
+	else:
+		get_node("/root/Subs").cue("[%s prepares %s]" % [boss_short(), _boss_move.replace("_", " ")])
+
+
+func _execute_boss_move() -> void:
+	_warn.visible = false
+	_stance = false
+	var data := _move_data(_boss_move)
+	var kind := str(data.get("kind", "burst"))
+	dummy.act("enemy_swing")
+	match kind:
+		"burst":
+			_burst(data)
+			if int(data.get("hits", 1)) > 1:
+				_flurry = {"left": int(data.hits) - 1, "gap": float(data.get("gap", 0.25)), "t": float(data.get("gap", 0.25)), "data": data}
+		"zone":
+			var at: Vector3 = hero.global_position if str(data.get("at", "boss")) == "hero" else dummy.global_position
+			at.y = 0.0
+			_zones.append({"node": _disc(at, float(data.radius), Color("302b3d")), "at": at, "radius": float(data.radius),
+				"left": float(data.duration), "tick": float(data.get("tick", 1.0)), "t": float(data.get("first_tick", 0.5)),
+				"damage": int(data.damage), "kind": kind})
+		"heal":
+			var healed := rules.heal_boss(float(data.get("heal", 18)))
+			hands_healed = healed
+			dummy_hp = rules.boss_hp
+			get_node("/root/Subs").cue("[%s heals %d]" % [boss_short(), int(healed)])
+			_pop_heal(healed)
+		"shots":
+			var count := int(data.get("count", 3))
+			for i in count:
+				var offset := (float(i) - float(count - 1) / 2.0)
+				var dir := _aim.rotated(Vector3.UP, deg_to_rad(float(data.get("spread", 15.0))) * offset)
+				var node := _box(Vector3(-0.15, 0, -0.15), Vector3(0.15, 0.3, 0.15), Color(str(rules.config.world.accent)), false)
+				node.position = dummy.global_position + Vector3(0, 0.6, 0)
+				_shots.append({"node": node, "dir": dir, "left": float(data.get("range", 8.0)), "speed": float(data.get("speed", 6.0)),
+					"hit_radius": float(data.get("hit_radius", 0.6)), "damage": int(data.damage)})
+		"charge":
+			_charge = {"dir": _aim, "left": float(data.get("distance", 6.0)), "speed": float(data.get("speed", 9.0)),
+				"hit_radius": float(data.get("hit_radius", 1.2)), "damage": int(data.damage), "hit": false}
+		"slam":
+			_hide_slam()
+			var flat := hero.global_position - _slam_at
+			flat.y = 0.0
+			if flat.length() < float(data.get("radius", 2.0)):
+				_hurt(kind, int(data.damage), _slam_at)
+			get_node("/root/Feel").impact(_slam_at + Vector3(0, 0.2, 0), 0.8, self)
+		"armor":
+			_armor_time = float(data.get("duration", 4.0))
+			_armor_scale = float(data.get("scale", 0.4))
+			get_node("/root/Subs").cue("[%s hardens: hits do less]" % boss_short())
+		"grab":
+			if _flat_dist(dummy) < float(data.get("radius", 2.0)):
+				if _hurt(kind, int(data.damage), dummy.global_position):
+					var healed := rules.heal_boss(float(data.get("heal", 0)))
+					dummy_hp = rules.boss_hp
+					_pop_heal(healed)
+		"counter":
+			pass                       # the stance was the wind-up; it ends here
+	moves_done[kind] = int(moves_done.get(kind, 0)) + 1
+	_boss_cd = _cooldown_of(data)
+
+
+func _burst(data: Dictionary) -> void:
+	if _flat_dist(dummy) < float(data.get("radius", 3.0)):
+		_hurt("burst", int(data.get("damage", 10)), dummy.global_position)
+
+
+## Boss damage to the hero, counted per power so tests and the bots can see what landed.
+func _hurt(kind: String, amount: int, from: Vector3, power := 0.5) -> bool:
+	if not _damage_hero(amount, from, power):
+		return false
+	move_hits[kind] = int(move_hits.get(kind, 0)) + 1
+	return true
+
+
+func _disc(at: Vector3, radius: float, c: Color) -> Node3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = 0.02
+	cm.radial_segments = 24
+	mi.mesh = cm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(c.r, c.g, c.b, 0.6)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = at + Vector3(0, 0.03, 0)
+	add_child(mi)
+	return mi
+
+
+func _show_slam(radius: float) -> void:
+	_hide_slam()
+	_slam_mark = _disc(_slam_at, radius, UI.key("bad"))
+	_slam_mark.name = "SlamMark"
+
+
+func _hide_slam() -> void:
+	if _slam_mark != null and is_instance_valid(_slam_mark):
+		_slam_mark.queue_free()
+	_slam_mark = null
+
+
+func _cancel_boss_attack() -> void:
+	# The base reads moves[_boss_move] for the cooldown; a cancel with nothing winding up is a no-op.
+	if _boss_telegraph > 0.0 and not _move_data(_boss_move).is_empty():
+		_boss_cd = _cooldown_of(_move_data(_boss_move))
+	_boss_telegraph = 0.0
+	_boss_move = ""
+	_stance = false
+	_hide_slam()
+	_warn.visible = false
+
+
+## A phase break or the kill clears everything the boss had in the air.
+func _clear_flock() -> void:
+	super._clear_flock()
+	for z in _zones:
+		if is_instance_valid(z.node):
+			z.node.queue_free()
+	_zones.clear()
+	for s in _shots:
+		if is_instance_valid(s.node):
+			s.node.queue_free()
+	_shots.clear()
+	_charge = {}
+	_flurry = {}
+	_armor_time = 0.0
+	_hide_slam()
+
+
+func break_heal() -> bool:
+	if _kind() != "heal" or _boss_telegraph <= 0.0 or int(_move_data(_boss_move).get("interrupt", 1)) <= 0:
+		return false
+	_cancel_boss_attack()
+	heals_broken += 1
+	get_node("/root/Subs").cue("[you break his healing]")
+	return true
+
+
+## A heal set to unbreakable can't be countered either; everything else can.
+func _counter_threat() -> Character3D:
+	if _kind() == "heal" and int(_move_data(_boss_move).get("interrupt", 1)) <= 0:
+		var saved := _boss_telegraph
+		_boss_telegraph = 0.0
+		var t := super._counter_threat()
+		_boss_telegraph = saved
+		return t
+	return super._counter_threat()
+
+
+func _boss_pursue(dt: float) -> void:
+	if not _charge.is_empty():
+		dummy.move_input = Vector2.ZERO
+		return
+	super._boss_pursue(dt)
+
+
+func _damage_dummy(r: Dictionary) -> void:
+	if not encounter_started or boss_defeated or r.get("missed", false):
+		return
+	# The stance: strike him during the wind-up and you take it instead. COUNTER is the answer.
+	if _stance and _boss_telegraph > 0.0 and r.get("kind", "") != "counter":
+		stance_punishes += 1
+		_hurt("counter", int(_move_data(_boss_move).get("damage", 12)), dummy.global_position)
+		_cancel_boss_attack()
+		return
+	if _armor_time > 0.0:
+		r = r.duplicate()
+		r.damage = float(r.damage) * _armor_scale
+	super._damage_dummy(r)
+
+
+func _process(dt: float) -> void:
+	super._process(dt)
+	_tick_powers(dt)
+
+
+## Everything a power leaves in the air: flurries, zones, shots, the charge, armor.
+func _tick_powers(dt: float) -> void:
+	if hero.dead or boss_defeated:
+		if not (_zones.is_empty() and _shots.is_empty() and _charge.is_empty()):
+			_clear_flock()
+		return
+	_armor_time = maxf(0.0, _armor_time - dt)
+	if not _flurry.is_empty():
+		_flurry.t = float(_flurry.t) - dt
+		if _flurry.t <= 0.0:
+			dummy.act("enemy_swing")
+			_burst(_flurry.data)
+			_flurry.left = int(_flurry.left) - 1
+			_flurry.t = float(_flurry.gap)
+			if _flurry.left <= 0:
+				_flurry = {}
+	for i in range(_zones.size() - 1, -1, -1):
+		var z: Dictionary = _zones[i]
+		z.left = float(z.left) - dt
+		z.t = float(z.t) - dt
+		if z.t <= 0.0:
+			z.t = float(z.tick)
+			var flat: Vector3 = hero.global_position - z.at
+			flat.y = 0.0
+			if flat.length() < float(z.radius):
+				_hurt("zone", int(z.damage), z.at, 0.0)
+		if z.left <= 0.0:
+			z.node.queue_free()
+			_zones.remove_at(i)
+	for i in range(_shots.size() - 1, -1, -1):
+		var s: Dictionary = _shots[i]
+		var step := float(s.speed) * dt
+		s.node.position += s.dir * step
+		s.left = float(s.left) - step
+		var d: Vector3 = s.node.position - hero.global_position
+		d.y = 0.0
+		if d.length() < float(s.hit_radius):
+			_hurt("shots", int(s.damage), s.node.position)
+			s.left = 0.0
+		if s.left <= 0.0:
+			s.node.queue_free()
+			_shots.remove_at(i)
+	if not _charge.is_empty():
+		var step := minf(float(_charge.speed) * dt, float(_charge.left))
+		var lim := float(rules.config.world.size) - 0.7
+		var p: Vector3 = dummy.position + _charge.dir * step
+		p.x = clampf(p.x, -lim, lim)
+		p.z = clampf(p.z, -lim, lim)
+		dummy.position = p
+		dummy.heading = atan2(_charge.dir.x, _charge.dir.z)
+		dummy.model.rotation.y = dummy.heading
+		_charge.left = float(_charge.left) - step
+		if not _charge.hit and _flat_dist(dummy) < float(_charge.hit_radius):
+			_charge.hit = true
+			if _hurt("charge", int(_charge.damage), dummy.global_position, 0.9):
+				charge_hits += 1
+		if _charge.left <= 0.001:
+			_charge = {}

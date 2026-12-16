@@ -213,6 +213,14 @@ static func voice_slots(p: Dictionary) -> Dictionary:
 	return out
 
 
+## BRUTAL raises a voice's power, up to lair.json "voice_level_cap" (Duff, Dec 16: capped at 3,
+## so re-hunting a boss can't stack it forever). Returns the new level.
+static func raise_voice(p: Dictionary, id: String, by: int, lair: Dictionary) -> int:
+	var cap := int(lair.get("voice_level_cap", 3))
+	p.voice_levels[id] = mini(cap, int(p.voice_levels.get(id, 0)) + by)
+	return int(p.voice_levels[id])
+
+
 ## The special a voice gives at its BRUTAL level: base damage + per_level for each level.
 static func voice_move(voice: Dictionary, level: int) -> Dictionary:
 	var m: Dictionary = voice.get("special", {}).duplicate()
