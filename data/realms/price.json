@@ -20,6 +20,7 @@
       "gavel": {"kind": "slam", "label": "gavel", "radius": 2.4, "damage": 22, "telegraph": 1.0, "cooldown": 5.0}
     },
     "phase_moves": [["subpoena", "objection"], ["gavel", "subpoena", "objection"], ["objection", "gavel", "subpoena"]]},
+  "weapons": {"table": ["letter_opener", "desk_lamp"], "spots": [[2.5, 0, 3.5], [-5.5, 0, -5.0], [5.5, 0, -5.5]]},
   "minions": {"chase_max": 8.0},
   "foes": [
     {"kind": "Clerk", "at": [-3.0, 0, -1.6], "tint": "9aa4ae", "hp": 30, "damage": 7, "chase_speed": 0.8, "attack_windup": 0.5, "mark": "§"},

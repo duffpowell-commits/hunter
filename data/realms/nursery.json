@@ -20,6 +20,7 @@
       "lullaby": {"kind": "lull", "label": "lullaby", "radius": 7.0, "amount": 45, "telegraph": 1.0, "cooldown": 6.5}
     },
     "phase_moves": [["embrace", "swarm"], ["lullaby", "embrace", "swarm"]]},
+  "weapons": {"table": ["rattle_flail", "crib_rail"], "spots": [[2.5, 0, 3.0], [-3.0, 0, -4.0], [5.5, 0, 4.5]]},
   "minions": {"chase_max": 8.0},
   "foes": [
     {"kind": "Grub", "at": [-2.6, 0, -1.0], "tint": "d8d870", "hp": 22, "damage": 5, "chase_speed": 1.0, "attack_windup": 0.4, "attack_cooldown": 1.6, "mark": "•"},

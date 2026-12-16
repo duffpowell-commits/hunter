@@ -40,6 +40,7 @@ var t := 0.0                       # game seconds played
 var deaths := 0
 var hunts := 0
 var limps := 0
+var crafts := 0                  # things made in the workshop
 var damage_taken := 0            # HP the hero lost over the whole run (a bot that is never hit proves little)
 var _hp_seen := 0
 var log_lines: Array[String] = []
@@ -56,6 +57,9 @@ var _done := false
 var _started := false
 var _where_seen := ""
 var _in_ending := false
+var _search_tries := 0
+var _searches_done := 0
+var _searches_seen := 0
 var credits_seen := false
 var _walk_t := 0.0
 var _walk_from := Vector3.INF
@@ -212,9 +216,13 @@ func _play(game: Node) -> void:
 	if str(game.where) != _where_seen:
 		_where_seen = str(game.where)
 		_deaths_here = 0 if _where_seen == "lair" else _deaths_here
+		_search_tries = 0
 		if Realms.is_hunt(_where_seen):
 			hunts += 1
 		_note("ENTER %s voices=%s hp=%d" % [_where_seen, ",".join(prof.voices), int(arena.hp)])
+	if int(game.searches) > _searches_seen:
+		_searches_done += int(game.searches) - _searches_seen
+	_searches_seen = int(game.searches)
 	if int(arena.hp) < _hp_seen:
 		damage_taken += _hp_seen - int(arena.hp)
 	_hp_seen = int(arena.hp)
@@ -247,6 +255,12 @@ func _answer_sheet(game: Node, sheet: Node, prof: Dictionary) -> void:
 			return
 		_note("DIED in %s (%d here)" % [game.where, _deaths_here])
 		names = ["TRY AGAIN", "LIMP HOME"]
+	elif sheet.name == "Station_workshop":
+		# Craft everything the bag allows, then close (the sheet reopens after each craft).
+		if _press_named(sheet, ["CRAFT "]):
+			crafts += 1
+			return
+		names = ["CLOSE"]
 	elif sheet.name == "Station_map_room":
 		var next := _next_realm(prof)
 		if next.is_empty():
@@ -285,6 +299,14 @@ func _next_realm(prof: Dictionary) -> String:
 	return finale if int(prof.get("runs_finished", 0)) == 0 else ""
 
 
+func _can_craft(prof: Dictionary) -> bool:
+	var lair := GameData.load_json("lair")
+	for r: Dictionary in GameData.load_json("recipes").recipes:
+		if LairRules.craft_block(prof, r, lair).is_empty():
+			return true
+	return false
+
+
 func _goal_met(prof: Dictionary) -> bool:
 	if until == "end":
 		return _next_realm(prof).is_empty()
@@ -297,6 +319,15 @@ func _lair(game: Node, arena: Node, prof: Dictionary) -> void:
 		return
 	if _goal_met(prof):
 		_finish(true, "home with %s" % ("everything built" if until == "end" else until))
+		return
+	# The workshop first, when the bag can make something (M9: the bot crafts along the way).
+	if _can_craft(prof):
+		if arena.call("context_label") == "WORKSHOP":
+			arena.bot_stick = Vector2.ZERO
+			if _ready_to_press():
+				game._context_action()
+			return
+		_walk(arena, GameData.vec3(arena.cfg.layout.stations.workshop))
 		return
 	# Combo offers (TAKEDOWN) can linger a moment after a raid; the map room is the goal.
 	var at: Vector3 = GameData.vec3(arena.cfg.layout.stations.map_room)
@@ -314,6 +345,9 @@ func _hunt(game: Node, arena: Node, _prof: Dictionary) -> void:
 	var goal: Variant = arena.call("objective_position") if arena.has_method("objective_position") else null
 	if label == "RETURN HOME" and goal != null:
 		label = ""
+	if label == "RETURN HOME" and goal == null and arena.get("_loot_nodes") != null \
+			and not arena.get("_loot_nodes").filter(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion()).is_empty() and _search_tries < 12:
+		label = ""                       # loot first
 	if label == "SHATTER" and float(arena.hp) < float(arena.max_hp) * 0.35:
 		label = ""                       # a mirror cuts you too: not when nearly dead
 	if label in ["FINISH", "EAT", "RETURN HOME", "AMBUSH", "TAKEDOWN", "FINISHER", "SILENT KILL", "ROB VAULT", "PICK UP", "SHATTER", "LOOPHOLE", "COLLECT"]:
@@ -324,6 +358,24 @@ func _hunt(game: Node, arena: Node, _prof: Dictionary) -> void:
 		if label in ["FINISH", "EAT", "RETURN HOME", "ROB VAULT", "COLLECT"]:
 			arena.bot_stick = Vector2.ZERO
 			return
+	# The fight is over: search what is left in the room before going home (a hold, like a thumb).
+	if arena.get("portal_ready") == true and goal == null and arena.call("realm_combat_active") != true:
+		var loot: Array = arena.get("_loot_nodes").filter(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion())
+		if not loot.is_empty() and _search_tries < 12:
+			if str(arena.call("context_label")) == "SCAVENGE":
+				arena.bot_stick = Vector2.ZERO
+				if not game.searching:
+					_search_tries += 1
+					game._search_begin()
+					if float(arena.get("search_hold")) <= 0.0:
+						game._context_action()
+			else:
+				_walk(arena, (loot[0] as Node3D).global_position)
+			return
+		if label == "RETURN HOME" and _ready_to_press():
+			game._context_action()
+		arena.bot_stick = Vector2.ZERO
+		return
 	if goal == null and arena.get("portal_ready") == true and arena.call("realm_combat_active") != true:
 		arena.bot_stick = Vector2.ZERO
 		return
@@ -492,8 +544,8 @@ func _finish(ok: bool, why: String) -> void:
 	_done = true
 	var p: Dictionary = get_node("/root/Profile").data
 	# The RESULT line is what two runs of one seed must share: what was reached and what it cost.
-	_say("FULLRUN RESULT seed=%d first=%s voices=%s trophies=%s debt_paid=%s nights=%d hunts=%d deaths=%d limps=%d damage_taken=%d corruption=%d cash=%d parts=%d furfur=%s ending=%s" % [
-		seed_n, first if not first.is_empty() else "-", ",".join(p.voices), ",".join(p.trophies), str(p.get("gus_debt_paid", false)), int(p.nights), hunts, deaths, limps, damage_taken,
+	_say("FULLRUN RESULT seed=%d first=%s voices=%s trophies=%s debt_paid=%s nights=%d hunts=%d deaths=%d limps=%d damage_taken=%d scavenged=%d crafts=%d corruption=%d cash=%d parts=%d furfur=%s ending=%s" % [
+		seed_n, first if not first.is_empty() else "-", ",".join(p.voices), ",".join(p.trophies), str(p.get("gus_debt_paid", false)), int(p.nights), hunts, deaths, limps, damage_taken, _searches_done, crafts,
 		int(p.corruption), int(p.cash), int(p.parts), str(p.furfur), ",".join(p.get("endings", [])) if not p.get("endings", []).is_empty() else "-"])
 	_say("FULLRUN TIME %.1f game minutes" % (t / 60.0))
 	_say(("FULLRUN PASS " if ok else "FULLRUN FAIL ") + why)

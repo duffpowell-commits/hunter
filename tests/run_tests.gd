@@ -3128,3 +3128,89 @@ func test_scavenge_is_a_hold() -> void:
 	save.clear()
 	save.path = "user://run.json"
 	_restore_profile(prof)
+
+
+func test_realm_weapon_tables() -> void:
+	var prof := _fresh_profile("test_prof_weapons")
+	var weapons := GameData.load_json("weapons")
+	for r: Dictionary in _data_realms():
+		var cfg: Dictionary = RealmArena.build_config(GameData.load_json("realms/" + str(r.id)))
+		var table: Array = cfg.get("weapons", {}).get("table", [])
+		check(table.size() >= 2 and cfg.weapons.spots.size() >= 2, "%s has a table of two or more weapons and places for them" % r.id)
+		for wid in table:
+			check(weapons.has(str(wid)) and int(weapons[str(wid)].durability) >= 3, "%s: weapon '%s' exists with BUILD_SPEC durability" % [r.id, wid])
+	var arena: Node = Realms.make("quarry")
+	root.add_child(arena)
+	await process_frame
+	var first := str(arena.rules.config.weapons.table[0])
+	check(arena._pickup != null and str(arena._pickup.get_meta("weapon")) == first, "the Quarry's own weapon lies in the room, not the pipe (%s)" % str(arena._pickup.get_meta("weapon")))
+	check(not arena.blocked(arena._pickup.position, 0.2), "it is not inside a prop")
+	arena.hero.global_position = arena._pickup.global_position
+	arena._process(0.016)
+	check(arena.context_label() == "PICK UP", "standing on it offers PICK UP")
+	arena.context_action()
+	arena.push_tune()
+	check(arena.combat.weapon == first and arena.combat.durability == int(weapons[first].durability), "picking it up arms the hero with its own durability (%d)" % arena.combat.durability)
+	var spec: Dictionary = {}
+	for n in arena.get_children():
+		if n.get_script() == preload("res://scripts/realm_tuning.gd"):
+			spec = n.tune_spec()
+	check(spec.has("quarry_weapon_stats_%s_durability" % first) and spec.has("quarry_weapon_stats_%s_damage_bonus" % first), "the realm's weapons have TUNE sliders")
+	arena.combat.weapon = ""
+	arena._break_weapon()
+	var second := str(arena.rules.config.weapons.table[1])
+	check(arena._held == null and arena._pickup != null and str(arena._pickup.get_meta("weapon")) == second, "when it breaks, the next weapon on the table appears (%s)" % second)
+	check(arena._pickup.position.distance_to(GameData.vec3(arena.rules.config.weapons.spots[0])) > 1.0, "somewhere else in the room")
+	arena.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_quarry_has_two_enemy_types() -> void:
+	var cfg: Dictionary = RealmArena.build_config(GameData.load_json("realms/quarry"))
+	var kinds := {}
+	for foe: Dictionary in cfg.foes:
+		kinds[str(foe.kind)] = true
+	check(kinds.size() >= 2 and float(cfg.minions.chiseler_chase_speed) > float(cfg.minions.stone_brute_chase_speed) and float(cfg.minions.chiseler_hp) < float(cfg.minions.stone_brute_hp), "the Quarry has a slow hard hitter and a fast frail one")
+	for r: Dictionary in _data_realms():
+		var c: Dictionary = RealmArena.build_config(GameData.load_json("realms/" + str(r.id)))
+		var k := {}
+		for foe: Dictionary in c.foes:
+			k[str(foe.kind)] = true
+		check(k.size() >= 2 or c.minions.has("copy_hp"), "%s has two kinds of enemy" % r.id)
+
+
+func test_mirror_copies() -> void:
+	var prof := _fresh_profile("test_prof_copies")
+	var arena: Node = Realms.make("ballroom")
+	root.add_child(arena)
+	await process_frame
+	var mirror: Dictionary = arena._hazard("mirror")
+	var start: int = arena._foes.size()
+	arena._tick_copies(float(mirror.copy_every) + 1.0, mirror)
+	check(arena._foes.size() == start, "no copy before the fight")
+	arena.encounter_started = true
+	arena.rules.engaged = true
+	arena._boss_cd = 999.0
+	arena._tick_copies(0.01, mirror)
+	arena._tick_copies(float(mirror.copy_every), mirror)
+	check(arena._foes.size() == start + 1 and arena._foes[-1].kind == "Copy" and int(arena._foes[-1].mirror) == 0, "a copy of the hero steps out of the first mirror")
+	check(is_equal_approx(arena._foes[-1].max_hp, float(mirror.copy_hp)) and arena._foes[-1].actor.global_position.distance_to(arena._mirrors[0].at) < 1.5, "with its own HP, next to its mirror")
+	arena._tick_copies(float(mirror.copy_every), mirror)
+	arena._tick_copies(float(mirror.copy_every), mirror)
+	var copies: int = arena._foes.filter(func(f): return f.kind == "Copy" and not f.dead).size()
+	check(copies == int(mirror.max_copies), "never more than max_copies alive (%d)" % copies)
+	arena._foe_ai(0.016)
+	check(arena._foes.filter(func(f): return f.kind == "Copy").all(func(f): return f.aggro), "copies fight at once")
+	var from0: Array = arena._foes.filter(func(f): return f.kind == "Copy" and int(f.mirror) == 0)
+	arena.hp = arena.max_hp
+	arena.shatter_mirror(0)
+	check(from0.size() >= 1 and arena._foes.filter(func(f): return f.kind == "Copy" and int(f.mirror) == 0).all(func(f): return f.dead), "shattering a mirror kills the copies that came out of it")
+	check(arena._foes.filter(func(f): return f.kind == "Copy" and int(f.mirror) == 1 and not f.dead).size() >= 1, "and not the other mirror's")
+	arena.shatter_mirror(1)
+	var n: int = arena._foes.size()
+	arena._tick_copies(float(mirror.copy_every) + 0.1, mirror)
+	check(arena._foes.size() == n, "with every mirror broken, no more copies come")
+	arena.queue_free()
+	await process_frame
+	_restore_profile(prof)

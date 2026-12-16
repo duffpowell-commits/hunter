@@ -20,12 +20,13 @@
       "thousand_cuts": {"kind": "burst", "label": "thousand cuts", "damage": 5, "radius": 2.7, "hits": 5, "gap": 0.18, "telegraph": 0.8, "cooldown": 5.0}
     },
     "phase_moves": [["fleche", "riposte"], ["thousand_cuts", "fleche", "riposte"]]},
+  "weapons": {"table": ["rapier", "candlestick"], "spots": [[2.5, 0, 3.0], [-3.0, 0, -4.0], [5.5, 0, 5.0]]},
   "minions": {"chase_max": 7.0},
   "foes": [
     {"kind": "Duelist", "at": [-3.0, 0, -1.4], "tint": "c9b8e6", "hp": 34, "damage": 8, "chase_speed": 0.9, "attack_windup": 0.45, "attack_cooldown": 1.8, "mark": "†"},
     {"kind": "Duelist", "at": [3.0, 0, -2.0], "tint": "c9b8e6", "hp": 34, "damage": 8, "chase_speed": 0.9, "attack_windup": 0.45, "attack_cooldown": 1.8, "mark": "†"}
   ],
-  "hazards": [{"kind": "mirror", "_why": "DESIGN: mirrors you shatter; it cuts you too. SHATTER near one hurts every enemy close to it, and you a little.", "at": [[-8.2, 0, -4.0], [8.2, 0, 3.0]], "radius": 3.6, "self_damage": 6, "foe_damage": 30, "boss_damage": 25}],
+  "hazards": [{"kind": "mirror", "_why": "DESIGN: mirrors you shatter; it cuts you too. SHATTER near one hurts every enemy close to it, and you a little.", "at": [[-8.2, 0, -4.0], [8.2, 0, 3.0]], "radius": 3.6, "self_damage": 6, "foe_damage": 30, "boss_damage": 25, "_why_copies": "M9, DESIGN: 'mirror copies of you' and 'mirrors you shatter to kill copies'. In the fight a copy steps out of an unbroken mirror every copy_every seconds, up to max_copies alive; shattering its mirror kills it.", "copy_every": 8.0, "max_copies": 2, "copy_hp": 30, "copy_damage": 7}],
   "loot": [{"id": "rapier_blade", "name": "Rapier Blade", "parts": 3}, {"id": "chandelier_crystal", "name": "Chandelier Crystal", "parts": 2}, {"id": "silk_cord", "name": "Silk Cord", "parts": 1}],
   "voice": {"id": "ines", "name": "LADY INES CALDER", "dialogue": "Beaten by a boy in a hoodie. At least stand up straight while you digest me."}
 }

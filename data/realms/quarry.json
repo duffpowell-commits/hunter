@@ -21,10 +21,12 @@
       "quake": {"kind": "slam", "label": "quake", "radius": 2.6, "damage": 24, "telegraph": 1.1, "cooldown": 5.5}
     },
     "phase_moves": [["battering_ram", "quake"], ["bulwark", "battering_ram", "quake"]]},
+  "weapons": {"table": ["sledge", "rebar_rod"], "spots": [[2.5, 0, 3.0], [-2.5, 0, -3.5], [5.5, 0, -4.5]]},
   "minions": {"chase_max": 7.0},
   "foes": [
     {"kind": "Stone_Brute", "at": [-3.2, 0, -1.5], "tint": "8a8178", "hp": 70, "damage": 13, "chase_speed": 0.42, "attack_windup": 0.9, "mark": "■"},
-    {"kind": "Stone_Brute", "at": [3.2, 0, -2.2], "tint": "8a8178", "hp": 70, "damage": 13, "chase_speed": 0.42, "attack_windup": 0.9, "mark": "■"}
+    {"kind": "Stone_Brute", "at": [3.2, 0, -2.2], "tint": "8a8178", "hp": 70, "damage": 13, "chase_speed": 0.42, "attack_windup": 0.9, "mark": "■"},
+    {"_why": "M9: a second enemy type. Fast and frail, so the pit is not only slow hitters.", "kind": "Chiseler", "at": [0.0, 0, -2.6], "tint": "b0845a", "hp": 26, "damage": 6, "chase_speed": 0.95, "attack_windup": 0.4, "attack_cooldown": 1.5, "mark": "▲"}
   ],
   "hazards": [{"kind": "rockfall", "_why": "DESIGN: rockfalls you can bait enemies under. A ring marks where the hero stands, then rock lands there: it hurts whoever is under it, you or them.", "every": 7.0, "delay": 1.6, "radius": 2.0, "damage": 18, "foe_damage": 45, "boss_damage": 30}],
   "loot": [{"id": "rebar", "name": "Rebar", "parts": 2}, {"id": "chisel", "name": "Chisel", "parts": 1}, {"id": "chain", "name": "Chain", "parts": 2}, {"id": "sledge_head", "name": "Sledge Head", "parts": 3}],

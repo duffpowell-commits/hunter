@@ -27,7 +27,8 @@ Why the import (Nov 21): Claude Code skips AGENTS.md when CLAUDE.md exists unles
   defaults). Milestones 0-5 are on main (the Cellar Casino + Gus merged Nov 27, PR #39). M6, the
   spine (realm registry, data-built realms, Save v6, seeded full-run bot `tools/fullrun.sh`), M7
   (the Quarry, the Ballroom) and M8 (the Nursery, Price & Partners, an ending, credits) are on
-  branch `claude/hunter-full`, draft PR #48: the game can be finished there. Next: M9, realm depth.
+  branch `claude/hunter-full`, draft PR #48: the game can be finished there. M9 (realm depth) is
+  there too. Next: M10, voices and grudges.
   State: docs/HANDOFF.md.
 - **Studio mascot (Duff, Nov 26): here the three-eyed fox is Cain's pet**, not the usual cameo (every
   other game gets a rare cameo). Art B approved; built Nov 26 (`fox_pet.gd`: follows Cain, its third

@@ -6,7 +6,7 @@ extends Node
 ## moves another.
 
 const TUNE := {}                     # the panel asks tune_spec(); this marks the node as tunable
-const SECTIONS := ["stalking", "field", "boss", "minions", "finishers", "voice", "heat", "hazards"]
+const SECTIONS := ["stalking", "field", "boss", "minions", "finishers", "voice", "heat", "hazards", "weapon_stats"]
 
 var config: Dictionary
 var prefix := ""

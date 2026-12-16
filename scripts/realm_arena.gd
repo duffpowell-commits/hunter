@@ -75,6 +75,10 @@ var void_time := 0.0             # seconds the hero's specials stay void (OBJECT
 var objections := 0
 var loopholes := 0
 var specials_voided := 0         # swipes that did nothing because specials were void
+var weapons_spawned := 0         # how many realm weapons have appeared (the table and spots cycle)
+var _last_weapon := ""
+var copies_spawned := 0
+var _copy_t := -1.0
 var _fine: Array[Dictionary] = []   # fine-print discs: {"at", "radius"}
 var _void_cue := 0.0
 
@@ -97,6 +101,11 @@ static func merged(base: Dictionary, over: Dictionary) -> Dictionary:
 static func build_config(data: Dictionary) -> Dictionary:
 	var c := merged(GameData.load_json("realms/_defaults"), data)
 	c.erase("_why")
+	# Mirror copies are foes too: their numbers sit with the other minions' (M9).
+	for h: Dictionary in c.hazards:
+		if str(h.get("kind", "")) == "mirror" and h.has("copy_hp"):
+			c.minions["copy_hp"] = h.copy_hp
+			c.minions["copy_damage"] = h.copy_damage
 	for foe: Dictionary in c.foes:
 		var key := str(foe.kind).to_lower()
 		for k in foe:
@@ -132,11 +141,22 @@ func boss_tint() -> Color:
 
 
 func add_realm_tuning() -> void:
+	# The realm's weapons are tuned with it: the same dictionaries the fight reads (not copies).
+	var stats := {}
+	for wid in rules.config.get("weapons", {}).get("table", []):
+		stats[str(wid)] = weapon_data[str(wid)]
+	rules.config["weapon_stats"] = stats
 	add_child(RealmTuning.new(str(rules.config.get("id", realm_id)), rules.config))
 
 
 func push_tune() -> void:
 	super.push_tune()
+	# The weapon in hand (or on the floor) sets durability and the break hit, not the pipe's sliders.
+	var wid := _weapon_id()
+	if wid != "" and rules != null and not rules.config.get("weapons", {}).is_empty():
+		_last_weapon = wid
+		combat.durability_max = int(weapon_data[wid].durability) + durability_bonus
+		combat.break_mult = float(weapon_data[wid].break_mult)
 	if rig != null and rules != null:
 		rig.distance = float(rules.config.field.camera_distance)    # the slider writes rules.config
 		dummy.model.scale = Vector3.ONE * float(rules.config.boss.get("scale", 1.0))
@@ -219,6 +239,7 @@ func _ready() -> void:
 	_boss_bar.position.y = 2.15 * tall
 	_warn.position.y = 2.15 * tall + 0.5
 	_build_hazards()
+	_spawn_realm_weapon()
 
 
 ## The halo is Vesper's silhouette; other bosses get their own prop from data.
@@ -264,6 +285,41 @@ func _spawn_realm_props() -> void:
 		prop.set_meta("loot_id", item.id)
 		_loot_nodes.append(prop)
 	_nearest_plate = null
+
+
+# ---------------------------------------------------------------- improvised weapons (M9)
+
+## The realm's own weapon lies in the room instead of the training pipe. Which one, and where the
+## next one turns up after a break, follow the realm file's `weapons` table in order.
+func _spawn_realm_weapon() -> void:
+	var w: Dictionary = rules.config.get("weapons", {})
+	var table: Array = w.get("table", [])
+	if table.is_empty():
+		return
+	var id := str(table[weapons_spawned % table.size()])
+	var spots: Array = w.get("spots", [])
+	_spawn_pickup(id)
+	if not spots.is_empty():
+		_pickup.position = _v3(spots[weapons_spawned % spots.size()])
+	weapons_spawned += 1
+
+
+func _weapon_id() -> String:
+	if combat.weapon != "":
+		return combat.weapon
+	return str(_pickup.get_meta("weapon")) if _pickup != null else ""
+
+
+func _break_weapon() -> void:
+	var broke := combat.weapon if combat.weapon != "" else _last_weapon
+	if _held != null:
+		get_node("/root/Feel").burst(_held.global_position, 1.0, self)
+		_held.queue_free()
+		_held = null
+	get_node("/root/Audio").sfx("hit_heavy", 0.7)
+	get_node("/root/Subs").cue("[%s breaks]" % str(weapon_data.get(broke, {}).get("name", "weapon")).to_lower())
+	weapon_changed.emit("", 0)
+	_spawn_realm_weapon()               # another one, somewhere else in the room: go and get it
 
 
 # ---------------------------------------------------------------- hazards
@@ -448,6 +504,7 @@ func _tick_hazards(dt: float) -> void:
 				best = d
 				_near_mirror = i
 				_mirror_dist = d
+	_tick_copies(dt, mirror)
 	var rock := _hazard("rockfall")
 	if rock.is_empty():
 		return
@@ -476,6 +533,42 @@ func _tick_hazards(dt: float) -> void:
 		mark.name = "RockMark"
 		_rocks.append({"node": mark, "at": at, "left": float(rock.delay)})
 		get_node("/root/Subs").cue("[rock groans overhead: move]")
+
+
+## Mirror copies of the hero (M9): in the fight one steps out of an unbroken mirror every
+## `copy_every` seconds, while fewer than `max_copies` are alive. Shatter its mirror and it dies.
+func _tick_copies(dt: float, mirror: Dictionary) -> void:
+	if mirror.is_empty() or float(mirror.get("copy_every", 0.0)) <= 0.0:
+		return
+	if not encounter_started or boss_defeated or hero.dead:
+		return
+	if _copy_t < 0.0:
+		_copy_t = float(mirror.copy_every)
+	_copy_t -= dt
+	if _copy_t > 0.0:
+		return
+	_copy_t = float(mirror.copy_every)
+	var alive := 0
+	for foe in _foes:
+		if foe.kind == "Copy" and not foe.dead:
+			alive += 1
+	var whole: Array[int] = []
+	for i in _mirrors.size():
+		if not _mirrors[i].broken:
+			whole.append(i)
+	if alive >= int(mirror.get("max_copies", 2)) or whole.is_empty():
+		return
+	var from: int = whole[copies_spawned % whole.size()]
+	var at: Vector3 = _mirrors[from].at
+	var out := at + Vector3(1.2 if at.x < 0.0 else -1.2, 0, 0)
+	_spawn_foe("Copy", out, Color("eeeae0"), float(rules.config.minions.copy_hp))
+	var actor: Character3D = _foes[-1].actor
+	actor._mats = Character3D.apply_toon(actor.model, actor.tint, actor.rim, actor.outline_px)
+	_foes[-1].warn.text = "◇"
+	_foes[-1]["mirror"] = from
+	_foes[-1].aggro = true
+	copies_spawned += 1
+	get_node("/root/Subs").cue("[your reflection steps out of the mirror]")
 
 
 ## Rock lands: everyone under it is hurt, whichever side they are on.
@@ -523,6 +616,9 @@ func shatter_mirror(i: int) -> bool:
 	var radius := float(mirror.radius)
 	for f in _foes.size():
 		if _foes[f].dead:
+			continue
+		if int(_foes[f].get("mirror", -1)) == i:
+			kill_foe(f)                 # its mirror is gone, and so is it
 			continue
 		var fp: Vector3 = _foes[f].actor.global_position
 		if Vector2(fp.x - m.at.x, fp.z - m.at.z).length() < radius:
