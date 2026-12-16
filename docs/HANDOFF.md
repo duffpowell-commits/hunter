@@ -43,7 +43,9 @@ No new content; it makes the next four realms cheap and gives a way to prove the
 - **Save v6**: the encounter blob is `realm` (was `pews`). Old saves migrate.
 - **Full-run bot**: `tools/fullrun.sh --seed 1` plays title -> Pews -> lair -> Casino -> Gus ->
   vault with no god mode, headless, in about 12 s of wall time. Same seed = same `FULLRUN RESULT`
-  line. `--style passive` is the control that must die. It is not in CI (Duff's call 12).
+  line. `--style passive` is the control that must die. It is not in CI (Duff's call 12). With
+  `--until end` (the default) the only PASS is "credits rolled"; `--without price` is the control
+  that must fail.
 - Voice grudges are data (`data/voices/<id>.json` "grudge"). BRUTAL is capped at voice level 3.
 - The Pews and the Casino keep their own scripts on purpose (DECISIONS 2026-12-16, call 1).
 
@@ -182,6 +184,8 @@ score against 8.5. No one-fix-per-PR loops.
 - A character's `tint` multiplies the shared model's orange. For a true colour, re-apply the toon
   material after the character is in the tree (`Character3D.apply_toon`), as the bosses and the
   data-realm minions do. Nothing may hang over the floor in a realm: the camera looks down through it.
+- A lair sheet that reopens while its old copy is closing is renamed (`Station_voices2`): match
+  sheet names by their start, never with `==`.
 - Never: force push, push to main, `--no-verify`, add the `duff-ok` label, make a signing key,
   put secrets anywhere. Rule-locked files need Duff's tap (AGENTS.md "Rule lock").
 - `bool(x)` on a null Variant is a runtime error in Godot 4.8; compare `== true` instead.
@@ -192,6 +196,7 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-16 Claude: Codex review of 4cec1e1 (CHANGES REQUESTED), both points fixed. (1) With `--until end` the bot's only PASS is now "credits rolled" (ending, credits, title); "nothing left to hunt" is a FAIL. Controls `--without price` and `--without nursery` fail as they must; `--until gus` still passes. (2) The bot equips the newest voice at the shrine and checks the loadout changed (`equipped=rook,ines,hollis` in the RESULT line); a full run that equips nothing fails. Found on the way: reopened sheets are renamed `Station_workshop2`, so the bot was closing the workshop early.
 - 2026-12-16 Claude: M9 finished: realm weapon tables, the Chiseler, mirror copies, and the bot scavenging and crafting. Tests 129, autoplay 197 lines, full run to credits on seeds 1-3 (seed 1 twice, identical). CI green on 67224b6 (test, android, web); that CI web build loads to the title in headless Chromium at 390x844 with real touch taps.
 - 2026-12-16 Claude: M9 part 1 (recipes for every realm's parts, new perk kinds, bag grid, hold-to-search) and M8 review fixes (a hit now really wakes a sleeping hero; asleep blocks DODGE, COUNTER and the context button; the fine-print slider acts; autoplay timer 600 s). One of the two M8 reviewers was cut off by a usage limit: the finale and ending path has had no second pair of eyes. Tests 126, autoplay 197 lines, full run to credits on seeds 1-3.
 - 2026-12-16 Claude: M8 built: the Nursery (Hollis), Price & Partners (Price, three phases, OBJECTION, LOOPHOLE, fine print), the ending by corruption band and the credits roll. The full-run bot plays new game to credits on seeds 1-5. Tests 120, autoplay 197 lines.

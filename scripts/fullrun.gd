@@ -28,6 +28,7 @@ var seed_n := 1
 var until := "end"                 # stop once this boss's voice is owned and we're home ("end" = as far as built)
 var finisher := "CLEAN"
 var max_minutes := 60.0            # game time, not wall time
+var without := ""                  # a realm the bot may not enter: the control that must NOT pass --until end
 var first := ""                    # a realm to take first when two are open (Quarry or Ballroom)
 var style := "fighter"             # "passive" = walks up and never fights back: the control that must die
 var reaction := 0.3                # seconds before the bot answers a wind-up (a person is not instant)
@@ -40,6 +41,9 @@ var t := 0.0                       # game seconds played
 var deaths := 0
 var hunts := 0
 var limps := 0
+var equips := 0                  # voices the bot equipped itself and saw in the loadout afterwards
+var equipped_log: Array[String] = []
+var _equip_asked := ""
 var crafts := 0                  # things made in the workshop
 var damage_taken := 0            # HP the hero lost over the whole run (a bot that is never hit proves little)
 var _hp_seen := 0
@@ -79,6 +83,8 @@ func _ready() -> void:
 			seed_n = int(a.trim_prefix("--seed="))
 		elif a.begins_with("--until="):
 			until = a.trim_prefix("--until=").to_lower()
+		elif a.begins_with("--without="):
+			without = a.trim_prefix("--without=").to_lower()
 		elif a.begins_with("--first="):
 			first = a.trim_prefix("--first=").to_lower()
 		elif a.begins_with("--reaction="):
@@ -158,7 +164,12 @@ func _process(_dt: float) -> void:
 					scene.next()
 		"title.gd":
 			if credits_seen:
-				_finish(true, "credits rolled")
+				# The only success for --until end: the ending played, the credits rolled, the
+				# title came back, and the run did what a run must (equipped a voice it earned).
+				if equips < 1:
+					_finish(false, "credits rolled but the bot never equipped anything")
+				else:
+					_finish(true, "credits rolled")
 				return
 			if _ready_to_press():
 				_press_named(scene, ["NEW GAME"] if not _started else ["CONTINUE", "NEW GAME"])
@@ -255,16 +266,46 @@ func _answer_sheet(game: Node, sheet: Node, prof: Dictionary) -> void:
 			return
 		_note("DIED in %s (%d here)" % [game.where, _deaths_here])
 		names = ["TRY AGAIN", "LIMP HOME"]
-	elif sheet.name == "Station_workshop":
+	# A sheet that reopens while its old copy is closing is renamed "Station_voices2", so match
+	# the start of the name (the workshop was being closed early for the same reason).
+	elif str(sheet.name).begins_with("Station_voices"):
+		# Equip the newest usable voice in slot 2, then check the loadout really changed.
+		var want := _voice_to_equip(prof)
+		if want.is_empty():
+			if not _equip_asked.is_empty():
+				if prof.equipped.size() > 1 and str(prof.equipped[1]) == _equip_asked:
+					equips += 1
+					equipped_log.append(_equip_asked)
+					_note("EQUIPPED %s in slot 2 (loadout %s)" % [_equip_asked, ",".join(prof.equipped)])
+				else:
+					_finish(false, "asked to equip %s but the loadout is %s" % [_equip_asked, ",".join(prof.equipped)])
+					return
+				_equip_asked = ""
+			names = ["CLOSE"]
+		else:
+			var slot: Node = sheet.find_child("VoiceSlot1", true, false)
+			if slot is Button:
+				(slot as Button).pressed.emit()
+			return
+	elif _is_voice_pick(sheet):
+		var want := _voice_to_equip(prof)
+		var short := str(GameData.load_json("voices/" + want).get("short", want)).to_upper()
+		_equip_asked = want
+		if not _press_named(sheet, [short + ":"]):
+			_finish(false, "the voice sheet has no button for %s" % want)
+		return
+	elif str(sheet.name).begins_with("Station_workshop"):
 		# Craft everything the bag allows, then close (the sheet reopens after each craft).
 		if _press_named(sheet, ["CRAFT "]):
 			crafts += 1
 			return
 		names = ["CLOSE"]
-	elif sheet.name == "Station_map_room":
+	elif str(sheet.name).begins_with("Station_map_room"):
 		var next := _next_realm(prof)
 		if next.is_empty():
-			_finish(until == "end", "nothing left to hunt" if until == "end" else "nothing left to hunt and %s was never eaten" % until)
+			# Codex review (Dec 16): "nothing left" is never success. With --until end only the
+			# credits followed by the title count; with a named boss only that boss eaten.
+			_finish(false, "nothing left to hunt and the credits never rolled" if until == "end" else "nothing left to hunt and %s was never eaten" % until)
 			return
 		names = ["HUNT %s" % Realms.info(next).name]
 	else:
@@ -282,7 +323,7 @@ func _next_realm(prof: Dictionary) -> String:
 	var finale := ""
 	for r: Dictionary in Realms.all():
 		var id := str(r.id)
-		if not Realms.open_for(prof.voices, id):
+		if not Realms.open_for(prof.voices, id) or id == without:
 			continue
 		if r.get("finale", false) == true:
 			finale = id                  # the last stop: after every hunt and every grudge
@@ -299,6 +340,26 @@ func _next_realm(prof: Dictionary) -> String:
 	return finale if int(prof.get("runs_finished", 0)) == 0 else ""
 
 
+## The newest voice that is earned, unlocked and not in the loadout ("" = nothing to equip).
+## The game fills both slots with the first two voices by itself, so from the third boss on the
+## player has to choose; the bot always puts the newest one in slot 2.
+func _voice_to_equip(prof: Dictionary) -> String:
+	for i in range(prof.voices.size() - 1, -1, -1):
+		var id := str(prof.voices[i])
+		if LairRules.voice_locked(prof, id):
+			continue
+		return "" if prof.equipped.has(id) else id
+	return ""
+
+
+## The pick sheet the shrine opens has no name of its own: it is the one with "EMPTY THIS SLOT".
+func _is_voice_pick(sheet: Node) -> bool:
+	for b in _buttons(sheet):
+		if b.text == "EMPTY THIS SLOT":
+			return true
+	return false
+
+
 func _can_craft(prof: Dictionary) -> bool:
 	var lair := GameData.load_json("lair")
 	for r: Dictionary in GameData.load_json("recipes").recipes:
@@ -307,10 +368,10 @@ func _can_craft(prof: Dictionary) -> bool:
 	return false
 
 
+## Home with the goal met: only for a named boss (--until gus). --until end is never met in the
+## lair: its one success is the credits and then the title (see "title.gd" in _process).
 func _goal_met(prof: Dictionary) -> bool:
-	if until == "end":
-		return _next_realm(prof).is_empty()
-	return prof.voices.has(until)
+	return until != "end" and prof.voices.has(until)
 
 
 func _lair(game: Node, arena: Node, prof: Dictionary) -> void:
@@ -318,7 +379,16 @@ func _lair(game: Node, arena: Node, prof: Dictionary) -> void:
 		_fight(game, arena)
 		return
 	if _goal_met(prof):
-		_finish(true, "home with %s" % ("everything built" if until == "end" else until))
+		_finish(true, "home with %s" % until)
+		return
+	# The voice shrine first, when a newer voice is waiting (M9: the bot equips along the way).
+	if not _voice_to_equip(prof).is_empty():
+		if arena.call("context_label") == "VOICES":
+			arena.bot_stick = Vector2.ZERO
+			if _ready_to_press():
+				game._context_action()
+			return
+		_walk(arena, GameData.vec3(arena.cfg.layout.stations.voices))
 		return
 	# The workshop first, when the bag can make something (M9: the bot crafts along the way).
 	if _can_craft(prof):
@@ -544,8 +614,8 @@ func _finish(ok: bool, why: String) -> void:
 	_done = true
 	var p: Dictionary = get_node("/root/Profile").data
 	# The RESULT line is what two runs of one seed must share: what was reached and what it cost.
-	_say("FULLRUN RESULT seed=%d first=%s voices=%s trophies=%s debt_paid=%s nights=%d hunts=%d deaths=%d limps=%d damage_taken=%d scavenged=%d crafts=%d corruption=%d cash=%d parts=%d furfur=%s ending=%s" % [
-		seed_n, first if not first.is_empty() else "-", ",".join(p.voices), ",".join(p.trophies), str(p.get("gus_debt_paid", false)), int(p.nights), hunts, deaths, limps, damage_taken, _searches_done, crafts,
+	_say("FULLRUN RESULT seed=%d first=%s voices=%s trophies=%s debt_paid=%s nights=%d hunts=%d deaths=%d limps=%d damage_taken=%d scavenged=%d crafts=%d equipped=%s corruption=%d cash=%d parts=%d furfur=%s ending=%s" % [
+		seed_n, first if not first.is_empty() else "-", ",".join(p.voices), ",".join(p.trophies), str(p.get("gus_debt_paid", false)), int(p.nights), hunts, deaths, limps, damage_taken, _searches_done, crafts, ",".join(equipped_log) if not equipped_log.is_empty() else "-",
 		int(p.corruption), int(p.cash), int(p.parts), str(p.furfur), ",".join(p.get("endings", [])) if not p.get("endings", []).is_empty() else "-"])
 	_say("FULLRUN TIME %.1f game minutes" % (t / 60.0))
 	_say(("FULLRUN PASS " if ok else "FULLRUN FAIL ") + why)
