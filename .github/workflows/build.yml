@@ -206,6 +206,22 @@ jobs:
         with:
           name: web
           path: build/web
+      # Debug web build (Dec 9): PR runs only, never published. The release web build has no DEV MENU
+      # (Config.dev_build() is OS.is_debug_build()), so a reviewer without an Android phone couldn't reach
+      # prototype screens like CAIN FORMS (#43, Blitzo's blocked review Dec 6). Artifact only.
+      - name: Export Web (debug, reviewers only)
+        if: github.ref != 'refs/heads/main'
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p build/web_debug
+          godot --headless --path . --export-debug "Web" build/web_debug/index.html 2>&1 | tee web_debug.log
+          test -f build/web_debug/index.html && test -f build/web_debug/index.pck && test -f build/web_debug/index.wasm
+      - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/main'
+        with:
+          name: web-debug
+          path: build/web_debug
       - name: Publish to GitHub Pages (main only)
         if: github.ref == 'refs/heads/main'
         env:
