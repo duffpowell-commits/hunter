@@ -105,3 +105,15 @@ static func seed_scene() -> int:
 	var s := hash([run_seed, _loads])
 	seed(s)
 	return s
+
+
+## A run save this build can't honour (a realm that isn't built here, or an unknown id) opens the
+## Pews fresh: the other realm's fight state must not land on Vesper (M6 review).
+static func sane_save(d: Dictionary) -> Dictionary:
+	var w := str(d.get("where", "pews"))
+	if w == "lair" or built(w):
+		return d
+	var out := d.duplicate(true)
+	out["where"] = "pews"
+	out.erase("realm")
+	return out

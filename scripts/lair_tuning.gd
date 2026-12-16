@@ -9,6 +9,7 @@ const GameData = preload("res://scripts/game_data.gd")
 
 const PATHS := {
 	"heat_per_night": ["lair", "heat", "per_night"],
+	"voice_level_cap": ["lair", "voice_level_cap"],
 	"raid_at_heat": ["lair", "heat", "raid_at"],
 	"raid_waves": ["lair", "raid", "waves"],
 	"raid_per_wave": ["lair", "raid", "per_wave"],
@@ -116,7 +117,7 @@ const PATHS := {
 	"fox_follow_look_3": ["fox", "wary_follow", 2],
 }
 const TUNE := {
-	"heat_per_night": [0.0, 40.0, 1.0], "raid_at_heat": [10.0, 100.0, 1.0],
+	"heat_per_night": [0.0, 40.0, 1.0], "voice_level_cap": [1.0, 9.0, 1.0], "raid_at_heat": [10.0, 100.0, 1.0],
 	"raid_waves": [1.0, 5.0, 1.0], "raid_per_wave": [1.0, 3.0, 1.0], "raid_wave_gap": [0.0, 6.0],
 	"raid_win_heat_drop": [0.0, 100.0, 1.0], "raid_lose_heat_drop": [0.0, 100.0, 1.0],
 	"raid_lose_parts_fraction": [0.0, 1.0], "trap_damage": [0.0, 100.0, 1.0], "trap_radius": [0.3, 3.0],

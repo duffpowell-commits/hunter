@@ -66,6 +66,15 @@ static func build_config(data: Dictionary) -> Dictionary:
 			if k in ["kind", "at", "tint", "mark"]:
 				continue
 			c.minions[key + "_" + str(k)] = foe[k]
+	# A thin realm file may leave these out (M6 review: a missing voice id broke BRUTAL and EAT).
+	if not c.boss.has("id"):
+		c.boss.id = str(c.get("id", "boss"))
+	if not c.boss.has("phase_hp") or c.boss.phase_hp.is_empty():
+		c.boss.phase_hp = [140, 180]
+	if not c.voice.has("id"):
+		c.voice.id = str(c.boss.id)
+	if not c.voice.has("name"):
+		c.voice.name = str(c.boss.get("name", c.boss.id)).to_upper()
 	if c.boss.move_order.is_empty():
 		c.boss.move_order = c.boss.moves.keys()
 	return c
@@ -87,6 +96,12 @@ func boss_tint() -> Color:
 
 func add_realm_tuning() -> void:
 	add_child(RealmTuning.new(str(rules.config.get("id", realm_id)), rules.config))
+
+
+func push_tune() -> void:
+	super.push_tune()
+	if rig != null and rules != null:
+		rig.distance = float(rules.config.field.camera_distance)    # the slider writes rules.config
 
 
 func default_camera_distance() -> float:

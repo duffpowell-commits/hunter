@@ -810,6 +810,7 @@ func test_pews_dead_minions_stay_dead_and_vesper_is_tinted() -> void:
 	check(b._foes[0].dead and not b._foes[1].dead, "CONTINUE keeps the Zealot dead and the Choir alive")
 	var old: Dictionary = state.duplicate()
 	old.erase("dead_foes")
+	old.erase("dead_foe_ix")              # M6 added the index list; a v3 save has neither
 	var c = PewsArena.new()
 	root.add_child(c)
 	await process_frame
@@ -2330,3 +2331,91 @@ func test_voice_grudge_is_data() -> void:
 				check(v.grudge.has(k), "%s's grudge has '%s'" % [f, k])
 	check(not FileAccess.get_file_as_string("res://scripts/lair_sheets.gd").contains('"gus"')
 		and not FileAccess.get_file_as_string("res://scripts/hunt_arena.gd").contains('== "gus"'), "no voice is special-cased by name in the sheets or the loadout")
+
+
+# M6 review fixes (Dec 16): each of these was a confirmed finding.
+
+func test_lair_south_end_is_closed() -> void:
+	var prof := _fresh_profile("test_prof_lair_wall")
+	var lair = preload("res://scripts/lair_arena.gd").new()
+	root.add_child(lair)
+	await process_frame
+	await physics_frame
+	var s := float(lair.cfg.layout.south) + 2.0
+	var hit := lair.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(0, 1.0, s - 1.0), Vector3(0, 1.0, s + 3.0)))
+	check(not hit.is_empty(), "something solid stops the hero at the lair's south edge (he fell out there in the Furfur fight)")
+	var corner := lair.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(float(lair.cfg.layout.half_width) - 0.3, 1.0, s - 1.0), Vector3(float(lair.cfg.layout.half_width) - 0.3, 1.0, s + 3.0)))
+	check(not corner.is_empty(), "and it reaches the corners")
+	lair.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_same_kind_foes_resume_separately() -> void:
+	var prof := _fresh_profile("test_prof_same_kind")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/realm_fixture.json"))
+	data.foes = [{"kind": "Brute", "at": [-3, 0, -1.6], "hp": 40, "damage": 9}, {"kind": "Brute", "at": [3, 0, -2], "hp": 40, "damage": 9}]
+	var arena = RealmArena.new()
+	arena.config_data = data
+	root.add_child(arena)
+	await process_frame
+	arena.kill_foe(1)
+	var blob: Dictionary = arena.save_state()
+	arena.queue_free()
+	await process_frame
+	var again = RealmArena.new()
+	again.config_data = data
+	root.add_child(again)
+	await process_frame
+	again.restore_state(blob)
+	check(again._foes[1].dead and not again._foes[0].dead, "killing one of two same-kind foes leaves the other alive after CONTINUE")
+	# An old save (kinds only) still loads the old way.
+	again.restore_state({"dead_foes": ["Brute"], "phase": 1})
+	check(again._foes[0].dead, "a pre-M6 save's kind list still works")
+	again.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_realm_config_is_forgiving() -> void:
+	var c: Dictionary = RealmArena.build_config({"id": "bare", "boss": {"id": "bareboss", "moves": {"hit": {"kind": "burst", "damage": 5}}}})
+	check(str(c.voice.id) == "bareboss" and c.boss.phase_hp.size() >= 1, "a realm file with no voice id or phase HP still gets both")
+	var one := preload("res://scripts/pews_rules.gd").new(RealmArena.build_config({"id": "one", "boss": {"id": "oneboss", "phase_hp": [50]}}))
+	check(one.hit_boss(50.0).defeated and one.boss_phase == 1, "a one-phase boss dies at the end of that phase, with no phantom second one")
+	one.finish("CLEAN")
+	check(str(one.eat().voice_id) == "oneboss", "EAT gives that boss's voice, never Vesper's by default")
+	for r: Dictionary in Realms.all():
+		if r.get("built", false) == true and not r.has("script"):
+			var cfg: Dictionary = RealmArena.build_config(GameData.load_json("realms/" + str(r.id)))
+			check(str(cfg.voice.id) == str(r.boss_short).to_lower() and str(cfg.boss.id) == str(cfg.voice.id), "%s: voice id, boss id and registry name agree" % r.id)
+
+
+func test_realm_tuning_floors() -> void:
+	var cfg: Dictionary = RealmArena.build_config(JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/realm_fixture.json")))
+	var tuner = preload("res://scripts/realm_tuning.gd").new("fixture", cfg)
+	var spec: Dictionary = tuner.tune_spec()
+	for k in ["fixture_boss_moves_ram_speed", "fixture_boss_moves_volley_speed", "fixture_boss_phase_hp_0", "fixture_minions_brute_hp"]:
+		check(float(spec[k][0]) > 0.0, "%s can't be dragged to zero (min %.2f)" % [k, float(spec[k][0])])
+	check(is_equal_approx(float(spec["fixture_boss_moves_swarm_first_tick"][0]), 0.025) and float(spec["fixture_boss_moves_ram_damage"][0]) == 1.0, "small numbers keep a small floor, whole numbers a floor of 1")
+	tuner.free()
+
+
+func test_brutal_cap_never_lowers() -> void:
+	var p := LairRules.blank()
+	var lair := GameData.load_json("lair")
+	p.voice_levels["vesper"] = 5           # a profile from before the cap
+	LairRules.raise_voice(p, "vesper", 1, lair)
+	check(int(p.voice_levels.vesper) == 5, "the cap never takes power away from an old profile")
+	check(LairRules.voice_gain(p, "vesper", 1, lair) == 0 and LairRules.voice_gain(LairRules.blank(), "vesper", 1, lair) == 1, "the finisher sheet can tell a full voice from one with room")
+	check(preload("res://scripts/lair_tuning.gd").PATHS.has("voice_level_cap"), "the cap has a TUNE slider")
+
+
+func test_unbuilt_realm_save_opens_a_clean_pews() -> void:
+	var d := {"where": "quarry", "realm": {"phase": 2, "boss_hp": 3, "boss_defeated": true}}
+	if Realms.built("quarry"):
+		d.where = "nowhere"
+	var fixed: Dictionary = Realms.sane_save(d)
+	check(fixed.where == "pews" and fixed.get("realm", {}).is_empty(), "a save for a realm this build can't open starts the Pews fresh, without the other realm's fight state")
+	var ok: Dictionary = Realms.sane_save({"where": "casino", "realm": {"phase": 2}})
+	check(ok.where == "casino" and int(ok.realm.phase) == 2, "a good save is left alone")
+	check(Realms.sane_save({"where": "lair", "realm": {"raid_wave": 2}}).realm.raid_wave == 2, "so is the lair's")

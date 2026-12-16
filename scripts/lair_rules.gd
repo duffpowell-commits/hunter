@@ -213,6 +213,12 @@ static func voice_slots(p: Dictionary) -> Dictionary:
 	return out
 
 
+## What a BRUTAL finisher would really add to this voice (0 once it is at the cap).
+static func voice_gain(p: Dictionary, id: String, by: int, lair: Dictionary) -> int:
+	var cur := int(p.voice_levels.get(id, 0))
+	return maxi(0, mini(int(lair.get("voice_level_cap", 3)), cur + by) - cur)
+
+
 ## A voice's grudge (voices/<id>.json "grudge"): its moves stay locked until the profile flag it
 ## names is set (Gus: `gus_debt_paid`, set by robbing the vault). No grudge = never locked.
 static func voice_grudge(id: String) -> Dictionary:
@@ -228,7 +234,8 @@ static func voice_locked(p: Dictionary, id: String) -> bool:
 ## so re-hunting a boss can't stack it forever). Returns the new level.
 static func raise_voice(p: Dictionary, id: String, by: int, lair: Dictionary) -> int:
 	var cap := int(lair.get("voice_level_cap", 3))
-	p.voice_levels[id] = mini(cap, int(p.voice_levels.get(id, 0)) + by)
+	var cur := int(p.voice_levels.get(id, 0))
+	p.voice_levels[id] = maxi(cur, mini(cap, cur + by))     # never lowers a level from before the cap
 	return int(p.voice_levels[id])
 
 

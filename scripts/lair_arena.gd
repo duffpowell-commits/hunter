@@ -72,6 +72,18 @@ func _build_world() -> void:
 	_box(Vector3(-w - 0.5, 0, n), Vector3(-w, 2.6, s + 2.0), Color("26252b"))
 	_box(Vector3(w, 0, n), Vector3(w + 0.5, 2.6, s + 2.0), Color("26252b"))
 	_box(Vector3(-w, 0, n - 0.5), Vector3(w, 2.6, n), Color("26252b"))
+	# The south end looks open, but it is closed to bodies. Why (Dec 16, M6 review): a lunge in the
+	# Furfur fight carried the hero off the floor's edge and he fell out of the lair.
+	var edge := StaticBody3D.new()
+	edge.name = "SouthWall"
+	edge.collision_layer = 1 | 2
+	edge.position = Vector3(0, 1.3, s + 2.25)
+	var edge_shape := CollisionShape3D.new()
+	var edge_box := BoxShape3D.new()
+	edge_box.size = Vector3(w * 2.0 + 1.0, 2.6, 0.5)
+	edge_shape.shape = edge_box
+	edge.add_child(edge_shape)
+	add_child(edge)
 	_build_portal(GameData.vec3(lay.portal_at))
 	_build_trophy_wall(GameData.vec3(lay.stations.trophy_wall))
 	_build_workshop(GameData.vec3(lay.stations.workshop))

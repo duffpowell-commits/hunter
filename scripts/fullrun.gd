@@ -71,7 +71,7 @@ func _ready() -> void:
 		if a.begins_with("--seed="):
 			seed_n = int(a.trim_prefix("--seed="))
 		elif a.begins_with("--until="):
-			until = a.trim_prefix("--until=")
+			until = a.trim_prefix("--until=").to_lower()
 		elif a.begins_with("--reaction="):
 			reaction = float(a.trim_prefix("--reaction="))
 		elif a.begins_with("--notice="):
@@ -200,6 +200,9 @@ func _play(game: Node) -> void:
 	if int(arena.hp) < _hp_seen:
 		damage_taken += _hp_seen - int(arena.hp)
 	_hp_seen = int(arena.hp)
+	if arena.hero.position.y < -1.0:
+		_finish(false, "the hero fell out of %s at (%.1f, %.1f)" % [game.where, arena.hero.position.x, arena.hero.position.z])
+		return
 	var sheets := get_tree().get_nodes_in_group("sheet")
 	if not sheets.is_empty():
 		arena.bot_stick = Vector2.ZERO
@@ -229,7 +232,7 @@ func _answer_sheet(game: Node, sheet: Node, prof: Dictionary) -> void:
 	elif sheet.name == "Station_map_room":
 		var next := _next_realm(prof)
 		if next.is_empty():
-			_finish(true, "nothing left to hunt")
+			_finish(until == "end", "nothing left to hunt" if until == "end" else "nothing left to hunt and %s was never eaten" % until)
 			return
 		names = ["HUNT %s" % Realms.info(next).name]
 	else:

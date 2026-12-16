@@ -38,7 +38,10 @@ func _walk(value: Variant, path: Array) -> void:
 			var v := float(value)
 			var whole := is_equal_approx(v, roundf(v)) and absf(v) >= 4.0
 			_paths[slider] = path
-			_spec[slider] = [0.0, maxf(absf(v) * 4.0, 1.0), 1.0] if whole else [0.0, maxf(absf(v) * 4.0, 1.0)]
+			# A number that starts above zero can't be dragged to zero: a speed, an HP or a tick of 0
+			# freezes the fight (M6 review). Numbers that start at 0 (a knockback) may stay there.
+			var lo := 0.0 if v <= 0.0 else (1.0 if whole else minf(v * 0.25, 0.1))
+			_spec[slider] = [lo, maxf(absf(v) * 4.0, 1.0), 1.0] if whole else [lo, maxf(absf(v) * 4.0, 1.0)]
 
 
 func tune_spec() -> Dictionary:

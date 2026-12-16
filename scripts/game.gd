@@ -71,6 +71,7 @@ func _ready() -> void:
 		# A save written at 0 HP is a run that already ended: start fresh, never revive it.
 		_save.clear()
 		d = {}
+	d = Realms.sane_save(d)
 	if not d.is_empty():
 		level = int(d.get("level", 1))
 		score = int(d.get("score", 0))
@@ -445,7 +446,11 @@ func _on_finish_requested() -> void:
 	sh.add_child(UI.label("Choose what remains of him.", 18))
 	sh.add_child(UI.label("CLEAN: intact trophy, %d parts, +%d corruption" % [int(clean.get("parts", 0)), int(clean.get("corruption", 0))], 15))
 	sh.add_child(UI.button("CLEAN", func(): _choose_finish(sh, "CLEAN"), 88))
-	sh.add_child(UI.label("BRUTAL: +%d voice power, %d parts, +%d corruption" % [int(brutal.get("extra_special_slots", 0)), int(brutal.get("parts", 0)), int(brutal.get("corruption", 0))], 15))
+	# A re-hunt can't raise a voice past the cap: say so before the player pays for it (M6 review).
+	var voice_id := str(pews_rules.config.get("voice", {}).get("id", "")) if pews_rules != null else ""
+	var gain := LairRules.voice_gain(get_node("/root/Profile").data, voice_id, int(brutal.get("extra_special_slots", 0)), GameData.load_json("lair"))
+	sh.add_child(UI.label("BRUTAL: %s, %d parts, +%d corruption" % ["+%d voice power" % gain if gain > 0 else "voice already at full power",
+		int(brutal.get("parts", 0)), int(brutal.get("corruption", 0))], 15))
 	sh.add_child(UI.button("BRUTAL", func(): _choose_finish(sh, "BRUTAL"), 88))
 
 
