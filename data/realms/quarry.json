@@ -1,0 +1,32 @@
+{
+  "_why": "M7 (Dec 16, 2026), thin: the Quarry and Rook. DESIGN.md: a silent stone pit, slow stone brutes, rockfalls you can bait enemies under; Rook's powers are Bulwark, Battering Ram and Quake. Built by scripts/realm_arena.gd; every number has a TUNE slider (quarry_...). Placeholder art: flat boxes in the style guide's Quarry ember orange.",
+  "id": "quarry",
+  "world": {"size": 9.0, "background": "17130f", "ambient": "6a5a4c", "floor": "3b3632", "wall": "211d1a", "accent": "e8641e", "cracks": 10,
+    "boxes": [
+      {"name": "SlabWest", "a": [-6.5, 0, -2.5], "b": [-4.5, 1.1, -0.9], "color": "4a433d"},
+      {"name": "SlabEast", "a": [4.6, 0, 0.6], "b": [6.4, 1.4, 2.4], "color": "4a433d"},
+      {"name": "PillarNW", "a": [-5.6, 0, -7.2], "b": [-4.6, 3.0, -6.2], "color": "2b2724"},
+      {"name": "PillarNE", "a": [4.6, 0, -7.2], "b": [5.6, 3.0, -6.2], "color": "2b2724"},
+      {"a": [-1.6, 0.0, -8.6], "b": [1.6, 0.02, -7.9], "color": "e8641e", "solid": false}
+    ]},
+  "field": {"hero_spawn": [0, 0, 6.5], "camera_distance": 8.0,
+    "loot_at": {"rebar": [6.5, 0.12, 5.0], "chisel": [-7.0, 0.12, 3.0], "chain": [7.0, 0.12, -4.0], "sledge_head": [-6.8, 0.12, -6.0]}},
+  "boss": {"id": "rook", "name": "ROOK", "short": "Rook", "tint": "7d766e", "scale": 1.28, "phase_hp": [200, 220], "spawn": [0, 0, -5.5],
+    "walk_speed": 0.32, "turn_speed": 1.8, "keep_distance": 2.4, "first_cooldown": 2.0,
+    "prop": [{"_why": "the iron mask (tasks/lessons.md: Rook keeps his iron mask)", "bone": "Head", "a": [-0.16, -0.02, 0.02], "b": [0.16, 0.26, 0.2], "color": "34353a"},
+             {"bone": "Head", "a": [-0.1, 0.1, 0.19], "b": [0.1, 0.13, 0.22], "color": "0d0c0c"}],
+    "moves": {
+      "bulwark": {"kind": "armor", "label": "bulwark", "duration": 4.0, "scale": 0.35, "telegraph": 0.7, "cooldown": 6.0},
+      "battering_ram": {"kind": "charge", "label": "battering ram", "distance": 9.0, "speed": 8.5, "hit_radius": 1.4, "damage": 22, "telegraph": 1.0, "cooldown": 5.0},
+      "quake": {"kind": "slam", "label": "quake", "radius": 2.6, "damage": 24, "telegraph": 1.1, "cooldown": 5.5}
+    },
+    "phase_moves": [["battering_ram", "quake"], ["bulwark", "battering_ram", "quake"]]},
+  "minions": {"chase_max": 7.0},
+  "foes": [
+    {"kind": "Stone_Brute", "at": [-3.2, 0, -1.5], "tint": "8a8178", "hp": 70, "damage": 13, "chase_speed": 0.42, "attack_windup": 0.9, "mark": "■"},
+    {"kind": "Stone_Brute", "at": [3.2, 0, -2.2], "tint": "8a8178", "hp": 70, "damage": 13, "chase_speed": 0.42, "attack_windup": 0.9, "mark": "■"}
+  ],
+  "hazards": [{"kind": "rockfall", "_why": "DESIGN: rockfalls you can bait enemies under. A ring marks where the hero stands, then rock lands there: it hurts whoever is under it, you or them.", "every": 7.0, "delay": 1.6, "radius": 2.0, "damage": 18, "foe_damage": 45, "boss_damage": 30}],
+  "loot": [{"id": "rebar", "name": "Rebar", "parts": 2}, {"id": "chisel", "name": "Chisel", "parts": 1}, {"id": "chain", "name": "Chain", "parts": 2}, {"id": "sledge_head", "name": "Sledge Head", "parts": 3}],
+  "voice": {"id": "rook", "name": "ROOK", "dialogue": "..."}
+}
