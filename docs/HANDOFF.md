@@ -99,7 +99,7 @@ score against 8.5. No one-fix-per-PR loops.
 ## Build and test (cloud sandbox)
 - Godot: 4.8-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`; fresh clone:
   `godot --headless --path . --import`. Run `git config core.hooksPath .githooks` once.
-- Before every push: `tools/test.sh` -> `TESTS PASS` (101 tests, about 10 s), then `tools/autoplay.sh` ->
+- Before every push: `tools/test.sh` -> `TESTS PASS` (107 tests, about 10 s), then `tools/autoplay.sh` ->
   `AUTOPLAY PASS` (about 5 min, needs xvfb; renders land in docs/renders/: commit only the ones
   your change affected), then `tools/fullrun.sh --seed 1` -> `FULLRUN PASS` (about 12 s, headless).
 - Local web build: export templates for 4.8 web into `~/.local/share/godot/export_templates/4.8.stable`,
@@ -132,6 +132,7 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-16 Claude: M6 review (three fresh-context reviewers, each finding re-checked by a second): 9 confirmed, all fixed with a test seen failing first. The one players could hit on main today: **the hero could fall out of the lair's open south end during the Furfur fight** (the bot found it); the edge is now closed to bodies. Tests 107, autoplay 180 lines, full run seeds 1-3 pass.
 - 2026-12-16 Claude: M6 the spine on `claude/hunter-full`: realm registry, data-built realms, Save v6, seeded full-run bot, grudges as data, BRUTAL cap. Tests 101 pass (10 new, six rules broken on purpose to see them fail), autoplay 180 PASS lines, full run seeds 1-5 pass with seed 1 repeated identically.
 - 2026-12-16 Claude: audited main on Godot 4.8 (91 tests, autoplay green), wrote docs/FULL_GAME_SCOPE.md; Duff approved it with all defaults.
 - 2026-12-15: Godot 4.8 migration merged (#45, #46); Foxboard asset copies (#47).
