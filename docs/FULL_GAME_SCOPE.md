@@ -1,7 +1,7 @@
 # The Devil You Owe: full-game scope contract
 
-Status: **DRAFT, waiting on Duff.** Nothing in "Milestones" gets built until Duff approves this file
-(Workflow v2: Duff-owned scope before lanes open). Written by Claude on 2026-12-16 from main at
+Status: **APPROVED by Duff on 2026-12-16** ("I approve", in the build session, with every default in
+section 4). Building started the same day with M6; progress is in `docs/HANDOFF.md`. Written by Claude on 2026-12-16 from main at
 `17c9ca2`. Where this file and a locked repo decision disagree, the locked decision wins.
 
 ## 1. The game in one paragraph
@@ -116,7 +116,8 @@ silhouette prop per boss, all swappable by replacing a file.
 **M6. The spine (no new content).**
 Realms become data plus a small script: one base realm class, one `data/realms/<id>.json` shape,
 realm ids out of `game.gd`, saves keyed by realm (Save v6 with migration). One seeded RNG for combat
-and realm events. A full-run bot (`tools/fullrun.sh`) that plays with real inputs from a seed.
+and realm events. A full-run bot (`tools/fullrun.sh`) that plays from a seed through the handlers the
+touch controls call (as built: not raw touches; see docs/DECISIONS.md 2026-12-16).
 Voice grudges and trophies become data-driven. Stale docs fixed (rule-locked files left alone).
 Done when:
 - All 91 existing tests and all 180 autoplay lines still pass with the Pews and Casino on the new base.

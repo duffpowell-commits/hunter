@@ -10,24 +10,42 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   other game gets a rare cameo). Art B approved and the pet built Nov 26 (`scripts/fox_pet.gd`,
   `data/fox.json`). Details: `docs/MASCOT.md`. Its name is **Vig** (Duff, Nov 26).
 
-## Current state (updated 2026-11-26, 19:45 UTC)
-- Game: **The Devil You Owe**, hero **Cain Vantre**. Godot 4.8, GDScript, Compatibility renderer,
-  portrait 720x1280. Repo duffpowell-commits/hunter.
-- On main: Milestones 0-4 (training arena, The Pews + Brother Vesper, the lair, Furfur Kemp), the
-  8.5 pass (PR #30) + polish (#31), **free-flow combat + predator stealth (#32)**, the mascot rule
-  (#33) and **Vig, Cain's fox pet (#34, #35)**. All merged Nov 26. Nothing is mid-build.
-- Free-flow (what it does: docs/DECISIONS.md 2026-11-26 "free-flow"): strikes lunge to targets,
-  COUNTER and DODGE buttons, combo holds across enemies, TAKEDOWN at 5 / FINISHER at 8, SNEAK button
-  (replaced the tilt), SILENT KILL, Demon Sight. Code in `arena.gd`, `hunt_arena.gd`,
-  `pews_arena.gd`, `game.gd`, `character3d.gd`.
-- Vig: `scripts/fox_pet.gd`, `data/fox.json`, model in `assets/pets/`. No sit/sleep clip yet.
-- Live builds (from main, by CI):
-  - APK: Releases -> `dev` -> `hunter.apk`.
-  - Browser (iPhone Safari): https://duffpowell-commits.github.io/hunter/ (Pages is on, returns 200
-    as of Nov 26).
-- Open PRs: only #12 (art generation guide, Grok's, waits on Duff). #21 and #22 merged Nov 24.
+## Current state (updated 2026-12-16)
+- Game: **The Devil You Owe**, hero **Cain Vantre**. Godot 4.8 (PR #45, Dec 15), GDScript,
+  Compatibility renderer, portrait 720x1280. Repo duffpowell-commits/hunter.
+- **The plan is `docs/FULL_GAME_SCOPE.md`** (Duff approved it Dec 16 with all its defaults):
+  milestones M6-M13 from here to credits, wide first. Work it in order on branch
+  `claude/hunter-full`. Decisions and judgment calls: docs/DECISIONS.md, 2026-12-16.
+- On main: Milestones 0-5: training arena, the Pews + Vesper, the lair (raids, heat, corruption
+  looks), Furfur Kemp, free-flow combat + stealth, Vig, the Cellar Casino + Gus (slots, vault
+  grudge, three voice moves).
+- On `claude/hunter-full` (not merged): **M6, the spine** (see below). M7 is next.
+- Not built: Quarry/Rook, Ballroom/Ines, Nursery/Hollis, Price & Partners, any ending or credits,
+  Mom, Detective Wren, the story between hunts.
+- Live builds (from main, by CI): APK at Releases -> `dev` -> `hunter.apk`; browser at
+  https://duffpowell-commits.github.io/hunter/.
+- Open PRs that are NOT this work (don't merge, don't build on): #43 Cain v5 model prototype,
+  #44 its fix round (stacked on #43), #42 lair homecoming, #41 launcher icons, #12 art guide.
+  All predate Godot 4.8 and need main merged in plus a fresh-eyes pass. What each needs is in
+  docs/FULL_GAME_SCOPE.md section 3.
 
-## Milestone 5 implementation checkpoint (2026-11-27)
+## Milestone 6: the spine (2026-12-16, branch `claude/hunter-full`)
+No new content; it makes the next four realms cheap and gives a way to prove the game can be finished.
+- **Realm registry**: `scripts/realms.gd` + `data/realms.json`. Add a realm = one entry there
+  (`built`, `requires`, optional `script`) plus `data/realms/<id>.json`. No edit to game.gd.
+- **Data-built realm**: `scripts/realm_arena.gd` (extends `pews_arena.gd`, which holds the whole
+  hunt: stalk, ambush, phases, CLEAN/BRUTAL, EAT, voice, portal, save). The file format and the
+  nine boss power kinds are listed at the top of that script; shared defaults in
+  `data/realms/_defaults.json`; a complete example in `tests/fixtures/realm_fixture.json`.
+  `scripts/realm_tuning.gd` makes a TUNE slider for every number in the file.
+- **Save v6**: the encounter blob is `realm` (was `pews`). Old saves migrate.
+- **Full-run bot**: `tools/fullrun.sh --seed 1` plays title -> Pews -> lair -> Casino -> Gus ->
+  vault with no god mode, headless, in about 12 s of wall time. Same seed = same `FULLRUN RESULT`
+  line. `--style passive` is the control that must die. It is not in CI (Duff's call 12).
+- Voice grudges are data (`data/voices/<id>.json` "grudge"). BRUTAL is capped at voice level 3.
+- The Pews and the Casino keep their own scripts on purpose (DECISIONS 2026-12-16, call 1).
+
+## Milestone 5 implementation checkpoint (2026-11-27, merged as PR #39)
 
 - Branch `codex/m5-cellar-casino` from `8b3a02c`; AI-nexus task T-020 (registration PR #11, lease held by Codex).
 - Duff approved the seven-item card in conversation: Vesper unlocks the Casino; rotten-luxury crimson casino;
@@ -70,19 +88,20 @@ score against 8.5. No one-fix-per-PR loops.
 8. Captions: `scripts/subs.gd` newest wins; dialogue never cut by a cue.
 
 ## Next steps, in order
-1. Duff plays M3, M4, free-flow and Vig on his phone (APK from `dev`, or the browser link) and tunes
-   the feel in DEV MENU -> TUNE (lunge_range, lunge_speed, counter_*, takedown_at, finisher_at...).
-   His notes outrank everything below.
-2. Left over from free-flow: a vault-over dodge clip; maybe a cooldown after a successful COUNTER
-   on Vesper. Vig: sit/sleep clips in the lair.
-3. Milestone 5 (Cellar Casino, Gus; docs/BUILD_SPEC.md) when Duff says go. Under the 8.5 rule a new
-   round starts with a plan on one card for Duff; blind reviews only when he asks.
+1. **M7** (docs/FULL_GAME_SCOPE.md section 5): the Quarry + Rook and the Ballroom + Ines as thin
+   data-built realms, either order from the map room. Start from `tests/fixtures/realm_fixture.json`.
+   Set `built: true` in `data/realms.json` when each plays.
+2. Then M8 (Nursery, Price & Partners, one ending, credits): the first point the game can be finished.
+3. Duff's phone notes outrank the list whenever they arrive (feel, performance, difficulty).
+4. Left over from earlier rounds: a vault-over dodge clip; Vig sit/sleep clips; Furfur's lines are
+   still placeholders waiting on Duff.
 
 ## Build and test (cloud sandbox)
 - Godot: 4.8-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`; fresh clone:
   `godot --headless --path . --import`. Run `git config core.hooksPath .githooks` once.
-- Before every push: `tools/test.sh` -> `TESTS PASS` (82 tests), then `tools/autoplay.sh` ->
-  `AUTOPLAY PASS` (~8 min; renders land in docs/renders/, commit them).
+- Before every push: `tools/test.sh` -> `TESTS PASS` (101 tests, about 10 s), then `tools/autoplay.sh` ->
+  `AUTOPLAY PASS` (about 5 min, needs xvfb; renders land in docs/renders/: commit only the ones
+  your change affected), then `tools/fullrun.sh --seed 1` -> `FULLRUN PASS` (about 12 s, headless).
 - Local web build: export templates for 4.8 web into `~/.local/share/godot/export_templates/4.8.stable`,
   then `godot --headless --path . --export-release "Web" build/web/index.html`; serve with
   `python3 -m http.server`. Headless Chromium needs `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
@@ -99,6 +118,10 @@ score against 8.5. No one-fix-per-PR loops.
 - Texture imports must set `compress/normal_map` explicitly (2 = off) or `test_texture_imports_explicit` fails.
 - Coach prompts are 4 words max (asserted). Coach/explainer state lives in user://coach.cfg and
   user://explain.cfg, not the save, so no `Save.VERSION` bump.
+- A data-built realm inherits the Pews' code: don't name a boss power `laying_of_hands`, `flock`
+  or `sermon` in a realm file (the base treats those names specially); use `kind` instead.
+- The full-run bot counts game time in frames, not wall time; a parse error in `scripts/fullrun.gd`
+  makes the game idle forever, so run `tools/test.sh` (it parse-checks every script) first.
 - Never: force push, push to main, `--no-verify`, add the `duff-ok` label, make a signing key,
   put secrets anywhere. Rule-locked files need Duff's tap (AGENTS.md "Rule lock").
 - `bool(x)` on a null Variant is a runtime error in Godot 4.8; compare `== true` instead.
@@ -109,6 +132,10 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-16 Claude: M6 the spine on `claude/hunter-full`: realm registry, data-built realms, Save v6, seeded full-run bot, grudges as data, BRUTAL cap. Tests 101 pass (10 new, six rules broken on purpose to see them fail), autoplay 180 PASS lines, full run seeds 1-5 pass with seed 1 repeated identically.
+- 2026-12-16 Claude: audited main on Godot 4.8 (91 tests, autoplay green), wrote docs/FULL_GAME_SCOPE.md; Duff approved it with all defaults.
+- 2026-12-15: Godot 4.8 migration merged (#45, #46); Foxboard asset copies (#47).
+- 2026-11-27: M5 Cellar Casino merged (#39).
 - 2026-11-27 Codex: M5 seven-item design approved by Duff, implemented on `codex/m5-cellar-casino`; fresh-context preflight found and prompted fixes in vault combat, save reconciliation, atomic finisher reward, voice counters and test coverage. Final local checks: 91 rule tests, full autoplay, unsigned Android and web exports passed. Exact-head reviewer found a Pews healing regression on minion-only Loaded Dice; added red-first regression test and fixed the redundant interrupt.
 - 2026-11-26 19:45 Claude: handoff refresh: free-flow (#32) and Vig (#34-35) marked merged, Pages live, #21/#22 shown merged, next steps reordered.
 - 2026-11-26 18:05 Claude: fox pet merged (PR #34); Duff named it Vig (captions + credit use it).
