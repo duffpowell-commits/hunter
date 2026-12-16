@@ -1,5 +1,45 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-16: Milestones 7 and 8, the thin run to credits (Claude)
+
+**What was built.** The Quarry (Rook), the Ballroom (Ines), the Nursery (Hollis) and Price &
+Partners (Price) as data-built realms; the ending by corruption band; the credits roll. Details:
+docs/HANDOFF.md. The full-run bot plays new game to credits.
+
+**Judgment calls (Duff can overrule any of these).**
+1. *Hazards, simplest form.* Rockfall marks where you stand and hurts whoever is under it, you or
+   them (DESIGN: "bait enemies under"). Mirrors are a SHATTER button that cuts every enemy near
+   the mirror and you a little (DESIGN: "cuts you too"); mirror copies of the hero wait for M9.
+   The lullaby is a drowsiness number: standing still fills it, moving drains it, 100 = asleep
+   until time runs out or something hits you. Fine print is floor discs where specials are void.
+2. *A hazard never kills both sides at once.* A rock that kills you does not also finish the boss,
+   and the mirror that wins the fight does not also kill you. Why: the review found GAME OVER on
+   a won fight.
+3. *TAKEDOWN and FINISHER go through Ines's riposte.* They are earned by the combo, and their
+   i-frames swallowed the punishment anyway, so the move was being spent for nothing.
+4. *Price is not a voice and is not eaten.* DESIGN lists five voices and says of his realm "no
+   loot; you're there to collect". The fallen Price offers COLLECT, which ends the run.
+5. *The loophole is one clause.* If you have read at least one hidden contract clause in Furfur's
+   cage, LOOPHOLE appears on the context button while Price objects (or while the objection is
+   in force): it throws the objection out and hurts him. More loopholes tied to specific clauses
+   are M11. Without any clause the fight is still winnable with plain strikes.
+6. *After credits:* the run save is cleared and the title shows NEW GAME; the profile (voices,
+   trophies, corruption) stays, as approved. What a second run should reset is M12.
+7. *Trophy perks differ in size, not in kind yet* (Rook +30 HP, Ines +25% special, Hollis -8
+   heat). New kinds of perk are M9.
+8. *Credits* name the studio, Duff, the CC0 animation library, the fox's CC-BY credit and Godot.
+   No AI tools are named (Duff's rule for the studio's games; a test checks).
+
+**For Duff: the endings are not all reachable yet.** Finishing all five bosses CLEAN adds 5 + 10
+corruption each, plus 5 for chaining Furfur: 80. So today every run ends in the third band (THE
+DEVIL YOU OWE), and BRUTAL only pushes it higher. That matches the approved rule that corruption
+falls only through mercy choices, but those choices arrive with the grudge quests (M10), Wren (M11)
+and the endings pass (M12). Until then the other two endings can only be seen by a test. If you
+want them reachable sooner, the cheapest change is to lower what CLEAN and EAT cost.
+
+**Placeholder writing** (realm files, voices rook/ines/hollis, endings): mine, unreviewed. Torque
+or Blitzo reviews it; Duff signs it off.
+
 ## 2026-12-16: full-game scope approved; Milestone 6, the spine (Claude)
 
 **What Duff decided.** He approved `docs/FULL_GAME_SCOPE.md` with every default in its section 4

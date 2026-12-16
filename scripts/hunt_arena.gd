@@ -326,7 +326,7 @@ func _foe_ai(dt: float) -> void:
 					var damage := int(minions[key + "_damage"]) + (int(minions.choir_bonus_damage) if boosted else 0)
 					if _damage_hero(damage, actor.global_position):
 						_on_minion_hit(damage)
-				foe.attack_cd = float(minions.attack_cooldown)
+				foe.attack_cd = float(minions.get(key + "_attack_cooldown", minions.attack_cooldown))   # per kind, like its neighbours (M7 review)
 		else:
 			foe.attack_cd -= dt
 			if d < float(minions.get(key + "_attack_range", minions.attack_range)) and foe.attack_cd <= 0.0:

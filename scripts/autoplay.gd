@@ -10,6 +10,7 @@ extends Node
 
 var shots := ""
 var clip := ""                          # --clip=DIR: save a gameplay clip's frames there
+const EndingRules = preload("res://scripts/ending_rules.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const LairRules = preload("res://scripts/lair_rules.gd")
 const FurfurRules = preload("res://scripts/furfur_rules.gd")
@@ -2000,10 +2001,10 @@ func _tap_at(p: Vector2) -> void:
 ## smoke test; the whole game is tools/fullrun.sh). Real taps on the context button and the sheets.
 func _realm_checks() -> void:
 	var profile: Node = get_node("/root/Profile")
-	for id: String in ["quarry", "ballroom"]:
+	for id: String in ["quarry", "ballroom", "nursery", "price"]:
 		profile.data.raid_pending = false
 		profile.data.heat = 0
-		for v in ["vesper", "gus"]:
+		for v in ["vesper", "gus", "rook", "ines", "hollis"].slice(0, {"quarry": 2, "ballroom": 2, "nursery": 4, "price": 5}[id]):
 			LairRules.add_voice(profile.data, v)
 		profile.save()
 		get_node("/root/Save").write({"where": id})
@@ -2015,8 +2016,8 @@ func _realm_checks() -> void:
 		await _frames(12)
 		var who: String = arena.boss_short()
 		var up := id.to_upper()
-		_check(game.where == id and arena.rules.config.boss.id == who.to_lower() and arena.fox != null and arena._foes.size() == 2,
-			"%s ENTRY PASS (%s, two minions and Vig, built from data)" % [up, who])
+		_check(game.where == id and arena.rules.config.boss.id == who.to_lower() and arena.fox != null and arena._foes.size() == arena.rules.config.foes.size(),
+			"%s ENTRY PASS (%s, %d minions and Vig, built from data)" % [up, who, arena._foes.size()])
 		await _shot(id + "_entry")
 		get_node("/root/DebugMenu").god_mode = true
 		arena.encounter_started = true
@@ -2043,6 +2044,39 @@ func _realm_checks() -> void:
 			while arena.rockfalls < 1 and Time.get_ticks_msec() < until:
 				await get_tree().process_frame
 			_check(marked and arena.rockfalls >= 1, "QUARRY ROCKFALL PASS (the ground is marked, then rock lands)")
+		elif id == "nursery":
+			# Stand still in the fight: drowsiness fills, the HUD warns, and sleep comes at 100.
+			arena._boss_cd = 999.0
+			arena.drowsy = 80.0
+			until = Time.get_ticks_msec() + 5000
+			while arena.asleep <= 0.0 and Time.get_ticks_msec() < until:
+				await get_tree().process_frame
+			await _frames(3)
+			var said: bool = game.profile_label.text.contains("ASLEEP")
+			await _shot("nursery_asleep")
+			_check(arena.sleeps >= 1 and said, "NURSERY LULLABY PASS (standing still puts the hero to sleep; the HUD says ASLEEP)")
+		elif id == "price":
+			# OBJECTION voids a real swipe; a clause read in Furfur's cage gives LOOPHOLE on a real tap.
+			arena._cancel_boss_attack()
+			arena.rules.config.boss.phase_moves = [["objection"], ["objection"], ["objection"]]
+			arena._boss_move_index = 0
+			arena._boss_cd = 0.0
+			until = Time.get_ticks_msec() + 6000
+			while arena.void_time <= 0.0 and Time.get_ticks_msec() < until:
+				await get_tree().process_frame
+			arena._boss_cd = 999.0
+			var voided_before: int = arena.specials_voided
+			await _gus_swipe(game, Vector2.UP)
+			await _frames(6)
+			var voided: bool = arena.specials_voided > voided_before
+			await _shot("price_objection")
+			profile.data.clauses_read = 1
+			await _frames(4)
+			var offered: bool = game.pick_btn.visible and game.pick_btn.text == "LOOPHOLE"
+			await _click_node(game.pick_btn)
+			await _frames(4)
+			_check(voided and offered and arena.loopholes == 1 and arena.void_time <= 0.0,
+				"PRICE OBJECTION PASS (a real swipe is void; a real tap on LOOPHOLE overrules it)")
 		else:
 			var at: Vector3 = arena._mirrors[0].at
 			_place(arena.hero, at + Vector3(1.3 if at.x < 0 else -1.3, 0.05, 0), PI)
@@ -2058,6 +2092,9 @@ func _realm_checks() -> void:
 				"BALLROOM MIRROR PASS (a real tap on SHATTER breaks it and cuts the duelist)")
 		arena.debug_defeat()
 		await _frames(10)
+		if id == "price":
+			await _finale_checks(game)
+			continue
 		await _click_node(game.pick_btn)                 # FINISH
 		await _frames(8)
 		await _shot(id + "_finish")
@@ -2071,6 +2108,35 @@ func _realm_checks() -> void:
 		await _click("CLOSE")
 		await _frames(6)
 	get_node("/root/DebugMenu").god_mode = false
+
+
+## COLLECT -> the ending's cards -> the credits roll -> the title, all by real taps.
+func _finale_checks(game: Node) -> void:
+	var profile: Node = get_node("/root/Profile")
+	var runs := int(profile.data.get("runs_finished", 0))
+	var offered: bool = game.pick_btn.visible and game.pick_btn.text == "COLLECT"
+	await _shot("price_collect")
+	await _click_node(game.pick_btn)
+	await _wait_scene("Ending")
+	var ending := get_tree().current_scene
+	await _frames(6)
+	var want: String = str(EndingRules.pick(int(profile.data.corruption), GameData.load_json("endings")).id)
+	_check(offered and str(ending.ending.id) == want and int(profile.data.runs_finished) == runs + 1 and not get_node("/root/Save").exists(),
+		"PRICE COLLECT PASS (ending %s by corruption %d; the run is counted and the run save is gone)" % [want, int(profile.data.corruption)])
+	await _shot("ending_title")
+	var guard := 0
+	while not ending.in_credits and guard < 12:
+		guard += 1
+		await _tap_at(Vector2(270, 600))
+		await _frames(4)
+		if guard == 2:
+			await _shot("ending_card")
+	await _frames(20)
+	var rolling: bool = ending.in_credits and ending.get_node_or_null("Credits") != null
+	await _shot("ending_credits")
+	await _click("SKIP")
+	await _wait_scene("Title")
+	_check(rolling and get_tree().current_scene.name == "Title", "ENDING CREDITS PASS (taps go through the cards, the credits roll, SKIP returns to the title)")
 
 
 func _casino_checks() -> void:

@@ -66,6 +66,21 @@
         "what": "Heat falls 6 more per night",
         "heat_per_night": 6
       }
+    },
+    "hollis": {
+      "name": "HOLLIS'S RATTLE",
+      "offence": {
+        "what": "+12% special damage",
+        "special_damage": 0.12
+      },
+      "defence": {
+        "what": "+20 max HP",
+        "max_hp": 20
+      },
+      "utility": {
+        "what": "Heat falls 8 more per night",
+        "heat_per_night": 8
+      }
     }
   }
 }

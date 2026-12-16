@@ -154,6 +154,38 @@ const TUNE := {
 }
 
 
+## Every trophy and every voice special gets its sliders, whoever the boss is. Why (M7 review):
+## the hand-written rows above stop at Vesper and Gus, so Rook's and Ines's numbers had none.
+static func generated() -> Dictionary:
+	var out := {"paths": {}, "spec": {}}
+	for id in GameData.load_json("trophies").get("trophies", {}):
+		for row in [["offence_special", "offence", "special_damage", [0.0, 1.0]], ["defence_hp", "defence", "max_hp", [0.0, 60.0, 1.0]],
+				["utility_heat", "utility", "heat_per_night", [0.0, 30.0, 1.0]]]:
+			var slider := "%s_%s" % [id, row[0]]
+			if not PATHS.has(slider):
+				out.paths[slider] = ["trophies", "trophies", id, row[1], row[2]]
+				out.spec[slider] = row[3]
+		if not GameData.load_json("voices/" + str(id)).has("special"):
+			continue
+		for row in [["damage", [0.0, 80.0, 1.0]], ["per_level", [0.0, 20.0, 1.0]], ["cooldown", [0.5, 12.0]], ["reach", [1.0, 6.0]]]:
+			var slider := "%s_voice_%s" % [id, row[0]]
+			if not PATHS.has(slider):
+				out.paths[slider] = ["voices/" + str(id), "special", row[0]]
+				out.spec[slider] = row[1]
+	return out
+
+
+func tune_spec() -> Dictionary:
+	var spec: Dictionary = TUNE.duplicate()
+	spec.merge(generated().spec)
+	return spec
+
+
+func _path(property: StringName) -> Array:
+	var path: Array = PATHS.get(property, [])
+	return path if not path.is_empty() else generated().paths.get(str(property), [])
+
+
 func _ready() -> void:
 	add_to_group("tunable")
 	get_node("/root/DebugMenu").apply_tune(self)
@@ -167,14 +199,14 @@ func _container(path: Array) -> Variant:
 
 
 func _get(property: StringName) -> Variant:
-	var path: Array = PATHS.get(property, [])
+	var path := _path(property)
 	if path.is_empty():
 		return null
 	return _container(path)[path.back()]
 
 
 func _set(property: StringName, value: Variant) -> bool:
-	var path: Array = PATHS.get(property, [])
+	var path := _path(property)
 	if path.is_empty():
 		return false
 	_container(path)[path.back()] = float(value)

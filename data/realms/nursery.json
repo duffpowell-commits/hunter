@@ -1,0 +1,32 @@
+{
+  "_why": "M8 (Dec 16, 2026), thin: the Nursery and Mother Hollis. DESIGN.md: a hive-house, grub swarms, grabbing nannies, and the lullaby (stand still too long and you fall asleep mid-fight); Hollis's powers are Embrace, Swarm and Lullaby. Built by scripts/realm_arena.gd. Placeholder art in the style guide's Nursery sick yellow.",
+  "id": "nursery",
+  "world": {"size": 9.0, "background": "14140c", "ambient": "6f6f52", "floor": "34331f", "wall": "1f1f14", "accent": "c8c83c", "cracks": 5,
+    "boxes": [
+      {"name": "CribWest", "a": [-6.4, 0, -0.8], "b": [-4.9, 0.7, 0.8], "color": "4a4a2c"},
+      {"name": "CribEast", "a": [4.9, 0, -3.6], "b": [6.4, 0.7, -2.0], "color": "4a4a2c"},
+      {"name": "HiveNW", "a": [-7.6, 0, -7.6], "b": [-6.2, 1.6, -6.2], "color": "5a5a2a"},
+      {"a": [-2.0, 0.0, -7.0], "b": [2.0, 0.02, -4.0], "color": "54541f", "solid": false}
+    ]},
+  "field": {"hero_spawn": [0, 0, 6.5], "camera_distance": 8.0,
+    "loot_at": {"chitin_plate": [6.6, 0.12, 5.2], "needle": [-7.0, 0.12, 4.0], "rattle": [7.0, 0.12, -6.5]}},
+  "boss": {"id": "hollis", "name": "MOTHER HOLLIS", "short": "Hollis", "tint": "9a9a4c", "phase_hp": [170, 190], "spawn": [0, 0, -5.5],
+    "walk_speed": 0.4, "turn_speed": 2.2, "keep_distance": 1.8, "first_cooldown": 1.8,
+    "prop": [{"_why": "the hunch", "bone": "spine_02", "a": [-0.24, 0.05, -0.34], "b": [0.24, 0.42, -0.02], "color": "6a6a30"},
+             {"_why": "the shawl hood", "bone": "Head", "a": [-0.17, 0.02, -0.16], "b": [0.17, 0.3, 0.1], "color": "3a3a1c"}],
+    "moves": {
+      "embrace": {"kind": "grab", "label": "embrace", "radius": 2.2, "damage": 16, "heal": 22, "telegraph": 0.9, "cooldown": 4.5},
+      "swarm": {"kind": "zone", "label": "swarm", "at": "hero", "damage": 6, "radius": 2.3, "duration": 4.0, "tick": 0.8, "first_tick": 0.6, "telegraph": 0.8, "cooldown": 6.0},
+      "lullaby": {"kind": "lull", "label": "lullaby", "radius": 7.0, "amount": 45, "telegraph": 1.0, "cooldown": 6.5}
+    },
+    "phase_moves": [["embrace", "swarm"], ["lullaby", "embrace", "swarm"]]},
+  "minions": {"chase_max": 8.0},
+  "foes": [
+    {"kind": "Grub", "at": [-2.6, 0, -1.0], "tint": "d8d870", "hp": 22, "damage": 5, "chase_speed": 1.0, "attack_windup": 0.4, "attack_cooldown": 1.6, "mark": "•"},
+    {"kind": "Grub", "at": [2.6, 0, -1.4], "tint": "d8d870", "hp": 22, "damage": 5, "chase_speed": 1.0, "attack_windup": 0.4, "attack_cooldown": 1.6, "mark": "•"},
+    {"kind": "Nanny", "at": [0.0, 0, -2.8], "tint": "8c8c58", "hp": 60, "damage": 11, "chase_speed": 0.55, "attack_windup": 0.8, "mark": "∩"}
+  ],
+  "hazards": [{"kind": "lullaby", "_why": "DESIGN: stand still too long and you fall asleep mid-fight. Drowsiness fills while you stand, drains while you move; at 100 you sleep until the time runs out or something hits you.", "rate": 16.0, "drain": 30.0, "sleep": 2.5, "still_speed": 0.6}],
+  "loot": [{"id": "chitin_plate", "name": "Chitin Plate", "parts": 3}, {"id": "needle", "name": "Needle", "parts": 1}, {"id": "rattle", "name": "Rattle", "parts": 2}],
+  "voice": {"id": "hollis", "name": "MOTHER HOLLIS", "dialogue": "There now. Mother's inside where it's warm. Eat your greens, dear. You've eaten everything else."}
+}

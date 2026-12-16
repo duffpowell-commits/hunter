@@ -1,0 +1,30 @@
+{
+  "_why": "M8 (Dec 16, 2026), thin: Price & Partners and Samael Price. DESIGN.md: a high-rise law office in hell; clerks, paralegals, security; 'fine print' floors that void specials in zones; no loot, you're there to collect. Price voids your specials ('objection'); you counter with a loophole you dug up earlier (a contract clause read in Furfur's cage). Three phases (BUILD_SPEC). The finale: no FINISH or EAT; COLLECT ends the run. Placeholder art in the style guide's cold white.",
+  "id": "price",
+  "finale": true,
+  "world": {"size": 9.0, "background": "0f1216", "ambient": "7c8894", "floor": "2c3138", "wall": "181c22", "accent": "dce6f0", "cracks": 0,
+    "boxes": [
+      {"name": "Desk", "a": [-1.8, 0, -8.2], "b": [1.8, 0.9, -7.2], "color": "3a3028"},
+      {"name": "CabinetWest", "a": [-8.4, 0, -3.0], "b": [-7.4, 1.8, 0.0], "color": "3c4249"},
+      {"name": "CabinetEast", "a": [7.4, 0, 1.0], "b": [8.4, 1.8, 4.0], "color": "3c4249"},
+      {"a": [-0.9, 0.0, -7.0], "b": [0.9, 0.02, 8.6], "color": "3a1418", "solid": false}
+    ]},
+  "field": {"hero_spawn": [0, 0, 7.0], "camera_distance": 8.0},
+  "boss": {"id": "price", "name": "SAMAEL PRICE", "short": "Price", "tint": "c8d2dc", "phase_hp": [160, 180, 200], "spawn": [0, 0, -5.5],
+    "walk_speed": 0.5, "turn_speed": 3.0, "keep_distance": 2.6, "first_cooldown": 1.6, "phase2_cooldown_scale": 0.8,
+    "prop": [{"_why": "the briefcase", "bone": "hand_r", "a": [-0.2, -0.3, -0.05], "b": [0.2, 0.0, 0.05], "color": "2a1f18"},
+             {"_why": "short horns under a neat parting", "bone": "Head", "a": [-0.13, 0.2, -0.02], "b": [0.13, 0.27, 0.04], "color": "b01818"}],
+    "moves": {
+      "objection": {"kind": "objection", "label": "objection", "duration": 6.0, "loophole_damage": 30, "telegraph": 1.0, "cooldown": 7.0},
+      "subpoena": {"kind": "shots", "label": "subpoena", "count": 5, "spread": 14, "speed": 8.0, "range": 10.0, "hit_radius": 0.7, "damage": 9, "telegraph": 0.8, "cooldown": 4.5},
+      "gavel": {"kind": "slam", "label": "gavel", "radius": 2.4, "damage": 22, "telegraph": 1.0, "cooldown": 5.0}
+    },
+    "phase_moves": [["subpoena", "objection"], ["gavel", "subpoena", "objection"], ["objection", "gavel", "subpoena"]]},
+  "minions": {"chase_max": 8.0},
+  "foes": [
+    {"kind": "Clerk", "at": [-3.0, 0, -1.6], "tint": "9aa4ae", "hp": 30, "damage": 7, "chase_speed": 0.8, "attack_windup": 0.5, "mark": "§"},
+    {"kind": "Security", "at": [3.0, 0, -2.2], "tint": "4c5560", "hp": 65, "damage": 12, "chase_speed": 0.6, "attack_windup": 0.75, "mark": "■"}
+  ],
+  "hazards": [{"kind": "fine_print", "_why": "DESIGN: 'fine print' floors that void specials in zones.", "at": [[-4.0, 0, 2.5], [4.0, 0, -1.0], [0.0, 0, -3.2]], "radius": 1.9}],
+  "loot": []
+}

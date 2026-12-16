@@ -55,6 +55,8 @@ var _side := 0.0
 var _done := false
 var _started := false
 var _where_seen := ""
+var _in_ending := false
+var credits_seen := false
 var _walk_t := 0.0
 var _walk_from := Vector3.INF
 var _slide := 0.0
@@ -140,7 +142,20 @@ func _process(_dt: float) -> void:
 		"intro.gd":
 			if _ready_to_press():
 				scene.next()
+		"ending.gd":
+			if not _in_ending:
+				_in_ending = true
+				_note("ENDING %s" % str(scene.ending.get("id", "?")))
+			if _ready_to_press():
+				if scene.in_credits:
+					credits_seen = true
+					scene.skip_ahead()      # the roll is checked by a rule test; the bot doesn't wait it out
+				else:
+					scene.next()
 		"title.gd":
+			if credits_seen:
+				_finish(true, "credits rolled")
+				return
 			if _ready_to_press():
 				_press_named(scene, ["NEW GAME"] if not _started else ["CONTINUE", "NEW GAME"])
 				_started = true
@@ -250,9 +265,14 @@ func _answer_sheet(game: Node, sheet: Node, prof: Dictionary) -> void:
 ## business (the Casino's vault while Gus's debt is unpaid).
 func _next_realm(prof: Dictionary) -> String:
 	var open_now: Array[String] = []
+	var finale := ""
 	for r: Dictionary in Realms.all():
 		var id := str(r.id)
-		if Realms.open_for(prof.voices, id) and not prof.voices.has(str(r.boss_short).to_lower()):
+		if not Realms.open_for(prof.voices, id):
+			continue
+		if r.get("finale", false) == true:
+			finale = id                  # the last stop: after every hunt and every grudge
+		elif not prof.voices.has(str(r.boss_short).to_lower()):
 			open_now.append(id)
 	if open_now.has(first):
 		return first                     # --first ballroom: where the order is the player's choice
@@ -260,7 +280,9 @@ func _next_realm(prof: Dictionary) -> String:
 		return open_now[0]
 	if prof.voices.has("gus") and prof.get("gus_debt_paid", false) != true and Realms.open_for(prof.voices, "casino"):
 		return "casino"
-	return ""
+	if until != "end" and prof.voices.has(until):
+		return ""
+	return finale if int(prof.get("runs_finished", 0)) == 0 else ""
 
 
 func _goal_met(prof: Dictionary) -> bool:
@@ -294,12 +316,12 @@ func _hunt(game: Node, arena: Node, _prof: Dictionary) -> void:
 		label = ""
 	if label == "SHATTER" and float(arena.hp) < float(arena.max_hp) * 0.35:
 		label = ""                       # a mirror cuts you too: not when nearly dead
-	if label in ["FINISH", "EAT", "RETURN HOME", "AMBUSH", "TAKEDOWN", "FINISHER", "SILENT KILL", "ROB VAULT", "PICK UP", "SHATTER"]:
+	if label in ["FINISH", "EAT", "RETURN HOME", "AMBUSH", "TAKEDOWN", "FINISHER", "SILENT KILL", "ROB VAULT", "PICK UP", "SHATTER", "LOOPHOLE", "COLLECT"]:
 		if _ready_to_press():
-			if label in ["EAT", "ROB VAULT"]:
+			if label in ["EAT", "ROB VAULT", "COLLECT"]:
 				_note("%s in %s" % [label, game.where])
 			game._context_action()
-		if label in ["FINISH", "EAT", "RETURN HOME", "ROB VAULT"]:
+		if label in ["FINISH", "EAT", "RETURN HOME", "ROB VAULT", "COLLECT"]:
 			arena.bot_stick = Vector2.ZERO
 			return
 	if goal == null and arena.get("portal_ready") == true and arena.call("realm_combat_active") != true:
@@ -470,9 +492,9 @@ func _finish(ok: bool, why: String) -> void:
 	_done = true
 	var p: Dictionary = get_node("/root/Profile").data
 	# The RESULT line is what two runs of one seed must share: what was reached and what it cost.
-	_say("FULLRUN RESULT seed=%d first=%s voices=%s trophies=%s debt_paid=%s nights=%d hunts=%d deaths=%d limps=%d damage_taken=%d corruption=%d cash=%d parts=%d furfur=%s" % [
+	_say("FULLRUN RESULT seed=%d first=%s voices=%s trophies=%s debt_paid=%s nights=%d hunts=%d deaths=%d limps=%d damage_taken=%d corruption=%d cash=%d parts=%d furfur=%s ending=%s" % [
 		seed_n, first if not first.is_empty() else "-", ",".join(p.voices), ",".join(p.trophies), str(p.get("gus_debt_paid", false)), int(p.nights), hunts, deaths, limps, damage_taken,
-		int(p.corruption), int(p.cash), int(p.parts), str(p.furfur)])
+		int(p.corruption), int(p.cash), int(p.parts), str(p.furfur), ",".join(p.get("endings", [])) if not p.get("endings", []).is_empty() else "-"])
 	_say("FULLRUN TIME %.1f game minutes" % (t / 60.0))
 	_say(("FULLRUN PASS " if ok else "FULLRUN FAIL ") + why)
 	get_tree().quit(0 if ok else 1)

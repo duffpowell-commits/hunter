@@ -6,6 +6,9 @@ extends "res://scripts/pews_arena.gd"
 ## Why it extends the Pews: pews_arena.gd holds the whole tested hunt (stalk, ambush, boss phases,
 ## CLEAN/BRUTAL, EAT, voice, portal home, save and resume) behind hooks. The Casino overrode those
 ## hooks in 465 lines of its own; this class overrides them once, from data, for every later realm.
+## `"finale": true` (M8, Price & Partners): there is no FINISH or EAT. The fallen boss offers
+## COLLECT, which ends the run (`finale_reached`; game.gd opens the ending).
+##
 ## The Pews and the Casino keep their own scripts (they work and are tested); they join through the
 ## registry (scripts/realms.gd).
 ##
@@ -19,15 +22,23 @@ extends "res://scripts/pews_arena.gd"
 ##   armor   for `duration` s hits on the boss do `scale` of their damage.
 ##   grab    within `radius`: `damage` to the hero and the boss heals `heal`.
 ##   counter a stance for the wind-up: strike him and you take `damage` (COUNTER still works).
+##   lull    (M8) within `radius`: adds `amount` to the hero's drowsiness (see the lullaby hazard).
+##   objection (M8) for `duration` s the hero's specials are void. With a contract clause read
+##           (Furfur's cage), LOOPHOLE on the context button throws it out and staggers him.
 ##
 ## A hazard is an entry in `hazards` with a `kind` (M7):
 ##   rockfall  during the fight, every `every` s a ring marks where the hero stands; `delay` s
 ##             later rock lands there and hurts whoever is under it: you (`damage`), minions
 ##             (`foe_damage`), the boss (`boss_damage`). Bait them under it.
+##   lullaby   (M8) stand still in the fight and drowsiness fills (`rate` a second; moving drains
+##             it at `drain`). At 100 you sleep for `sleep` s: no moving, no striking. A hit wakes you.
+##   fine_print (M8) discs at `at` (`radius`): specials are void while you stand in one.
 ##   mirror    props at `at`. SHATTER near one hurts every enemy within `radius` (`foe_damage`,
 ##             `boss_damage`) and cuts you (`self_damage`). Each mirror breaks once.
 
 const RealmTuning = preload("res://scripts/realm_tuning.gd")
+
+signal finale_reached
 
 var realm_id := ""
 var config_data := {}            # tests hand a realm in directly; else it is read from data/realms/
@@ -53,7 +64,19 @@ var rockfalls := 0               # rockfalls that landed
 var rock_hits := {"hero": 0, "foe": 0, "boss": 0}
 var _mirrors: Array[Dictionary] = []   # {"node", "at", "cfg", "broken"}
 var _near_mirror := -1
+var _mirror_dist := INF
 var mirrors_shattered := 0
+var drowsy := 0.0                # 0..100 (the lullaby)
+var asleep := 0.0                # seconds of sleep left
+var sleeps := 0
+var _zz: Label3D
+var _last_pos := Vector3.INF
+var void_time := 0.0             # seconds the hero's specials stay void (OBJECTION)
+var objections := 0
+var loopholes := 0
+var specials_voided := 0         # swipes that did nothing because specials were void
+var _fine: Array[Dictionary] = []   # fine-print discs: {"at", "radius"}
+var _void_cue := 0.0
 
 
 # ---------------------------------------------------------------- data
@@ -116,6 +139,7 @@ func push_tune() -> void:
 	super.push_tune()
 	if rig != null and rules != null:
 		rig.distance = float(rules.config.field.camera_distance)    # the slider writes rules.config
+		dummy.model.scale = Vector3.ONE * float(rules.config.boss.get("scale", 1.0))
 
 
 func default_camera_distance() -> float:
@@ -248,6 +272,16 @@ func _hazard(kind: String) -> Dictionary:
 
 
 func _build_hazards() -> void:
+	var fine := _hazard("fine_print")
+	for spot in fine.get("at", []):
+		var at := _v3(spot)
+		at.y = 0.0
+		var disc := _disc(at, float(fine.radius), Color(str(rules.config.world.accent)))
+		disc.name = "FinePrint%d" % _fine.size()
+		# Faint: it is a floor marking, not the brightest thing on screen (style guide).
+		((disc as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.22
+		_prop_label("§ FINE PRINT", at + Vector3(0, 0.6, 0))
+		_fine.append({"at": at, "radius": float(fine.radius)})
 	var mirror := _hazard("mirror")
 	for spot in mirror.get("at", []):
 		var at := _v3(spot)
@@ -269,7 +303,104 @@ func _build_hazards() -> void:
 		_mirrors.append({"node": node, "glass": glass, "at": at, "broken": false})
 
 
+## True while a swipe special would do nothing: an OBJECTION is in force, or the hero stands on
+## fine print.
+func specials_void() -> bool:
+	if void_time > 0.0:
+		return true
+	for f in _fine:
+		if Vector2(hero.global_position.x - f.at.x, hero.global_position.z - f.at.z).length() < float(f.radius):
+			return true
+	return false
+
+
+func _special_move(dir: String) -> Dictionary:
+	if encounter_started and not boss_defeated and specials_void():
+		specials_voided += 1
+		if _void_cue <= 0.0:
+			_void_cue = 1.5
+			get_node("/root/Subs").cue("[void: no specials here]" if void_time <= 0.0 else "[void: objection sustained]")
+		return {}
+	return super._special_move(dir)
+
+
+## Asleep: no strikes. (The stick is zeroed in _process.)
+func _input_move(q: Dictionary) -> void:
+	if asleep > 0.0:
+		return
+	super._input_move(q)
+
+
+func loophole_ready() -> bool:
+	if not encounter_started or boss_defeated or hero.dead:
+		return false
+	var prof := get_node_or_null("/root/Profile")
+	if prof == null or int(prof.data.get("clauses_read", 0)) < 1:
+		return false
+	return void_time > 0.0 or (_kind() == "objection" and _boss_telegraph > 0.0)
+
+
+## A clause you read in Furfur's cage, thrown back at Price: the objection is out and he reels.
+func use_loophole() -> bool:
+	if not loophole_ready():
+		return false
+	loopholes += 1
+	var data: Dictionary = {}
+	for m in rules.config.boss.moves:
+		if str(rules.config.boss.moves[m].get("kind", "")) == "objection":
+			data = rules.config.boss.moves[m]
+	void_time = 0.0
+	if _boss_telegraph > 0.0:
+		_cancel_boss_attack()
+	dummy.act("hit_chest")
+	get_node("/root/Subs").cue("[LOOPHOLE: objection overruled]")
+	_damage_dummy({"damage": float(data.get("loophole_damage", 20)), "kind": "hazard"})
+	return true
+
+
+func _tick_sleep(dt: float) -> void:
+	void_time = maxf(0.0, void_time - dt)
+	_void_cue = maxf(0.0, _void_cue - dt)
+	var lull := _hazard("lullaby")
+	var fighting := encounter_started and not boss_defeated and not hero.dead
+	if not fighting:
+		drowsy = 0.0
+		asleep = 0.0
+	elif asleep > 0.0:
+		asleep -= dt
+		if asleep <= 0.0:
+			drowsy = 0.0
+			get_node("/root/Subs").cue("[you wake]")
+	else:
+		var moved := 0.0 if _last_pos == Vector3.INF else Vector2(hero.global_position.x - _last_pos.x, hero.global_position.z - _last_pos.z).length() / maxf(dt, 0.0001)
+		if not lull.is_empty():
+			if moved < float(lull.get("still_speed", 0.6)):
+				drowsy = minf(100.0, drowsy + float(lull.rate) * dt)
+			else:
+				drowsy = maxf(0.0, drowsy - float(lull.drain) * dt)
+		elif drowsy > 0.0 and moved >= 0.6:
+			drowsy = maxf(0.0, drowsy - 12.0 * dt)
+		if drowsy >= 100.0:
+			sleeps += 1
+			asleep = float(lull.get("sleep", 2.5)) if not lull.is_empty() else 2.5
+			get_node("/root/Subs").cue("[you fall asleep]")
+	_last_pos = hero.global_position
+	if _zz == null:
+		_zz = Label3D.new()
+		_zz.font_size = 80
+		_zz.outline_size = 24
+		_zz.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_zz.no_depth_test = true
+		_zz.position = Vector3(0, 2.3, 0)
+		hero.add_child(_zz)
+	_zz.visible = asleep > 0.0 or drowsy >= 50.0
+	_zz.text = "Zzz" if asleep > 0.0 else "z"
+	if asleep > 0.0:
+		hero.move_input = Vector2.ZERO
+
+
 func _tick_hazards(dt: float) -> void:
+	_tick_sleep(dt)
 	_near_mirror = -1
 	var mirror := _hazard("mirror")
 	if not mirror.is_empty() and encounter_started and not boss_defeated and not hero.dead:
@@ -281,6 +412,7 @@ func _tick_hazards(dt: float) -> void:
 			if d < best:
 				best = d
 				_near_mirror = i
+				_mirror_dist = d
 	var rock := _hazard("rockfall")
 	if rock.is_empty():
 		return
@@ -364,19 +496,35 @@ func shatter_mirror(i: int) -> bool:
 	if encounter_started and not dummy.dead and Vector2(dummy.global_position.x - m.at.x, dummy.global_position.z - m.at.z).length() < radius:
 		dummy.hit(m.at + Vector3(0, 1.2, 0), 0.5)
 		_damage_dummy({"damage": float(mirror.get("boss_damage", 0)), "kind": "hazard"})
-	_hurt("mirror", int(mirror.self_damage), m.at, 0.2)
+	# The cut that wins the fight can't also kill you (M7 review).
+	if not boss_defeated:
+		_hurt("mirror", int(mirror.self_damage), m.at, 0.2)
 	return true
 
 
 func context_label() -> String:
+	if hero.dead:
+		return ""                      # nothing is offered to a corpse (M7 review)
+	if rules != null and rules.config.get("finale", false) == true and boss_defeated:
+		return "COLLECT"
+	if loophole_ready():
+		return "LOOPHOLE"
 	var base := super.context_label()
 	# Fight offers (TAKEDOWN, FINISHER, PICK UP) and the hunt's own steps come first.
-	if _near_mirror >= 0 and base in ["", "SCAVENGE"]:
+	# Next to loot and a mirror at once, the nearer one gets the button (M7 review).
+	if _near_mirror >= 0 and (base == "" or (base == "SCAVENGE" and _nearest_loot != null
+			and _mirror_dist < hero.global_position.distance_to(_nearest_loot.global_position))):
 		return "SHATTER"
 	return base
 
 
 func context_action() -> void:
+	if context_label() == "COLLECT":
+		finale_reached.emit()
+		return
+	if context_label() == "LOOPHOLE":
+		use_loophole()
+		return
 	if context_label() == "SHATTER":
 		shatter_mirror(_near_mirror)
 		return
@@ -415,6 +563,11 @@ func restore_state(state: Dictionary) -> void:
 				_mirrors[i].glass.queue_free()
 
 
+func _on_minion_hit(damage: int) -> void:
+	super._on_minion_hit(damage)
+	asleep = 0.0
+
+
 func _windup_cue(kind: String) -> String:
 	return "[%s winds up]" % kind.to_lower().replace("_", " ")
 
@@ -425,9 +578,18 @@ func status_text() -> String:
 	var who := boss_short().to_upper()
 	if portal_ready:
 		return "RETURN HOME"
+	if boss_defeated and rules.config.get("finale", false) == true:
+		return "COLLECT WHAT YOU ARE OWED"
+	var extra := ""
+	if asleep > 0.0:
+		extra = "\nASLEEP"
+	elif drowsy >= 1.0:
+		extra = "\nDROWSY %d%%: KEEP MOVING" % int(drowsy)
+	if encounter_started and not boss_defeated and specials_void():
+		extra += "\n§ SPECIALS VOID"
 	if not encounter_started:
 		return "GOAL: HUNT %s  STUDY %d%%" % [who, int(round(rules.studied))]
-	return "%s  PHASE %d  %d HP" % [who, rules.boss_phase, int(round(rules.boss_hp))]
+	return "%s  PHASE %d  %d HP%s" % [who, rules.boss_phase, int(round(rules.boss_hp)), extra]
 
 
 ## DEV MENU SKIP LEVEL: the boss goes down through every phase he has (the Pews' version knew two).
@@ -478,7 +640,7 @@ func _begin_boss_move() -> void:
 	var healing := kind == "heal"
 	# The shape sits on its own line above the name, so a long name ("BATTERING RAM") stays on
 	# screen at phone width (it ran off the left edge in the first render, Dec 16).
-	_warn.text = "+ HEALING" if healing else ("◆" if _stance else "▼" if kind == "slam" else "!") + "\n" + str(data.get("label", _boss_move.replace("_", " "))).to_upper()
+	_warn.text = "+ HEALING" if healing else ("◆" if _stance else "▼" if kind == "slam" else "§" if kind == "objection" else "!") + "\n" + str(data.get("label", _boss_move.replace("_", " "))).to_upper()
 	_warn.font_size = 90 if healing else (58 if _warn.text.length() <= 10 else 44)
 	_warn.modulate = UI.key("good") if healing else UI.key("bad")
 	_warn.visible = true
@@ -549,6 +711,14 @@ func _execute_boss_move() -> void:
 					_pop_heal(healed)
 		"counter":
 			pass                       # the stance was the wind-up; it ends here
+		"lull":
+			if _flat_dist(dummy) < float(data.get("radius", 5.0)):
+				drowsy = minf(100.0, drowsy + float(data.get("amount", 40.0)))
+				get_node("/root/Subs").cue("[the lullaby pulls at you: keep moving]")
+		"objection":
+			objections += 1
+			void_time = float(data.get("duration", 5.0))
+			get_node("/root/Subs").cue("[OBJECTION: your specials are void]")
 	moves_done[kind] = int(moves_done.get(kind, 0)) + 1
 	_boss_cd = _cooldown_of(data)
 
@@ -562,6 +732,7 @@ func _burst(data: Dictionary) -> void:
 func _hurt(kind: String, amount: int, from: Vector3, power := 0.5) -> bool:
 	if not _damage_hero(amount, from, power):
 		return false
+	asleep = 0.0                       # a hit wakes you
 	move_hits[kind] = int(move_hits.get(kind, 0)) + 1
 	return true
 
@@ -653,10 +824,13 @@ func _boss_pursue(dt: float) -> void:
 
 
 func _damage_dummy(r: Dictionary) -> void:
-	if not encounter_started or boss_defeated or r.get("missed", false):
+	# A dead hero wins nothing: a rock that kills you can't also finish the boss (M7 review).
+	if not encounter_started or boss_defeated or hero.dead or r.get("missed", false):
 		return
 	# The stance: strike him during the wind-up and you take it instead. COUNTER is the answer.
-	if _stance and _boss_telegraph > 0.0 and not r.get("kind", "") in ["counter", "hazard"]:
+	# TAKEDOWN and FINISHER are earned and go through (their i-frames swallowed the punish, so the
+	# move was spent for nothing: M7 review).
+	if _stance and _boss_telegraph > 0.0 and not r.get("kind", "") in ["counter", "hazard", "takedown", "finisher"]:
 		stance_punishes += 1
 		_hurt("counter", int(_move_data(_boss_move).get("damage", 12)), dummy.global_position)
 		_cancel_boss_attack()

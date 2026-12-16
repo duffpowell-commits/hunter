@@ -22,7 +22,10 @@ static func blank() -> Dictionary:
 		"nights": 0, "hunts": 0, "raid_pending": false, "raids_won": 0, "raids_lost": 0,
 		"failures_unvented": 0,
 		# M4 (Nov 26): Furfur Kemp (furfur_rules.gd). Stage "none" | "invading" | "caged".
-		"furfur": "none", "furfur_lore": 0, "furfur_talk_night": -1, "clauses_read": 0, "vent_unlocks": 0}
+		"furfur": "none", "furfur_lore": 0, "furfur_talk_night": -1, "clauses_read": 0, "vent_unlocks": 0,
+		# M8 (Dec 16): how many times the credits rolled, and which endings were seen (ids from
+		# data/endings.json). NEW GAME never clears them (Duff: a second run keeps the profile).
+		"runs_finished": 0, "endings": []}
 
 
 static func gain(p: Dictionary, delta: Dictionary) -> void:

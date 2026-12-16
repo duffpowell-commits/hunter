@@ -26,7 +26,9 @@
 - [x] Milestone 5: the Cellar Casino and Gus (Nov 27, PR #39).
 - [x] Milestone 6: the spine (Dec 16, branch claude/hunter-full; docs/FULL_GAME_SCOPE.md).
 - [x] Milestone 7: the Quarry and the Ballroom, thin (Dec 16).
-- [ ] Milestones 8-13: docs/FULL_GAME_SCOPE.md section 5, in order.
+- [x] Milestone 8: the Nursery, Price & Partners, ending and credits (Dec 16). The game can be finished.
+- [ ] Milestones 9-13: docs/FULL_GAME_SCOPE.md section 5, in order.
+- [ ] Duff: play the thin run on the phone (once PR #48 is merged or from its CI APK) and say how combat feels.
 - [ ] Duff: Flock is fixed (damage on the shadows, no knockback) but still his tune/redesign call.
 - [x] PR #21: merged Nov 24.
 

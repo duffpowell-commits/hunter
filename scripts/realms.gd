@@ -117,3 +117,14 @@ static func sane_save(d: Dictionary) -> Dictionary:
 	out["where"] = "pews"
 	out.erase("realm")
 	return out
+
+
+## A loot item's display name: from the realm file that lists it, else the id with spaces
+## ("SLEDGE HEAD", not "SLEDGE_HEAD": M7 review).
+static func loot_name(id: String) -> String:
+	for r: Dictionary in all():
+		for f in ["realms/" + str(r.id), str(r.id)]:
+			for item: Dictionary in GameData.load_json(f).get("loot", []):
+				if str(item.get("id", "")) == id:
+					return str(item.get("name", id)).to_upper()
+	return id.replace("_", " ").to_upper()

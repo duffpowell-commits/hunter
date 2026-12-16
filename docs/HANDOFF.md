@@ -19,9 +19,10 @@ in every PR**, not only at the end: the log at the bottom is the running record.
 - On main: Milestones 0-5: training arena, the Pews + Vesper, the lair (raids, heat, corruption
   looks), Furfur Kemp, free-flow combat + stealth, Vig, the Cellar Casino + Gus (slots, vault
   grudge, three voice moves).
-- On `claude/hunter-full` (not merged, draft PR #48): **M6, the spine** and **M7, the Quarry and
-  the Ballroom** (see below). M8 is next.
-- Not built: Nursery/Hollis, Price & Partners, any ending or credits,
+- On `claude/hunter-full` (not merged, draft PR #48): **M6, the spine**, **M7, the Quarry and the
+  Ballroom** and **M8, the Nursery, Price & Partners, the ending and credits** (see below). The game
+  can be finished there. M9 is next.
+- Not built: depth in the four new realms, full voice kits and grudges,
   Mom, Detective Wren, the story between hunts.
 - Live builds (from main, by CI): APK at Releases -> `dev` -> `hunter.apk`; browser at
   https://duffpowell-commits.github.io/hunter/.
@@ -61,6 +62,26 @@ No new content; it makes the next four realms cheap and gives a way to prove the
 - Art is placeholder: the shared mannequin flat-painted per character, boxes for Rook's mask and
   Ines's rapier, flat floors in each realm's accent colour. Swap by replacing models and the
   `world.boxes` list; no code changes.
+
+## Milestone 8: the Nursery, Price & Partners, the ending and credits (2026-12-16)
+**The game can be finished.** New game -> six realms -> COLLECT -> an ending -> credits -> title.
+- `data/realms/nursery.json` (Hollis: Embrace, Swarm, Lullaby; grubs and a nanny; the lullaby
+  hazard: stand still and you fall asleep) and `data/realms/price.json` (Price: three phases,
+  OBJECTION voids your specials, Subpoena, Gavel; a clerk and security; fine-print floors).
+- LOOPHOLE: with one contract clause read in Furfur's cage, the context button throws out an
+  objection and hurts him. Without one the fight is still winnable with plain strikes.
+- Price is the finale (`"finale": true`): no FINISH or EAT, he is never a voice. COLLECT calls
+  `game.gd _on_finale`: picks the ending by corruption band (`scripts/ending_rules.gd`,
+  `data/endings.json`), records it in the profile (`runs_finished`, `endings`), clears the run
+  save and opens `scenes/ending.tscn` (`scripts/ending.gd`: title card, cards, credits roll, title).
+- Voice `data/voices/hollis.json`, trophy in `data/trophies.json`. Every trophy and voice special
+  now gets TUNE sliders automatically (`lair_tuning.gd generated()`).
+- Checks: 8 rule tests for M8, 9 autoplay lines (`NURSERY ...`, `PRICE ...`, `ENDING CREDITS PASS`),
+  and `tools/fullrun.sh` reaches credits on seeds 1-5 (seed 1 twice, identical).
+- **Known gap, by design until M10-M12:** a run that finishes every boss CLEAN ends at corruption
+  80, so every run today gets the third ending (THE DEVIL YOU OWE). The other two need the
+  corruption-lowering mercy choices (grudge quests, Wren). The band rule itself is tested.
+- Writing in the realm files, voices and endings is placeholder: Torque or Blitzo reviews it, Duff signs it off.
 
 ## Milestone 5 implementation checkpoint (2026-11-27, merged as PR #39)
 
@@ -105,11 +126,11 @@ score against 8.5. No one-fix-per-PR loops.
 8. Captions: `scripts/subs.gd` newest wins; dialogue never cut by a cue.
 
 ## Next steps, in order
-1. **M8** (docs/FULL_GAME_SCOPE.md section 5): the Nursery + Hollis and Price & Partners + Price as
-   thin data-built realms (copy `data/realms/quarry.json`; set `built: true` in `data/realms.json`),
-   then one ending card by corruption band and a credits roll. Price needs three phases (supported),
-   "objection" (voids your specials) and fine-print zones: new code in `realm_arena.gd`. That is the
-   first point the game can be finished: `tools/fullrun.sh` must then reach credits.
+1. **M9, realm depth** (docs/FULL_GAME_SCOPE.md section 5): a second enemy type per realm, full
+   hazards (mirror copies of the hero), realm loot that is used (recipes for every realm's parts,
+   one weapon per realm with loot tables), distinct trophy perks, the 24-slot inventory grid,
+   hold-to-search. The thin run through all six realms is done; from here it is depth.
+2. Then M10 voices and grudges, M11 story, M12 endings, M13 ship pass.
 3. Duff's phone notes outrank the list whenever they arrive (feel, performance, difficulty).
 4. Left over from earlier rounds: a vault-over dodge clip; Vig sit/sleep clips; Furfur's lines are
    still placeholders waiting on Duff.
@@ -117,7 +138,7 @@ score against 8.5. No one-fix-per-PR loops.
 ## Build and test (cloud sandbox)
 - Godot: 4.8-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`; fresh clone:
   `godot --headless --path . --import`. Run `git config core.hooksPath .githooks` once.
-- Before every push: `tools/test.sh` -> `TESTS PASS` (107 tests, about 10 s), then `tools/autoplay.sh` ->
+- Before every push: `tools/test.sh` -> `TESTS PASS` (120 tests, about 15 s), then `tools/autoplay.sh` ->
   `AUTOPLAY PASS` (about 5 min, needs xvfb; renders land in docs/renders/: commit only the ones
   your change affected), then `tools/fullrun.sh --seed 1` -> `FULLRUN PASS` (about 12 s, headless).
 - Local web build: export templates for 4.8 web into `~/.local/share/godot/export_templates/4.8.stable`,
@@ -153,6 +174,8 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-16 Claude: M8 built: the Nursery (Hollis), Price & Partners (Price, three phases, OBJECTION, LOOPHOLE, fine print), the ending by corruption band and the credits roll. The full-run bot plays new game to credits on seeds 1-5. Tests 120, autoplay 197 lines.
+- 2026-12-16 Claude: M7 review (two reviewers, each finding re-checked): 8 confirmed, all fixed with tests (a hazard could kill hero and boss at once; SHATTER hid SCAVENGE; a TAKEDOWN into a riposte was wasted; new trophies and voice specials had no TUNE sliders; per-kind attack cooldown was ignored; loot showed ids).
 - 2026-12-16 Claude: M7 built: the Quarry (Rook) and the Ballroom (Ines) from data, rockfall and mirror hazards, voices and trophies. Tests 112, autoplay 188 lines, full run reaches Ines and Rook in both orders with seed 1 repeated identically. Looked at the renders: fixed an overhead slab that hid the floor, orange minions (tints multiply the model's orange; realm minions are flat-painted now) and a warning label that ran off screen.
 - 2026-12-16 Claude: M6 review (three fresh-context reviewers, each finding re-checked by a second): 9 confirmed, all fixed with a test seen failing first. The one players could hit on main today: **the hero could fall out of the lair's open south end during the Furfur fight** (the bot found it); the edge is now closed to bodies. Tests 107, autoplay 180 lines, full run seeds 1-3 pass.
 - 2026-12-16 Claude: M6 the spine on `claude/hunter-full`: realm registry, data-built realms, Save v6, seeded full-run bot, grudges as data, BRUTAL cap. Tests 101 pass (10 new, six rules broken on purpose to see them fail), autoplay 180 PASS lines, full run seeds 1-5 pass with seed 1 repeated identically.

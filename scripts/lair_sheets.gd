@@ -124,7 +124,7 @@ static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 	if p.inventory.is_empty():
 		sh.add_child(UI.label("Empty.", 18))
 	for id in p.inventory:
-		sh.add_child(UI.label("%s x%d" % [items.get(id, {}).get("name", str(id).to_upper()), int(p.inventory[id])], 18))
+		sh.add_child(UI.label("%s x%d" % [items.get(id, {}).get("name", preload("res://scripts/realms.gd").loot_name(str(id))), int(p.inventory[id])], 18))
 	sh.add_child(UI.label("Nights %d   Raids won %d, lost %d" % [int(p.nights), int(p.raids_won), int(p.raids_lost)], 16, UI.DIM))
 	# Price's contract is always in your things (BUILD_SPEC: an inventory item).
 	var c := UI.button("PRICE'S CONTRACT", func(): contract(game), 80)
