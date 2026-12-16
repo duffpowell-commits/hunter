@@ -157,22 +157,42 @@ const TUNE := {
 ## Every trophy and every voice special gets its sliders, whoever the boss is. Why (M7 review):
 ## the hand-written rows above stop at Vesper and Gus, so Rook's and Ines's numbers had none.
 static func generated() -> Dictionary:
+	if not _generated.is_empty():
+		return _generated
 	var out := {"paths": {}, "spec": {}}
-	for id in GameData.load_json("trophies").get("trophies", {}):
-		for row in [["offence_special", "offence", "special_damage", [0.0, 1.0]], ["defence_hp", "defence", "max_hp", [0.0, 60.0, 1.0]],
-				["utility_heat", "utility", "heat_per_night", [0.0, 30.0, 1.0]]]:
-			var slider := "%s_%s" % [id, row[0]]
-			if not PATHS.has(slider):
-				out.paths[slider] = ["trophies", "trophies", id, row[1], row[2]]
-				out.spec[slider] = row[3]
-		if not GameData.load_json("voices/" + str(id)).has("special"):
-			continue
-		for row in [["damage", [0.0, 80.0, 1.0]], ["per_level", [0.0, 20.0, 1.0]], ["cooldown", [0.5, 12.0]], ["reach", [1.0, 6.0]]]:
-			var slider := "%s_voice_%s" % [id, row[0]]
-			if not PATHS.has(slider):
-				out.paths[slider] = ["voices/" + str(id), "special", row[0]]
-				out.spec[slider] = row[1]
+	var taken := {}
+	for k in PATHS:
+		taken[",".join(PATHS[k].map(func(v): return str(v)))] = true
+	var add := func(slider: String, path: Array, value: float) -> void:
+		if PATHS.has(slider) or taken.has(",".join(path.map(func(v): return str(v)))):
+			return                              # a hand-written row already covers it
+		out.paths[slider] = path
+		var whole := is_equal_approx(value, roundf(value)) and value >= 1.0
+		out.spec[slider] = [0.0, maxf(value * 4.0, 1.0), 1.0] if whole else [0.0, maxf(value * 4.0, 1.0)]
+	var trophies: Dictionary = GameData.load_json("trophies").get("trophies", {})
+	for id in trophies:
+		for row in ["offence", "defence", "utility"]:
+			for key in trophies[id].get(row, {}):
+				if key != "what":
+					add.call("%s_%s_%s" % [id, row, key], ["trophies", "trophies", id, row, key], float(trophies[id][row][key]))
+		var special: Dictionary = GameData.load_json("voices/" + str(id)).get("special", {})
+		for key in ["damage", "per_level", "cooldown", "reach"]:
+			if special.has(key):
+				add.call("%s_voice_%s" % [id, key], ["voices/" + str(id), "special", key], float(special[key]))
+	# M9: every recipe's costs and effects.
+	var recipes: Array = GameData.load_json("recipes").get("recipes", [])
+	for i in recipes.size():
+		var r: Dictionary = recipes[i]
+		for key in r:
+			if typeof(r[key]) in [TYPE_FLOAT, TYPE_INT]:
+				add.call("%s_%s" % [r.id, key], ["recipes", "recipes", i, key], float(r[key]))
+		for key in r.get("cost", {}):
+			add.call("%s_cost_%s" % [r.id, key], ["recipes", "recipes", i, "cost", key], float(r.cost[key]))
+	_generated = out
 	return out
+
+
+static var _generated := {}
 
 
 func tune_spec() -> Dictionary:

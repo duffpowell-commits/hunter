@@ -95,12 +95,22 @@ static func _workshop(game: Control, sh: VBoxContainer) -> void:
 	var lair := GameData.load_json("lair")
 	var rec := GameData.load_json("recipes")
 	_title(sh, "WORKSHOP", "PARTS %d   BAG %d/%d" % [int(p.parts), LairRules.slots_used(p, int(lair.inventory.stack)), int(lair.inventory.slots)])
+	# M9: thirteen recipes don't fit a phone screen, so the list scrolls (CLOSE stays in view).
+	var scroll := ScrollContainer.new()
+	scroll.name = "Recipes"
+	scroll.custom_minimum_size = Vector2(0, 560)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sh.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", UI.GAP)
+	scroll.add_child(list)
 	for r: Dictionary in rec.recipes:
 		var cost := PackedStringArray()
 		for k in r.cost:
 			cost.append("%d %s" % [int(r.cost[k]), str(k).replace("_", " ")])
 		var level := " (LV %d/%d)" % [int(p.upgrades.get(r.id, 0)), int(r.get("max_level", 1))] if r.kind == "upgrade" else ""
-		sh.add_child(UI.label("%s%s: %s. Costs %s." % [r.name, level, r.what, ", ".join(cost)], 16))
+		list.add_child(UI.label("%s%s: %s. Costs %s." % [r.name, level, r.what, ", ".join(cost)], 16))
 		var block := LairRules.craft_block(p, r, lair)
 		var b := UI.button("CRAFT " + str(r.name) if block.is_empty() else block, func():
 			if LairRules.craft(p, r, lair):
@@ -109,10 +119,11 @@ static func _workshop(game: Control, sh: VBoxContainer) -> void:
 		b.name = "Craft_" + str(r.id)
 		b.disabled = not block.is_empty()
 		b.add_theme_font_size_override("font_size", UI.font_size(18))
-		sh.add_child(b)
+		list.add_child(b)
 
 
 # ---------------------------------------------------------------- cold room (stores)
+
 
 static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 	var p := _p(game)
@@ -121,10 +132,38 @@ static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 	_title(sh, "COLD ROOM", "What you've dragged home. Raids eat into it.")
 	sh.add_child(UI.label("CASH %d   PARTS %d   HEAT %d   CORRUPTION %d" % [int(p.cash), int(p.parts), int(p.heat), int(p.corruption)], 18))
 	sh.add_child(UI.label("BAG %d/%d SLOTS (stacks of %d)" % [LairRules.slots_used(p, int(lair.inventory.stack)), int(lair.inventory.slots), int(lair.inventory.stack)], 16, UI.DIM))
-	if p.inventory.is_empty():
-		sh.add_child(UI.label("Empty.", 18))
-	for id in p.inventory:
-		sh.add_child(UI.label("%s x%d" % [items.get(id, {}).get("name", preload("res://scripts/realms.gd").loot_name(str(id))), int(p.inventory[id])], 18))
+	# M9: the bag as a grid of slots (BUILD_SPEC: 24 slots, with stacks). One cell per stack, so a
+	# full bag looks full. Each cell shows the count and a short name; tap it for the full name.
+	var cells := LairRules.bag_cells(p, int(lair.inventory.stack))
+	var grid := GridContainer.new()
+	grid.name = "Bag"
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	var picked := UI.label("Empty." if cells.is_empty() else "Tap a slot to see what it is.", 16, UI.DIM)
+	picked.name = "Picked"
+	for i in int(lair.inventory.slots):
+		var cell := Button.new()
+		cell.name = "Slot%d" % i
+		cell.focus_mode = Control.FOCUS_NONE
+		cell.custom_minimum_size = Vector2(104, UI.MIN_TOUCH)
+		cell.add_theme_font_size_override("font_size", UI.font_size(13))
+		cell.clip_text = true
+		if i < cells.size():
+			var id := str(cells[i].id)
+			var full: String = items.get(id, {}).get("name", preload("res://scripts/realms.gd").loot_name(id))
+			cell.text = "%d\n%s" % [int(cells[i].count), full.left(9)]
+			cell.pressed.connect(func(): picked.text = "%s x%d" % [full, int(p.inventory.get(id, 0))])
+		else:
+			cell.text = ""
+			cell.disabled = true
+		grid.add_child(cell)
+	var bag_scroll := ScrollContainer.new()
+	bag_scroll.custom_minimum_size = Vector2(0, 330)
+	bag_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bag_scroll.add_child(grid)
+	sh.add_child(bag_scroll)
+	sh.add_child(picked)
 	sh.add_child(UI.label("Nights %d   Raids won %d, lost %d" % [int(p.nights), int(p.raids_won), int(p.raids_lost)], 16, UI.DIM))
 	# Price's contract is always in your things (BUILD_SPEC: an inventory item).
 	var c := UI.button("PRICE'S CONTRACT", func(): contract(game), 80)

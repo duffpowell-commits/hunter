@@ -474,7 +474,7 @@ func _process(dt: float) -> void:
 	for i in _trap_nodes.size():
 		var d := hero.global_position.distance_to(_trap_nodes[i].global_position)
 		if d < best and i < prof.data.traps.size() and str(prof.data.traps[i]).is_empty() \
-				and int(prof.data.inventory.get("glass_trap", 0)) > 0:
+				and not LairRules.trap_item(prof.data, GameData.load_json("recipes")).is_empty():
 			best = d
 			_near_trap = i
 			_near_station = ""
@@ -504,9 +504,10 @@ func context_action() -> void:
 		pick_up()
 	elif _near_trap >= 0:
 		var prof := get_node("/root/Profile")
-		if LairRules.set_trap(prof.data, _near_trap, "glass_trap"):
+		var trap := LairRules.trap_item(prof.data, GameData.load_json("recipes"))
+		if LairRules.set_trap(prof.data, _near_trap, trap):
 			prof.save()
-			get_node("/root/Subs").cue("[glass spikes set by the door]")
+			get_node("/root/Subs").cue("[%s set by the door]" % ("glass spikes" if trap == "glass_trap" else trap.replace("_", " ")))
 			refresh()
 	elif not _near_station.is_empty():
 		station_requested.emit(_near_station)
@@ -711,7 +712,7 @@ func _traps() -> void:
 			var foe: Dictionary = _foes[k]
 			if foe.dead or foe.actor.global_position.distance_to(_trap_nodes[i].global_position) > float(cfg.raid.trap_radius):
 				continue
-			foe.hp = float(foe.hp) - float(cfg.raid.trap_damage)
+			foe.hp = float(foe.hp) - LairRules.trap_damage(str(prof.data.traps[i]), GameData.load_json("recipes"), cfg)
 			foe.actor.hit(_trap_nodes[i].global_position, 0.6)
 			get_node("/root/Feel").burst(_trap_nodes[i].global_position + Vector3(0, 0.4, 0), 0.8, self)
 			get_node("/root/Subs").cue("[glass trap fires]")

@@ -83,6 +83,24 @@ No new content; it makes the next four realms cheap and gives a way to prove the
   corruption-lowering mercy choices (grudge quests, Wren). The band rule itself is tested.
 - Writing in the realm files, voices and endings is placeholder: Torque or Blitzo reviews it, Duff signs it off.
 
+## Milestone 9, part 1: realm depth (2026-12-16) -- NOT finished
+Done:
+- Every realm's loot has a name and a use: ten new workshop recipes (`data/recipes.json`), with
+  upgrade kinds for max HP, special damage and heat as well as durability (`LairRules.upgrade_bonus`).
+- HEAL uses the strongest healing item in the bag; any crafted trap can be set, with its own damage.
+- Trophies differ in kind: weapon durability (Rook), faster DODGE (Ines), heal on a minion kill (Hollis).
+- The cold room shows the bag as a 24-slot grid; the workshop list scrolls.
+- SCAVENGE is a hold (`search_hold`, 1 s, TUNE slider; 0 = a tap). The button reads HOLD: SCAVENGE,
+  then SEARCHING with five dots.
+- Every trophy perk, voice special and recipe number gets a TUNE slider automatically.
+Still to do for M9 (docs/FULL_GAME_SCOPE.md section 5):
+- A weapon table per realm (only the Pews pipe and the Casino duster exist; data realms still
+  spawn the pipe). Plan: `weapons` in the realm file, spawned in `realm_arena.gd`, the next one
+  appears when one breaks.
+- A second enemy type in the Quarry; mirror copies of the hero in the Ballroom (step out of an
+  unbroken mirror, die when it is shattered).
+- The full-run bot does not scavenge, craft or equip yet (the M9 done-criterion asks for it).
+
 ## Milestone 5 implementation checkpoint (2026-11-27, merged as PR #39)
 
 - Branch `codex/m5-cellar-casino` from `8b3a02c`; AI-nexus task T-020 (registration PR #11, lease held by Codex).
@@ -126,10 +144,8 @@ score against 8.5. No one-fix-per-PR loops.
 8. Captions: `scripts/subs.gd` newest wins; dialogue never cut by a cue.
 
 ## Next steps, in order
-1. **M9, realm depth** (docs/FULL_GAME_SCOPE.md section 5): a second enemy type per realm, full
-   hazards (mirror copies of the hero), realm loot that is used (recipes for every realm's parts,
-   one weapon per realm with loot tables), distinct trophy perks, the 24-slot inventory grid,
-   hold-to-search. The thin run through all six realms is done; from here it is depth.
+1. **Finish M9** (see "Milestone 9, part 1" below for what is left): realm weapon tables, a second
+   Quarry enemy, mirror copies, and the bot scavenging and crafting.
 2. Then M10 voices and grudges, M11 story, M12 endings, M13 ship pass.
 3. Duff's phone notes outrank the list whenever they arrive (feel, performance, difficulty).
 4. Left over from earlier rounds: a vault-over dodge clip; Vig sit/sleep clips; Furfur's lines are
@@ -138,7 +154,7 @@ score against 8.5. No one-fix-per-PR loops.
 ## Build and test (cloud sandbox)
 - Godot: 4.8-stable Linux zip from GitHub releases -> `/usr/local/bin/godot`; fresh clone:
   `godot --headless --path . --import`. Run `git config core.hooksPath .githooks` once.
-- Before every push: `tools/test.sh` -> `TESTS PASS` (120 tests, about 15 s), then `tools/autoplay.sh` ->
+- Before every push: `tools/test.sh` -> `TESTS PASS` (126 tests, about 15 s), then `tools/autoplay.sh` ->
   `AUTOPLAY PASS` (about 5 min, needs xvfb; renders land in docs/renders/: commit only the ones
   your change affected), then `tools/fullrun.sh --seed 1` -> `FULLRUN PASS` (about 12 s, headless).
 - Local web build: export templates for 4.8 web into `~/.local/share/godot/export_templates/4.8.stable`,
@@ -174,6 +190,7 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-16 Claude: M9 part 1 (recipes for every realm's parts, new perk kinds, bag grid, hold-to-search) and M8 review fixes (a hit now really wakes a sleeping hero; asleep blocks DODGE, COUNTER and the context button; the fine-print slider acts; autoplay timer 600 s). One of the two M8 reviewers was cut off by a usage limit: the finale and ending path has had no second pair of eyes. Tests 126, autoplay 197 lines, full run to credits on seeds 1-3.
 - 2026-12-16 Claude: M8 built: the Nursery (Hollis), Price & Partners (Price, three phases, OBJECTION, LOOPHOLE, fine print), the ending by corruption band and the credits roll. The full-run bot plays new game to credits on seeds 1-5. Tests 120, autoplay 197 lines.
 - 2026-12-16 Claude: M7 review (two reviewers, each finding re-checked): 8 confirmed, all fixed with tests (a hazard could kill hero and boss at once; SHATTER hid SCAVENGE; a TAKEDOWN into a riposte was wasted; new trophies and voice specials had no TUNE sliders; per-kind attack cooldown was ignored; loot showed ids).
 - 2026-12-16 Claude: M7 built: the Quarry (Rook) and the Ballroom (Ines) from data, rockfall and mirror hazards, voices and trophies. Tests 112, autoplay 188 lines, full run reaches Ines and Rook in both orders with seed 1 repeated identically. Looked at the renders: fixed an overhead slab that hid the floor, orange minions (tints multiply the model's orange; realm minions are flat-painted now) and a warning label that ran off screen.

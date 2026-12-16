@@ -34,7 +34,7 @@ func _ready() -> void:
 			clip = a.trim_prefix("--clip=")
 	if shots != "":
 		DirAccess.make_dir_recursive_absolute(shots)
-	get_tree().create_timer(420.0).timeout.connect(func(): _fail("timeout"))
+	get_tree().create_timer(600.0).timeout.connect(func(): _fail("timeout"))
 	_run.call_deferred()
 
 
@@ -426,7 +426,7 @@ func _pews_checks() -> void:
 	_place(arena.hero, arena.get_node("stained_glass").position + Vector3.UP * 0.05, PI)
 	arena.rig.snap()
 	await _frames(3)
-	await _click("SCAVENGE")
+	await _hold("HOLD: SCAVENGE")
 	_check(arena.rules.cash > 0 and arena.rules.heat > 0 and arena.rules.inventory.has("stained_glass"),
 		"PEWS SCAVENGE PASS (field buttons collect the plate and realm loot)")
 	await _frames(2)
@@ -763,7 +763,7 @@ func _brutal_and_raid_checks() -> void:
 	await _click("COLLECT PLATE")
 	_place(arena.hero, arena.get_node("candle").position + Vector3.UP * 0.05, PI)
 	await _frames(3)
-	await _click("SCAVENGE")
+	await _hold("HOLD: SCAVENGE")
 	await _frames(2)
 	await _click("FINISH")
 	await _click("BRUTAL")
@@ -1969,6 +1969,23 @@ func _click(prefix: String) -> void:
 	await _click_node(b)
 
 
+## A real press held on a button until `done` is true (SCAVENGE is a hold since M9).
+func _hold(prefix: String, secs := 4.0) -> void:
+	var b := _find(prefix)
+	if b == null:
+		_fail("no button " + prefix)
+		return
+	var game := get_tree().current_scene
+	var before: int = game.searches
+	var p := b.get_global_rect().get_center()
+	_mouse(p, true)
+	var until := Time.get_ticks_msec() + int(secs * 1000.0)
+	while game.searches == before and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+	_mouse(p, false)
+	await _frames(2)
+
+
 func _click_node(c: Control) -> void:
 	if c == null:
 		_fail("no node")
@@ -2071,6 +2088,7 @@ func _realm_checks() -> void:
 			var voided: bool = arena.specials_voided > voided_before
 			await _shot("price_objection")
 			profile.data.clauses_read = 1
+			arena.void_time = 6.0              # re-armed: a slow runner must not let it lapse before the tap (M8 review)
 			await _frames(4)
 			var offered: bool = game.pick_btn.visible and game.pick_btn.text == "LOOPHOLE"
 			await _click_node(game.pick_btn)

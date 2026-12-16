@@ -124,6 +124,8 @@ static func sane_save(d: Dictionary) -> Dictionary:
 static func loot_name(id: String) -> String:
 	for r: Dictionary in all():
 		for f in ["realms/" + str(r.id), str(r.id)]:
+			if not FileAccess.file_exists("res://data/%s.json" % f):
+				continue                    # no error in the log for the path a realm doesn't use (M8 review)
 			for item: Dictionary in GameData.load_json(f).get("loot", []):
 				if str(item.get("id", "")) == id:
 					return str(item.get("name", id)).to_upper()

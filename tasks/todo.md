@@ -27,7 +27,8 @@
 - [x] Milestone 6: the spine (Dec 16, branch claude/hunter-full; docs/FULL_GAME_SCOPE.md).
 - [x] Milestone 7: the Quarry and the Ballroom, thin (Dec 16).
 - [x] Milestone 8: the Nursery, Price & Partners, ending and credits (Dec 16). The game can be finished.
-- [ ] Milestones 9-13: docs/FULL_GAME_SCOPE.md section 5, in order.
+- [ ] Milestone 9: part 1 done Dec 16 (recipes, perks, bag grid, hold-to-search); weapons per realm, a second Quarry enemy, mirror copies and bot crafting are left (docs/HANDOFF.md).
+- [ ] Milestones 10-13: docs/FULL_GAME_SCOPE.md section 5, in order.
 - [ ] Duff: play the thin run on the phone (once PR #48 is merged or from its CI APK) and say how combat feels.
 - [ ] Duff: Flock is fixed (damage on the shadows, no knockback) but still his tune/redesign call.
 - [x] PR #21: merged Nov 24.

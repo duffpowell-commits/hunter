@@ -2651,7 +2651,17 @@ func test_lullaby_sleep() -> void:
 	check(arena._move.is_empty() and arena.hits_landed == before, "asleep: a strike does nothing")
 	arena.hp = arena.max_hp
 	arena._hurt("zone", 5, arena.dummy.global_position)
-	check(arena.asleep <= 0.0, "a hit wakes you")
+	arena._tick_sleep(0.016)
+	arena._tick_sleep(0.016)
+	check(arena.asleep <= 0.0 and arena.drowsy < 50.0, "a hit wakes you, and you stay awake on the next frames (drowsy %.0f)" % arena.drowsy)
+	arena.drowsy = 100.0
+	arena._tick_sleep(0.016)
+	var cd: float = arena._dodge_cd
+	arena._dodge_cd = 0.0
+	arena.dodge()
+	check(arena.asleep > 0.0 and is_zero_approx(arena._dodge_cd) and not arena.counter_ready() and arena.context_label() == "", "asleep: no DODGE, no COUNTER, no context action")
+	arena._dodge_cd = cd
+	arena._wake()
 	arena.drowsy = 100.0
 	arena._tick_sleep(0.016)
 	arena._tick_sleep(float(lull.sleep) + 0.1)
@@ -2710,6 +2720,8 @@ func test_objection_voids_specials_and_a_loophole_answers() -> void:
 	check(arena._fine.size() == 3 and arena.specials_void() and arena._special_move("toward").is_empty(), "standing on fine print voids specials")
 	arena.hero.global_position = spot + Vector3(float(arena._fine[0].radius) + 0.5, 0, 0)
 	check(not arena.specials_void(), "stepping off restores them")
+	arena._hazard("fine_print").radius = float(arena._fine[0].radius) + 2.0
+	check(arena.specials_void(), "the fine-print radius slider acts on the live rule")
 	arena.queue_free()
 	await process_frame
 	_restore_profile(prof)
@@ -2877,7 +2889,10 @@ func test_m7_review_small_fixes() -> void:
 	var prof := _fresh_profile("test_prof_m7_small")
 	var spec: Dictionary = preload("res://scripts/lair_tuning.gd").new().tune_spec()
 	for id in GameData.load_json("trophies").trophies:
-		check(spec.has("%s_offence_special" % id) and spec.has("%s_defence_hp" % id) and spec.has("%s_utility_heat" % id), "%s's trophy perks have TUNE sliders" % id)
+		for row in ["offence", "defence", "utility"]:
+			for key in GameData.load_json("trophies").trophies[id][row]:
+				if key != "what":
+					check(spec.keys().any(func(k): return str(k).begins_with(str(id) + "_" + row.left(3)) or k == "%s_%s_%s" % [id, row, key]), "%s's %s perk '%s' has a TUNE slider" % [id, row, key])
 		if GameData.load_json("voices/" + str(id)).has("special"):
 			check(spec.has("%s_voice_damage" % id) and spec.has("%s_voice_cooldown" % id), "%s's voice special has TUNE sliders" % id)
 	var tuner = preload("res://scripts/lair_tuning.gd").new()
@@ -2910,4 +2925,206 @@ func test_m7_review_small_fixes() -> void:
 	check(ball._near_mirror >= 0 and ball.context_label() == "SCAVENGE", "standing on the rapier blade near a mirror, the button scavenges (%s)" % ball.context_label())
 	ball.queue_free()
 	await process_frame
+	_restore_profile(prof)
+
+
+# ---------------------------------------------------------------- M9: realm depth (Dec 16)
+
+func _all_loot() -> Dictionary:
+	var out := {}
+	for r: Dictionary in Realms.all():
+		for f in ["realms/" + str(r.id), str(r.id)]:
+			if FileAccess.file_exists("res://data/%s.json" % f):
+				for item: Dictionary in GameData.load_json(f).get("loot", []):
+					out[str(item.id)] = str(r.id)
+	return out
+
+
+func test_every_loot_has_a_name_and_a_use() -> void:
+	var rec := GameData.load_json("recipes")
+	var used := {}
+	for r: Dictionary in rec.recipes:
+		for k in r.cost:
+			used[k] = true
+	var loot := _all_loot()
+	check(loot.size() >= 16, "sixteen or more kinds of loot across the realms (%d)" % loot.size())
+	for id in loot:
+		check(used.has(id), "%s (from %s) is used by a recipe" % [id, loot[id]])
+		check(Realms.loot_name(id) != "" and not Realms.loot_name(id).contains("_"), "%s has a display name" % id)
+	for r: Dictionary in rec.recipes:
+		check(["upgrade", "trap", "heal"].has(str(r.kind)) and not str(r.what).is_empty(), "%s: a known kind and a line saying what it does" % r.id)
+		for k in r.cost:
+			check(k == "parts" or loot.has(k), "%s costs something that exists (%s)" % [r.id, k])
+		if r.has("makes"):
+			check(rec.items.has(str(r.makes)), "%s makes an item with a name" % r.id)
+	for realm in ["casino", "quarry", "ballroom", "nursery"]:
+		check(rec.recipes.any(func(r): return r.cost.keys().any(func(k): return loot.get(k, "") == realm)), "the workshop has a recipe from %s parts" % realm)
+
+
+func test_upgrades_and_new_perks_reach_the_rules() -> void:
+	var p := LairRules.blank()
+	var rec := GameData.load_json("recipes")
+	var tro := GameData.load_json("trophies")
+	var base := LairRules.perks(p, tro)
+	check(int(base.max_hp) == 0 and is_zero_approx(float(base.special_damage)) and int(base.weapon_durability) == 0 and is_zero_approx(float(base.dodge_cooldown)) and int(base.kill_heal) == 0, "a blank profile has no perks")
+	p.upgrades = {"rebar_brace": 2, "loaded_knuckles": 1, "crystal_charm": 1, "chisel_edge": 1, "reinforced_grip": 1}
+	var up := LairRules.perks(p, tro)
+	check(int(up.max_hp) == 2 * int(LairRules.recipe(rec, "rebar_brace").max_hp), "REBAR BRACE adds max HP per level (%d)" % int(up.max_hp))
+	check(is_equal_approx(float(up.special_damage), float(LairRules.recipe(rec, "loaded_knuckles").special_damage)), "LOADED KNUCKLES adds special damage")
+	check(int(up.heat_per_night) == int(LairRules.recipe(rec, "crystal_charm").heat_per_night), "CRYSTAL CHARM lowers heat faster")
+	check(LairRules.durability_bonus(p, rec) == 2, "two durability upgrades stack")
+	# Trophies that do something of their own (M9: perks differed only in size).
+	var q := LairRules.blank()
+	LairRules.add_trophy(q, "rook")
+	check(int(LairRules.perks(q, tro).weapon_durability) > 0, "Rook's mask in the offence row: weapons last longer")
+	q = LairRules.blank()
+	q.wall = ["", "", "", "", "ines", ""]
+	q.trophies = ["ines"]
+	check(float(LairRules.perks(q, tro).dodge_cooldown) > 0.0, "Ines's rapier in the utility row: DODGE comes back faster")
+	q = LairRules.blank()
+	q.wall = ["", "", "hollis", "", "", ""]
+	q.trophies = ["hollis"]
+	check(int(LairRules.perks(q, tro).kill_heal) > 0, "Hollis's rattle in the defence row: a minion kill heals")
+	var kinds := {}
+	for id in tro.trophies:
+		for row in ["offence", "defence", "utility"]:
+			for k in tro.trophies[id][row]:
+				if k != "what":
+					kinds[k] = true
+					check(base.has(k), "%s's %s perk '%s' is one the rules know" % [id, row, k])
+	check(kinds.size() >= 6, "trophies give at least six different kinds of perk (%d)" % kinds.size())
+
+
+func test_heal_items_and_traps_are_generic() -> void:
+	var p := LairRules.blank()
+	var rec := GameData.load_json("recipes")
+	var lair := GameData.load_json("lair")
+	check(LairRules.best_heal(p, rec).is_empty() and LairRules.trap_item(p, rec) == "", "nothing to use in an empty bag")
+	LairRules.add_item(p, "wax_poultice", 1, lair)
+	check(str(LairRules.best_heal(p, rec).id) == "wax_poultice" and int(LairRules.best_heal(p, rec).heal) == 30, "a poultice heals 30")
+	LairRules.add_item(p, "needle_tonic", 1, lair)
+	check(str(LairRules.best_heal(p, rec).id) == "needle_tonic" and int(LairRules.best_heal(p, rec).heal) == int(LairRules.recipe(rec, "needle_tonic").heal), "HEAL uses the strongest thing in the bag")
+	LairRules.add_item(p, "sledge_trap", 1, lair)
+	check(LairRules.trap_item(p, rec) == "sledge_trap" and LairRules.set_trap(p, 0, "sledge_trap") and p.traps[0] == "sledge_trap", "any crafted trap can be set")
+	check(is_equal_approx(LairRules.trap_damage("sledge_trap", rec, lair), float(LairRules.recipe(rec, "sledge_trap").damage)), "a sledge trap hits with its own damage")
+	check(is_equal_approx(LairRules.trap_damage("glass_trap", rec, lair), float(lair.raid.trap_damage)), "the glass trap keeps the lair's number")
+
+
+func test_perks_act_in_the_fight() -> void:
+	var prof := _fresh_profile("test_prof_m9_perks")
+	var dm: Node = root.get_node("DebugMenu")
+	var old_god: bool = dm.god_mode
+	dm.god_mode = false
+	prof.data.trophies = ["rook", "hollis", "ines"]
+	prof.data.wall = ["rook", "", "hollis", "", "ines", ""]
+	prof.data.upgrades = {"rebar_brace": 1}
+	var arena: Node = Realms.make("quarry")
+	root.add_child(arena)
+	await process_frame
+	var tro := GameData.load_json("trophies")
+	var perk := LairRules.perks(prof.data, tro)
+	check(arena.max_hp == int(arena.moves.player.hp) + int(perk.max_hp) and int(perk.max_hp) >= int(LairRules.recipe(GameData.load_json("recipes"), "rebar_brace").max_hp), "max HP includes the brace (%d)" % arena.max_hp)
+	check(arena.durability_bonus == int(perk.weapon_durability), "weapon durability includes Rook's mask (%d)" % arena.durability_bonus)
+	arena.hp = 50
+	arena.kill_foe(0)
+	check(arena.hp == 50 + int(perk.kill_heal), "a minion kill heals with Hollis's rattle (hp %d)" % arena.hp)
+	arena._dodge_cd = 0.0
+	arena.dodge()
+	check(is_equal_approx(arena._dodge_cd, arena.dodge_cooldown * (1.0 - float(perk.dodge_cooldown))), "DODGE comes back faster with Ines's rapier (%.2f of %.2f)" % [arena._dodge_cd, arena.dodge_cooldown])
+	arena.queue_free()
+	await process_frame
+	dm.god_mode = old_god
+	_restore_profile(prof)
+
+
+func test_bag_grid() -> void:
+	var p := LairRules.blank()
+	var lair := GameData.load_json("lair")
+	var stack := int(lair.inventory.stack)
+	check(int(lair.inventory.slots) == 24, "the bag has 24 slots (BUILD_SPEC)")
+	check(LairRules.bag_cells(p, stack).is_empty(), "an empty bag has no cells")
+	LairRules.add_item(p, "candle", stack + 2, lair)
+	LairRules.add_item(p, "rebar", 1, lair)
+	var cells := LairRules.bag_cells(p, stack)
+	check(cells.size() == 3 and cells.size() == LairRules.slots_used(p, stack), "one cell per stack, and it agrees with the slot count (%d)" % cells.size())
+	check(int(cells[0].count) == stack and int(cells[1].count) == 2 and str(cells[2].id) == "rebar", "a kind with more than a stack spills into the next cell")
+	# The cold room draws 24 cells at phone width, each a full touch target.
+	var prof := _fresh_profile("test_prof_bag")
+	prof.data.inventory = p.inventory.duplicate()
+	var vp := SubViewport.new()
+	vp.size = Vector2i(540, 960)
+	root.add_child(vp)
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	host.size = Vector2(540, 960)
+	vp.add_child(host)
+	var sh: VBoxContainer = preload("res://scripts/lair_sheets.gd").open(host, "cold_room")
+	await process_frame
+	await process_frame
+	var bag: GridContainer = sh.find_child("Bag", true, false)
+	check(bag != null and bag.get_child_count() == 24, "the cold room shows all 24 slots")
+	var first: Button = bag.get_child(0)
+	check(first.text.begins_with("%d" % stack) and not first.disabled and (bag.get_child(5) as Button).disabled, "filled slots show a count; empty ones are blank")
+	check(first.size.y >= UI.MIN_TOUCH - 0.5 and bag.size.x <= 500.0, "slots are touch-sized and the grid fits a phone's width (%.0f wide)" % bag.size.x)
+	first.pressed.emit()
+	check((sh.find_child("Picked", true, false) as Label).text == "CANDLE x%d" % (stack + 2), "tapping a slot names what is in it")
+	vp.queue_free()
+	await process_frame
+	# The workshop list scrolls and keeps CLOSE on screen.
+	var vp2 := SubViewport.new()
+	vp2.size = Vector2i(540, 960)
+	root.add_child(vp2)
+	var host2 := Control.new()
+	host2.size = Vector2(540, 960)
+	vp2.add_child(host2)
+	var ws: VBoxContainer = preload("res://scripts/lair_sheets.gd").open(host2, "workshop")
+	await process_frame
+	await process_frame
+	var close: Button = ws.get_child(ws.get_child_count() - 1)
+	check(ws.find_child("Recipes", true, false) is ScrollContainer and close.text == "CLOSE" and close.get_global_rect().end.y <= 960.0, "the workshop's recipe list scrolls and CLOSE stays on screen (bottom at %.0f)" % close.get_global_rect().end.y)
+	check(ws.find_child("Craft_needle_tonic", true, false) != null, "the last recipe is in the list")
+	vp2.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_scavenge_is_a_hold() -> void:
+	var prof := _fresh_profile("test_prof_hold")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_hold.json"
+	save.write({"where": "quarry"})
+	prof.data.voices = ["vesper", "gus"]
+	var game: Control = (load("res://scenes/game.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	var arena: Node = game.arena
+	check(game.where == "quarry" and is_equal_approx(float(arena.search_hold), 1.0) and arena.tune_spec().has("search_hold"), "the hold is 1 s and has a TUNE slider")
+	var loot: Node3D = arena._loot_nodes[0]
+	var id := str(loot.get_meta("loot_id"))
+	arena.hero.global_position = loot.global_position
+	arena._process(0.016)
+	game._refresh_hud()
+	check(arena.context_label() == "SCAVENGE" and game.pick_btn.text == "HOLD: SCAVENGE", "the button says to hold (%s)" % game.pick_btn.text)
+	game._context_pressed()
+	check(not arena.rules.inventory.has(id) and game.searches == 0, "a tap does not scavenge")
+	game._search_begin()
+	game._search_tick(0.5)
+	game._refresh_hud()
+	check(game.searching and game.pick_btn.text.begins_with("SEARCHING") and not arena.rules.inventory.has(id), "half a second in, it is still searching (%s)" % game.pick_btn.text)
+	game._search_cancel()
+	game._search_tick(1.0)
+	check(not arena.rules.inventory.has(id), "letting go early finds nothing")
+	game._search_begin()
+	arena.hp -= 5
+	game._search_tick(0.1)
+	check(not game.searching, "a hit breaks the search")
+	game._search_begin()
+	game._search_tick(0.6)
+	game._search_tick(0.5)
+	check(arena.rules.inventory.has(id) and game.searches == 1 and int(prof.data.inventory.get(id, 0)) == 1, "a full hold scavenges it into the bag")
+	game.queue_free()
+	await process_frame
+	save.clear()
+	save.path = "user://run.json"
 	_restore_profile(prof)

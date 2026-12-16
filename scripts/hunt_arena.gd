@@ -18,10 +18,13 @@ const DUMMY_ONLY := ["enemy_attack_every", "enemy_telegraph", "enemy_damage", "d
 
 var _foes: Array[Dictionary] = []
 var obstacles: Array[AABB] = []          # solid props foes steer round (filled by _box)
-var durability_bonus := 0                # workshop upgrades (reinforced grip)
+var durability_bonus := 0                # workshop upgrades (reinforced grip) + trophy perks
+var kill_heal := 0                       # trophy perk (M9): HP back for each minion dropped
+var dodge_perk := 0.0                    # trophy perk (M9): share of DODGE's cooldown removed
 var low_hp_said := false
 var combo_said := false
 var horns: Node3D
+var search_hold := 1.0                   # seconds SCAVENGE must be held (BUILD_SPEC; 0 = a tap)
 var low_hp_at := 0.3                     # share of max HP that triggers the low-HP voice line
 var combo_line_at := 5.0                   # hits in a combo that trigger the big-combo voice line
 var _equipped_dirs := {}                 # swipe dir -> voice id (read by tests and the HUD)
@@ -37,7 +40,7 @@ func tune_spec() -> Dictionary:
 	return spec
 
 
-const EXTRA_TUNE := {"low_hp_at": [0.1, 0.6], "combo_line_at": [2.0, 15.0, 1.0]}
+const EXTRA_TUNE := {"low_hp_at": [0.1, 0.6], "combo_line_at": [2.0, 15.0, 1.0], "search_hold": [0.0, 3.0]}
 
 
 ## Every solid box also becomes an obstacle for foe steering (the floor is ignored: it's low).
@@ -106,7 +109,9 @@ func _apply_loadout() -> void:
 		s.damage = float(s.damage) * (1.0 + float(perk.special_damage))
 	max_hp = int(moves.player.hp) + int(perk.max_hp)
 	hp = mini(hp, max_hp)
-	durability_bonus = LairRules.durability_bonus(p, GameData.load_json("recipes"))
+	durability_bonus = LairRules.durability_bonus(p, GameData.load_json("recipes")) + int(perk.weapon_durability)
+	kill_heal = int(perk.kill_heal)
+	dodge_perk = float(perk.dodge_cooldown)
 
 
 ## The hero's tint and horns follow corruption (BUILD_SPEC: 3 looks).
@@ -489,6 +494,8 @@ func kill_foe(i: int) -> void:
 	foe.actor.die((foe.actor.global_position - hero.global_position).normalized() * 2.0 + Vector3(0, 1.0, 0))
 	get_node("/root/Subs").cue("[%s falls]" % foe.kind.to_lower())
 	_foes[i] = foe
+	if kill_heal > 0 and not hero.dead:
+		heal(kill_heal)
 	_on_foe_killed(foe)
 
 
@@ -519,6 +526,21 @@ func _damage_hero(amount: int, from_pos: Vector3, power := 0.5) -> bool:
 		hero.die((hero.global_position - from_pos).normalized() * 3.0 + Vector3(0, 1.5, 0))
 		hero_died.emit()
 	return true
+
+
+## DODGE with a trophy's help: the same roll, a shorter wait (M9).
+func dodge() -> void:
+	var ready := _dodge_cd <= 0.0 and not hero.dead
+	super.dodge()
+	if ready and dodge_perk > 0.0:
+		_dodge_cd = dodge_cooldown * (1.0 - dodge_perk)
+
+
+func dodge_toward(v: Vector2) -> void:
+	var ready := _dodge_cd <= 0.0 and not hero.dead
+	super.dodge_toward(v)
+	if ready and dodge_perk > 0.0:
+		_dodge_cd = dodge_cooldown * (1.0 - dodge_perk)
 
 
 ## A crafted poultice: heals, never past max HP. Returns HP gained.

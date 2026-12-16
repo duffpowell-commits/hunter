@@ -62,6 +62,18 @@ static func add_voice(p: Dictionary, id: String) -> bool:
 
 # ---------------------------------------------------------------- inventory
 
+## The bag as the cold room draws it: one cell per stack, in the order things were found.
+## {"id", "count"} each; a kind with more than one stack takes more than one cell.
+static func bag_cells(p: Dictionary, stack: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id in p.inventory:
+		var left := int(p.inventory[id])
+		while left > 0:
+			out.append({"id": str(id), "count": mini(left, stack)})
+			left -= stack
+	return out
+
+
 static func slots_used(p: Dictionary, stack: int) -> int:
 	var used := 0
 	for id in p.inventory:
@@ -143,12 +155,49 @@ static func craft(p: Dictionary, r: Dictionary, cfg: Dictionary) -> bool:
 
 
 ## Extra durability every improvised weapon gets from workshop upgrades.
-static func durability_bonus(p: Dictionary, recipes: Dictionary) -> int:
-	var total := 0
+## What crafted upgrades add up to for one effect ("durability", "max_hp", "special_damage",
+## "heat_per_night"): level x the recipe's value, over every upgrade recipe (M9).
+static func upgrade_bonus(p: Dictionary, recipes: Dictionary, key: String) -> float:
+	var total := 0.0
 	for r: Dictionary in recipes.get("recipes", []):
 		if r.kind == "upgrade":
-			total += int(p.upgrades.get(r.id, 0)) * int(r.get("durability", 0))
+			total += float(p.upgrades.get(r.id, 0)) * float(r.get(key, 0))
 	return total
+
+
+static func durability_bonus(p: Dictionary, recipes: Dictionary) -> int:
+	return int(upgrade_bonus(p, recipes, "durability"))
+
+
+## The strongest healing item in the bag: {"id", "heal", "name"}, or {} when there is none. The
+## HEAL button uses it (M9: it only knew the wax poultice).
+static func best_heal(p: Dictionary, recipes: Dictionary) -> Dictionary:
+	var best := {}
+	for r: Dictionary in recipes.get("recipes", []):
+		if r.kind == "heal" and int(p.inventory.get(str(r.get("makes", "")), 0)) > 0 and int(r.get("heal", 0)) > int(best.get("heal", 0)):
+			best = {"id": str(r.makes), "heal": int(r.heal), "name": str(r.name)}
+	return best
+
+
+## A crafted trap in the bag ("" when there is none): the strongest first.
+static func trap_item(p: Dictionary, recipes: Dictionary) -> String:
+	var best := ""
+	var best_damage := -1.0
+	for r: Dictionary in recipes.get("recipes", []):
+		if r.kind == "trap" and int(p.inventory.get(str(r.get("makes", "")), 0)) > 0:
+			var d := float(r.get("damage", 0))
+			if d > best_damage:
+				best_damage = d
+				best = str(r.makes)
+	return best
+
+
+## What a set trap does to a raider: the recipe's own `damage`, else the lair's number.
+static func trap_damage(item: String, recipes: Dictionary, lair: Dictionary) -> float:
+	for r: Dictionary in recipes.get("recipes", []):
+		if r.kind == "trap" and str(r.get("makes", "")) == item and r.has("damage"):
+			return float(r.damage)
+	return float(lair.get("raid", {}).get("trap_damage", 30))
 
 
 # ---------------------------------------------------------------- trophy wall
@@ -173,8 +222,9 @@ static func row_of(slot: int, trophies: Dictionary) -> String:
 
 ## {"special_damage": 0.15, "max_hp": 15, "heat_per_night": 5}: the sum of every hung trophy's
 ## perk for the row it hangs on.
-static func perks(p: Dictionary, trophies: Dictionary) -> Dictionary:
-	var out := {"special_damage": 0.0, "max_hp": 0, "heat_per_night": 0}
+static func perks(p: Dictionary, trophies: Dictionary, recipes: Dictionary = GameData.load_json("recipes")) -> Dictionary:
+	# M9: three more kinds of perk, and crafted upgrades count too.
+	var out := {"special_damage": 0.0, "max_hp": 0, "heat_per_night": 0, "weapon_durability": 0, "dodge_cooldown": 0.0, "kill_heal": 0}
 	var wall: Array = p.wall
 	for i in wall.size():
 		var id := str(wall[i])
@@ -184,8 +234,13 @@ static func perks(p: Dictionary, trophies: Dictionary) -> Dictionary:
 		for k in perk:
 			if out.has(k):
 				out[k] = out[k] + perk[k]
+	for k in ["special_damage", "max_hp", "heat_per_night"]:
+		out[k] = out[k] + upgrade_bonus(p, recipes, k)
 	out.max_hp = int(out.max_hp)
 	out.heat_per_night = int(out.heat_per_night)
+	out.weapon_durability = int(out.weapon_durability)
+	out.kill_heal = int(out.kill_heal)
+	out.dodge_cooldown = clampf(float(out.dodge_cooldown), 0.0, 0.8)
 	return out
 
 

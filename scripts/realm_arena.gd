@@ -140,6 +140,10 @@ func push_tune() -> void:
 	if rig != null and rules != null:
 		rig.distance = float(rules.config.field.camera_distance)    # the slider writes rules.config
 		dummy.model.scale = Vector3.ONE * float(rules.config.boss.get("scale", 1.0))
+		var fine_r := float(_hazard("fine_print").get("radius", 0.0))
+		for f in _fine:
+			var k := fine_r / maxf(float(f.built), 0.01)
+			f.node.scale = Vector3(k, 1.0, k)
 
 
 func default_camera_distance() -> float:
@@ -281,7 +285,7 @@ func _build_hazards() -> void:
 		# Faint: it is a floor marking, not the brightest thing on screen (style guide).
 		((disc as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.22
 		_prop_label("§ FINE PRINT", at + Vector3(0, 0.6, 0))
-		_fine.append({"at": at, "radius": float(fine.radius)})
+		_fine.append({"at": at, "radius": float(fine.radius), "node": disc, "built": float(fine.radius)})
 	var mirror := _hazard("mirror")
 	for spot in mirror.get("at", []):
 		var at := _v3(spot)
@@ -308,8 +312,9 @@ func _build_hazards() -> void:
 func specials_void() -> bool:
 	if void_time > 0.0:
 		return true
+	var radius := float(_hazard("fine_print").get("radius", 0.0))      # read live: the TUNE slider acts (M8 review)
 	for f in _fine:
-		if Vector2(hero.global_position.x - f.at.x, hero.global_position.z - f.at.z).length() < float(f.radius):
+		if Vector2(hero.global_position.x - f.at.x, hero.global_position.z - f.at.z).length() < radius:
 			return true
 	return false
 
@@ -356,6 +361,36 @@ func use_loophole() -> bool:
 	get_node("/root/Subs").cue("[LOOPHOLE: objection overruled]")
 	_damage_dummy({"damage": float(data.get("loophole_damage", 20)), "kind": "hazard"})
 	return true
+
+
+## A hit wakes you, and clears the drowsiness with it. Why (M8 review): only the sleep timer was
+## cleared, drowsiness stayed at 100, and the next frame put the hero straight back to sleep, so
+## two grubs could keep him asleep until he died.
+func _wake() -> void:
+	if asleep > 0.0:
+		drowsy = 0.0
+		get_node("/root/Subs").cue("[the pain wakes you]")
+	asleep = 0.0
+
+
+## Asleep means asleep: no roll, no counter, no context action either (M8 review).
+func dodge() -> void:
+	if asleep <= 0.0:
+		super.dodge()
+
+
+func dodge_toward(v: Vector2) -> void:
+	if asleep <= 0.0:
+		super.dodge_toward(v)
+
+
+func counter() -> void:
+	if asleep <= 0.0:
+		super.counter()
+
+
+func counter_ready() -> bool:
+	return asleep <= 0.0 and super.counter_ready()
 
 
 func _tick_sleep(dt: float) -> void:
@@ -503,8 +538,8 @@ func shatter_mirror(i: int) -> bool:
 
 
 func context_label() -> String:
-	if hero.dead:
-		return ""                      # nothing is offered to a corpse (M7 review)
+	if hero.dead or asleep > 0.0:
+		return ""                      # nothing is offered to a corpse (M7 review) or a sleeper (M8 review)
 	if rules != null and rules.config.get("finale", false) == true and boss_defeated:
 		return "COLLECT"
 	if loophole_ready():
@@ -565,7 +600,7 @@ func restore_state(state: Dictionary) -> void:
 
 func _on_minion_hit(damage: int) -> void:
 	super._on_minion_hit(damage)
-	asleep = 0.0
+	_wake()
 
 
 func _windup_cue(kind: String) -> String:
@@ -732,7 +767,7 @@ func _burst(data: Dictionary) -> void:
 func _hurt(kind: String, amount: int, from: Vector3, power := 0.5) -> bool:
 	if not _damage_hero(amount, from, power):
 		return false
-	asleep = 0.0                       # a hit wakes you
+	_wake()                            # a hit wakes you
 	move_hits[kind] = int(move_hits.get(kind, 0)) + 1
 	return true
 

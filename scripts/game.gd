@@ -59,6 +59,10 @@ var sheet_box: VBoxContainer
 var _settings: Node
 var _save: Node
 var _saved_hp := -1
+var searching := false           # holding SCAVENGE (M9)
+var search_t := 0.0
+var searches := 0                # searches finished (read by tests and the bots)
+var _search_hp := 0
 var leaving := false         # a portal/map-room save was written: nothing may overwrite it
 var dying := false           # the hero is down: no more saves; GAME OVER follows (review of 95847e0)
 
@@ -224,8 +228,11 @@ func _build() -> void:
 	heal_btn.offset_top -= 260
 	heal_btn.offset_bottom -= 260
 	# Context button on the pad side (BUILD_SPEC: INTERACT / SCAVENGE / FINISH go here).
-	pick_btn = UI.button("PICK UP", _context_action, 96)
+	pick_btn = UI.button("PICK UP", _context_pressed, 96)
 	pick_btn.name = "PickUp"
+	# M9: SCAVENGE is a hold (BUILD_SPEC: "a 1 s hold-to-search ring"). Every other action is a tap.
+	pick_btn.button_down.connect(_search_begin)
+	pick_btn.button_up.connect(_search_cancel)
 	# 260 wide: COLLECT PLATE and RETURN HOME didn't fit in 200 (M2 review).
 	# Nov 26 (8.5 pass): it sat right over the middle of the attack pad, so a first-timer's
 	# attack taps in the lair opened station sheets. It now sits at the top edge of the pad half,
@@ -327,7 +334,7 @@ func _refresh_hud() -> void:
 			c.add_to_group("keep")
 		else:
 			_lair_map_done = true
-	heal_btn.visible = where != "training" and int(p.inventory.get("wax_poultice", 0)) > 0 and arena.hp < arena.max_hp and not arena.hero.dead
+	heal_btn.visible = where != "training" and not LairRules.best_heal(p, GameData.load_json("recipes")).is_empty() and arena.hp < arena.max_hp and not arena.hero.dead
 	var c: int = arena.combo_count()
 	combo_label.text = "%d HITS" % c if c >= 2 else ""
 	var w: String = arena.combat.weapon
@@ -337,6 +344,10 @@ func _refresh_hud() -> void:
 	if arena.has_method("context_label"):
 		pick_btn.text = str(arena.call("context_label"))
 		pick_btn.visible = bool(arena.call("context_visible"))
+		if _is_search():
+			# The ring, as text a phone can read: SEARCHING ●●●○○ while held, HOLD TO SCAVENGE before.
+			var dots := int(5.0 * search_t / maxf(float(arena.get("search_hold")), 0.01))
+			pick_btn.text = "SEARCHING " + "●".repeat(dots) + "○".repeat(5 - dots) if searching else "HOLD: SCAVENGE"
 	else:
 		pick_btn.text = "PICK UP"
 		pick_btn.visible = arena.can_pick_up
@@ -390,6 +401,7 @@ func _process(_dt: float) -> void:
 	if paused or over or arena == null:
 		return
 	arena.stick = stick.vec if stick != null else Vector2.ZERO
+	_search_tick(_dt)
 	if pad != null:                  # live TUNE sliders reach the pad every frame
 		pad.hold_time = arena.hold_time
 		pad.swipe_min = arena.swipe_min
@@ -428,6 +440,47 @@ func _unhandled_input(e: InputEvent) -> void:
 		_sneak()
 	elif e.is_action_pressed("sight"):
 		_sight()
+
+
+## The context button was tapped. SCAVENGE needs a hold instead (search_begin / _process finish it).
+func _context_pressed() -> void:
+	if _is_search():
+		return
+	_context_action()
+
+
+func _is_search() -> bool:
+	return arena != null and arena.has_method("context_label") and str(arena.call("context_label")) == "SCAVENGE" \
+		and float(arena.get("search_hold")) > 0.0
+
+
+## Finger down on SCAVENGE: the search starts. It finishes after `search_hold` seconds of holding
+## (TUNE; 0 = a plain tap) and is dropped if the finger lifts, the hero moves off or gets hit.
+func _search_begin() -> void:
+	if paused or over or not _is_search():
+		return
+	searching = true
+	search_t = 0.0
+	_search_hp = arena.hp
+	get_node("/root/Subs").cue("[searching: hold]")
+
+
+func _search_cancel() -> void:
+	searching = false
+	search_t = 0.0
+
+
+func _search_tick(dt: float) -> void:
+	if not searching:
+		return
+	if not _is_search() or arena.hp < _search_hp or arena.hero.dead:
+		_search_cancel()
+		return
+	search_t += dt
+	if search_t >= float(arena.get("search_hold")):
+		_search_cancel()
+		searches += 1
+		_context_action()
 
 
 func _context_action() -> void:
@@ -685,13 +738,14 @@ func _on_station(id: String) -> void:
 ## A crafted poultice: +heal HP, never past max.
 func heal() -> void:
 	var prof := get_node("/root/Profile")
-	var r: Dictionary = LairRules.recipe(GameData.load_json("recipes"), "wax_poultice")
-	if not arena.has_method("heal") or arena.hero.dead or arena.hp >= arena.max_hp \
-			or not LairRules.take_item(prof.data, "wax_poultice"):
+	# M9: the strongest healing item in the bag (it only knew the wax poultice).
+	var item := LairRules.best_heal(prof.data, GameData.load_json("recipes"))
+	if item.is_empty() or not arena.has_method("heal") or arena.hero.dead or arena.hp >= arena.max_hp \
+			or not LairRules.take_item(prof.data, str(item.id)):
 		return
-	var got: int = arena.call("heal", int(r.heal))
+	var got: int = arena.call("heal", int(item.heal))
 	prof.save()
-	get_node("/root/Subs").cue("[poultice: +%d HP]" % got)
+	get_node("/root/Subs").cue("[%s: +%d HP]" % [str(item.name).to_lower(), got])
 	checkpoint()
 	_refresh_hud()
 
