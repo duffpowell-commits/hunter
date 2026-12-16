@@ -2,7 +2,7 @@
 
 - [x] Duff picks art style: ink and blood on 3D (Nov 20).
 - [ ] Rerender hero + 5 bosses in the picked style; Rook needs the iron mask, Vesper shouldn't have horns.
-- [ ] Protagonist, Mom's name, the rival hunter, endings, title (see QUEUE.md NEXT).
+- [x] Protagonist, Mom's name, the rival hunter, endings: defaults approved Dec 16 (docs/FULL_GAME_SCOPE.md section 4).
 
 ## Code (why this section, Nov 21: Duff greenlit Hunter and code started)
 - [x] Milestone 0: copy godot-game-starter, rename Hunter, 720x1280, Godot 4.6.3 (Nov 21).
@@ -23,9 +23,15 @@
 - [x] Milestone 3: the lair + profile save (Nov 24).
 - [x] Milestone 4: Furfur Kemp, lost hunt, invasion, cage, talk, VENT (Nov 26).
 - [ ] Duff: play M4 on the phone; sign off (or rewrite) Furfur's lines, lore and contract clauses (placeholders).
-- [ ] Milestone 5: the Cellar Casino and Gus.
+- [x] Milestone 5: the Cellar Casino and Gus (Nov 27, PR #39).
+- [x] Milestone 6: the spine (Dec 16, branch claude/hunter-full; docs/FULL_GAME_SCOPE.md).
+- [x] Milestone 7: the Quarry and the Ballroom, thin (Dec 16).
+- [x] Milestone 8: the Nursery, Price & Partners, ending and credits (Dec 16). The game can be finished.
+- [x] Milestone 9: realm depth (Dec 16).
+- [ ] Milestones 10-13: docs/FULL_GAME_SCOPE.md section 5, in order.
+- [ ] Duff: play the thin run on the phone (once PR #48 is merged or from its CI APK) and say how combat feels.
 - [ ] Duff: Flock is fixed (damage on the shadows, no knockback) but still his tune/redesign call.
-- [ ] PR #21: fix "update sheet can open mid-fight" + add a test, then fresh-eyes again.
+- [x] PR #21: merged Nov 24.
 
 ## From the M2 review (Nov 23 fresh-eyes on PR #20; do these at the start of M3)
 - [x] Profile-level save: cash, heat, parts, corruption, trophies and voices live only in the run

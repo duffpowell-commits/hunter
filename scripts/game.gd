@@ -15,8 +15,8 @@ const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
 const ControlsLegend = preload("res://scripts/controls_legend.gd")
 const Arena = preload("res://scripts/arena.gd")
-const PewsArena = preload("res://scripts/pews_arena.gd")
-const CasinoArena = preload("res://scripts/casino_arena.gd")
+const Realms = preload("res://scripts/realms.gd")
+const EndingRules = preload("res://scripts/ending_rules.gd")
 const FirstHunt = preload("res://scripts/first_hunt.gd")
 const Explainer = preload("res://scripts/explainer.gd")
 const Coach = preload("res://scripts/coach.gd")
@@ -59,6 +59,10 @@ var sheet_box: VBoxContainer
 var _settings: Node
 var _save: Node
 var _saved_hp := -1
+var searching := false           # holding SCAVENGE (M9)
+var search_t := 0.0
+var searches := 0                # searches finished (read by tests and the bots)
+var _search_hp := 0
 var leaving := false         # a portal/map-room save was written: nothing may overwrite it
 var dying := false           # the hero is down: no more saves; GAME OVER follows (review of 95847e0)
 
@@ -72,6 +76,7 @@ func _ready() -> void:
 		# A save written at 0 HP is a run that already ended: start fresh, never revive it.
 		_save.clear()
 		d = {}
+	d = Realms.sane_save(d)
 	if not d.is_empty():
 		level = int(d.get("level", 1))
 		score = int(d.get("score", 0))
@@ -80,17 +85,18 @@ func _ready() -> void:
 		arrived = bool(d.get("arrived", false))
 		limped = bool(d.get("limped", false))
 	# The 3D arena lives for the whole scene; _build() only rebuilds the 2D layer on top.
+	Realms.seed_scene()
 	var autoplay := get_node_or_null("/root/Autoplay")
 	if autoplay != null and autoplay.training_arena:
 		where = "training"
 		arena = Arena.new()
 	elif where == "lair":
 		arena = LairArena.new()
-	elif where == "casino":
-		arena = CasinoArena.new()
 	else:
-		where = "pews"
-		arena = PewsArena.new()
+		# M6: any realm in data/realms.json; a bad or unbuilt id opens the Pews.
+		if not Realms.built(where):
+			where = "pews"
+		arena = Realms.make(where)
 	arena.add_to_group("keep")
 	add_child(arena)
 	if where == "pews":
@@ -115,6 +121,8 @@ func _ready() -> void:
 		arena.connect("voice_unlocked", Callable(self, "_on_voice_unlocked"))
 		arena.connect("portal_opened", Callable(self, "_on_portal_opened"))
 		arena.connect("phase_changed", checkpoint)
+	if arena.has_signal("finale_reached"):
+		arena.connect("finale_reached", Callable(self, "_on_finale"))
 	if arena.has_signal("voice_moment"):
 		arena.connect("voice_moment", Callable(self, "speak"))
 	if arena.has_signal("station_requested"):
@@ -123,7 +131,7 @@ func _ready() -> void:
 		arena.connect("furfur_beaten", Callable(self, "_on_furfur_beaten"))
 		arena.connect("furfur_line", Callable(self, "furfur_says"))
 	if arena.has_method("restore_state"):
-		arena.call("restore_state", d.get("pews", {}))
+		arena.call("restore_state", d.get("realm", {}))
 	_build()
 	checkpoint()
 	get_node("/root/Audio").music_layers("music_loop", "music_combat")
@@ -136,7 +144,7 @@ func _ready() -> void:
 func state() -> Dictionary:
 	var result := {"level": level, "score": score, "hp": arena.hp if arena != null else 100, "where": where}
 	if arena != null and arena.has_method("save_state"):
-		result["pews"] = arena.call("save_state")
+		result["realm"] = arena.call("save_state")
 	return result
 
 
@@ -220,8 +228,11 @@ func _build() -> void:
 	heal_btn.offset_top -= 260
 	heal_btn.offset_bottom -= 260
 	# Context button on the pad side (BUILD_SPEC: INTERACT / SCAVENGE / FINISH go here).
-	pick_btn = UI.button("PICK UP", _context_action, 96)
+	pick_btn = UI.button("PICK UP", _context_pressed, 96)
 	pick_btn.name = "PickUp"
+	# M9: SCAVENGE is a hold (BUILD_SPEC: "a 1 s hold-to-search ring"). Every other action is a tap.
+	pick_btn.button_down.connect(_search_begin)
+	pick_btn.button_up.connect(_search_cancel)
 	# 260 wide: COLLECT PLATE and RETURN HOME didn't fit in 200 (M2 review).
 	# Nov 26 (8.5 pass): it sat right over the middle of the attack pad, so a first-timer's
 	# attack taps in the lair opened station sheets. It now sits at the top edge of the pad half,
@@ -311,7 +322,7 @@ func _refresh_hud() -> void:
 			"\n" + status if not status.is_empty() else ""]
 	if explainer != null:
 		var vals := {"cash": int(p.cash), "heat": int(p.heat), "parts": int(p.parts), "corruption": int(p.corruption)}
-		if where == "pews" and arena.get("encounter_started") != true:
+		if Realms.is_hunt(where) and arena.get("rules") != null and arena.get("encounter_started") != true:
 			vals["study"] = int(arena.rules.studied) / 10
 		if arena.combat.weapon != "":
 			vals["wear"] = arena.combat.durability
@@ -323,7 +334,7 @@ func _refresh_hud() -> void:
 			c.add_to_group("keep")
 		else:
 			_lair_map_done = true
-	heal_btn.visible = where != "training" and int(p.inventory.get("wax_poultice", 0)) > 0 and arena.hp < arena.max_hp and not arena.hero.dead
+	heal_btn.visible = where != "training" and not LairRules.best_heal(p, GameData.load_json("recipes")).is_empty() and arena.hp < arena.max_hp and not arena.hero.dead
 	var c: int = arena.combo_count()
 	combo_label.text = "%d HITS" % c if c >= 2 else ""
 	var w: String = arena.combat.weapon
@@ -333,6 +344,10 @@ func _refresh_hud() -> void:
 	if arena.has_method("context_label"):
 		pick_btn.text = str(arena.call("context_label"))
 		pick_btn.visible = bool(arena.call("context_visible"))
+		if _is_search():
+			# The ring, as text a phone can read: SEARCHING ●●●○○ while held, HOLD TO SCAVENGE before.
+			var dots := int(5.0 * search_t / maxf(float(arena.get("search_hold")), 0.01))
+			pick_btn.text = "SEARCHING " + "●".repeat(dots) + "○".repeat(5 - dots) if searching else "HOLD: SCAVENGE"
 	else:
 		pick_btn.text = "PICK UP"
 		pick_btn.visible = arena.can_pick_up
@@ -386,6 +401,7 @@ func _process(_dt: float) -> void:
 	if paused or over or arena == null:
 		return
 	arena.stick = stick.vec if stick != null else Vector2.ZERO
+	_search_tick(_dt)
 	if pad != null:                  # live TUNE sliders reach the pad every frame
 		pad.hold_time = arena.hold_time
 		pad.swipe_min = arena.swipe_min
@@ -426,6 +442,47 @@ func _unhandled_input(e: InputEvent) -> void:
 		_sight()
 
 
+## The context button was tapped. SCAVENGE needs a hold instead (search_begin / _process finish it).
+func _context_pressed() -> void:
+	if _is_search():
+		return
+	_context_action()
+
+
+func _is_search() -> bool:
+	return arena != null and arena.has_method("context_label") and str(arena.call("context_label")) == "SCAVENGE" \
+		and float(arena.get("search_hold")) > 0.0
+
+
+## Finger down on SCAVENGE: the search starts. It finishes after `search_hold` seconds of holding
+## (TUNE; 0 = a plain tap) and is dropped if the finger lifts, the hero moves off or gets hit.
+func _search_begin() -> void:
+	if paused or over or not _is_search():
+		return
+	searching = true
+	search_t = 0.0
+	_search_hp = arena.hp
+	get_node("/root/Subs").cue("[searching: hold]")
+
+
+func _search_cancel() -> void:
+	searching = false
+	search_t = 0.0
+
+
+func _search_tick(dt: float) -> void:
+	if not searching:
+		return
+	if not _is_search() or arena.hp < _search_hp or arena.hero.dead:
+		_search_cancel()
+		return
+	search_t += dt
+	if search_t >= float(arena.get("search_hold")):
+		_search_cancel()
+		searches += 1
+		_context_action()
+
+
 func _context_action() -> void:
 	if arena != null and arena.has_method("context_action"):
 		arena.call("context_action")
@@ -441,11 +498,15 @@ func _on_finish_requested() -> void:
 	var outcomes: Dictionary = pews_rules.config.get("finishers", {}) if pews_rules != null else {}
 	var clean: Dictionary = outcomes.get("clean", {})
 	var brutal: Dictionary = outcomes.get("brutal", {})
-	sh.add_child(UI.label("GUS IS BROKEN" if where == "casino" else "VESPER IS BROKEN", 28, UI.ACCENT))
+	sh.add_child(UI.label("%s IS BROKEN" % Realms.boss_short(where).to_upper(), 28, UI.ACCENT))
 	sh.add_child(UI.label("Choose what remains of him.", 18))
 	sh.add_child(UI.label("CLEAN: intact trophy, %d parts, +%d corruption" % [int(clean.get("parts", 0)), int(clean.get("corruption", 0))], 15))
 	sh.add_child(UI.button("CLEAN", func(): _choose_finish(sh, "CLEAN"), 88))
-	sh.add_child(UI.label("BRUTAL: +%d voice slot, %d parts, +%d corruption" % [int(brutal.get("extra_special_slots", 0)), int(brutal.get("parts", 0)), int(brutal.get("corruption", 0))], 15))
+	# A re-hunt can't raise a voice past the cap: say so before the player pays for it (M6 review).
+	var voice_id := str(pews_rules.config.get("voice", {}).get("id", "")) if pews_rules != null else ""
+	var gain := LairRules.voice_gain(get_node("/root/Profile").data, voice_id, int(brutal.get("extra_special_slots", 0)), GameData.load_json("lair"))
+	sh.add_child(UI.label("BRUTAL: %s, %d parts, +%d corruption" % ["+%d voice power" % gain if gain > 0 else "voice already at full power",
+		int(brutal.get("parts", 0)), int(brutal.get("corruption", 0))], 15))
 	sh.add_child(UI.button("BRUTAL", func(): _choose_finish(sh, "BRUTAL"), 88))
 
 
@@ -476,6 +537,23 @@ func _on_portal_opened() -> void:
 	leaving = true
 	_save.write({"where": "lair", "arrived": true, "level": level, "score": score})
 	get_node("/root/Loader").go("res://scenes/game.tscn")
+
+
+## COLLECT at Price & Partners: the run is over. The ending is chosen by corruption band
+## (scripts/ending_rules.gd), the profile remembers it, the run save is cleared (there is nothing
+## to CONTINUE), and the ending scene plays into the credits.
+func _on_finale() -> void:
+	if leaving:
+		return
+	leaving = true
+	var prof := get_node("/root/Profile")
+	var e := EndingRules.pick(int(prof.data.corruption), GameData.load_json("endings"))
+	EndingRules.record(prof.data, str(e.get("id", "")))
+	prof.save()
+	EndingRules.pending = str(e.get("id", ""))
+	_save.clear()
+	get_node("/root/Subs").cue("[the debt is collected]")
+	get_node("/root/Loader").go("res://scenes/ending.tscn")
 
 
 ## Map room: a fresh hunt in that realm. The profile goes along; the run starts at full HP.
@@ -520,7 +598,7 @@ func _on_hero_died() -> void:
 	dying = true                     # from this moment nothing saves, and the run is over
 	_save.clear()
 	get_node("/root/Subs").clear()   # 8.5 pass: old fight captions don't trail into GAME OVER
-	if where in ["pews", "casino"]:
+	if Realms.is_hunt(where):
 		# A real failed hunt (BUILD_SPEC Furfur: VENT unlocks one combo per real failure, M4).
 		var prof := get_node("/root/Profile")
 		prof.data.failures_unvented = int(prof.data.failures_unvented) + 1
@@ -532,7 +610,7 @@ func _on_hero_died() -> void:
 
 ## SKIP LEVEL in the dev menu: the next round in training, Vesper down in the Pews, raid won in the lair.
 func debug_skip_level() -> void:
-	if where in ["pews", "casino"] and arena.has_method("debug_defeat"):
+	if Realms.is_hunt(where) and arena.has_method("debug_defeat"):
 		arena.call("debug_defeat")
 	elif where == "lair" and bool(arena.get("invasion_active")):
 		var f: Dictionary = arena.call("furfur_foe")
@@ -660,13 +738,14 @@ func _on_station(id: String) -> void:
 ## A crafted poultice: +heal HP, never past max.
 func heal() -> void:
 	var prof := get_node("/root/Profile")
-	var r: Dictionary = LairRules.recipe(GameData.load_json("recipes"), "wax_poultice")
-	if not arena.has_method("heal") or arena.hero.dead or arena.hp >= arena.max_hp \
-			or not LairRules.take_item(prof.data, "wax_poultice"):
+	# M9: the strongest healing item in the bag (it only knew the wax poultice).
+	var item := LairRules.best_heal(prof.data, GameData.load_json("recipes"))
+	if item.is_empty() or not arena.has_method("heal") or arena.hero.dead or arena.hp >= arena.max_hp \
+			or not LairRules.take_item(prof.data, str(item.id)):
 		return
-	var got: int = arena.call("heal", int(r.heal))
+	var got: int = arena.call("heal", int(item.heal))
 	prof.save()
-	get_node("/root/Subs").cue("[poultice: +%d HP]" % got)
+	get_node("/root/Subs").cue("[%s: +%d HP]" % [str(item.name).to_lower(), got])
 	checkpoint()
 	_refresh_hud()
 
@@ -737,18 +816,18 @@ func game_over() -> void:
 	get_node("/root/Subs").cue("[game over sting]")
 	sheet_box = UI.sheet(self)
 	sheet_box.add_child(UI.label("GAME OVER", 40, UI.key("bad")))
-	if where in ["pews", "casino"]:
+	if Realms.is_hunt(where):
 		# Training-arena wording ("Round 1, 0 knockouts") left over in the church (M2 review).
 		var phase := int(arena.get("rules").boss_phase) if arena.get("rules") != null else 1
-		sheet_box.add_child(UI.label(("You fell in the Casino. Gus, phase %d." if where == "casino" else "You fell in The Pews. Vesper, phase %d.") % phase, 22))
+		sheet_box.add_child(UI.label("You fell in %s. %s, phase %d." % [Realms.place(where), Realms.boss_short(where), phase], 22))
 		sheet_box.add_child(UI.label("What you earned is still yours.", 18, UI.DIM))
 		# M4: the lost hunt. You crawl home through the portal, and something follows the blood.
 		sheet_box.add_child(UI.button("LIMP HOME", limp_home, 88))
 	else:
 		sheet_box.add_child(UI.label("Round %d, %d knockouts" % [level, score], 24))
 	sheet_box.add_child(UI.button("TRY AGAIN", func():
-		if where == "casino":
-			_save.write({"where": "casino"})
+		if Realms.is_hunt(where) and where != "pews":
+			_save.write({"where": where})
 		get_tree().reload_current_scene(), 88))
 	sheet_box.add_child(UI.button("TITLE", quit_to_title))
 

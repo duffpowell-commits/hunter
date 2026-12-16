@@ -1,5 +1,91 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-16: Milestones 7 and 8, the thin run to credits (Claude)
+
+**What was built.** The Quarry (Rook), the Ballroom (Ines), the Nursery (Hollis) and Price &
+Partners (Price) as data-built realms; the ending by corruption band; the credits roll. Details:
+docs/HANDOFF.md. The full-run bot plays new game to credits.
+
+**Judgment calls (Duff can overrule any of these).**
+1. *Hazards, simplest form.* Rockfall marks where you stand and hurts whoever is under it, you or
+   them (DESIGN: "bait enemies under"). Mirrors are a SHATTER button that cuts every enemy near
+   the mirror and you a little (DESIGN: "cuts you too"); mirror copies of the hero wait for M9.
+   The lullaby is a drowsiness number: standing still fills it, moving drains it, 100 = asleep
+   until time runs out or something hits you. Fine print is floor discs where specials are void.
+2. *A hazard never kills both sides at once.* A rock that kills you does not also finish the boss,
+   and the mirror that wins the fight does not also kill you. Why: the review found GAME OVER on
+   a won fight.
+3. *TAKEDOWN and FINISHER go through Ines's riposte.* They are earned by the combo, and their
+   i-frames swallowed the punishment anyway, so the move was being spent for nothing.
+4. *Price is not a voice and is not eaten.* DESIGN lists five voices and says of his realm "no
+   loot; you're there to collect". The fallen Price offers COLLECT, which ends the run.
+5. *The loophole is one clause.* If you have read at least one hidden contract clause in Furfur's
+   cage, LOOPHOLE appears on the context button while Price objects (or while the objection is
+   in force): it throws the objection out and hurts him. More loopholes tied to specific clauses
+   are M11. Without any clause the fight is still winnable with plain strikes.
+6. *After credits:* the run save is cleared and the title shows NEW GAME; the profile (voices,
+   trophies, corruption) stays, as approved. What a second run should reset is M12.
+7. *Trophy perks differ in size, not in kind yet* (Rook +30 HP, Ines +25% special, Hollis -8
+   heat). New kinds of perk are M9.
+8. *Credits* name the studio, Duff, the CC0 animation library, the fox's CC-BY credit and Godot.
+   No AI tools are named (Duff's rule for the studio's games; a test checks).
+
+**For Duff: the endings are not all reachable yet.** Finishing all five bosses CLEAN adds 5 + 10
+corruption each, plus 5 for chaining Furfur: 80. So today every run ends in the third band (THE
+DEVIL YOU OWE), and BRUTAL only pushes it higher. That matches the approved rule that corruption
+falls only through mercy choices, but those choices arrive with the grudge quests (M10), Wren (M11)
+and the endings pass (M12). Until then the other two endings can only be seen by a test. If you
+want them reachable sooner, the cheapest change is to lower what CLEAN and EAT cost.
+
+**Placeholder writing** (realm files, voices rook/ines/hollis, endings): mine, unreviewed. Torque
+or Blitzo reviews it; Duff signs it off.
+
+## 2026-12-16: full-game scope approved; Milestone 6, the spine (Claude)
+
+**What Duff decided.** He approved `docs/FULL_GAME_SCOPE.md` with every default in its section 4
+("I approve", Dec 16). That settles, until he says otherwise: Cain is a skip tracer for a collections
+agency; Mom is Ruth Vantre, a hunter before he was born, six pages of field notes; Detective Dana
+Wren is on his tail and can't be fought; three endings by corruption band plus the hidden Furfur
+ending; corruption falls only through mercy choices; re-hunts stay but BRUTAL is capped at level 3;
+lair rooms stay open from the start; NEW GAME after credits keeps the profile and Settings gets
+ERASE EVERYTHING; the full-run bot stays out of CI and `build.yml` is not edited.
+
+**What M6 built and why.**
+- `scripts/realms.gd` + `data/realms.json`: one registry for realm ids, names, arena scripts and
+  unlock chains. game.gd, title.gd, the map room and the save read it. A bad or unbuilt id opens
+  the Pews. Locked portals now say what opens them ("EAT GUS") or "NOT YET".
+- Save v6: the encounter blob is under `realm` (it was `pews` for every arena). v1-v5 migrate.
+- `scripts/realm_arena.gd`: a realm built from `data/realms/<id>.json` over `_defaults.json`:
+  room, foes, loot, and nine kinds of boss power (burst, zone, heal, shots, charge, slam, armor,
+  grab, counter), any number of phases, per-phase move lists. `realm_tuning.gd` gives every number
+  in that file a TUNE slider, named `<realm>_<path>`.
+- `scripts/fullrun.gd` + `tools/fullrun.sh`: a bot that plays from the title with no god mode.
+- Voice grudges are data (`voices/<id>.json` "grudge"); BRUTAL says "voice power" and stops at 3.
+
+**Judgment calls (Duff can overrule any of these).**
+1. *The Pews and the Casino keep their own scripts.* The scope said they would move "onto the new
+   base". They joined the registry and the new save, but I did not rewrite 1,300 lines of tested
+   fight code into data: no player would see a difference and the risk was real. The new base
+   extends `pews_arena.gd`, which already held the whole hunt behind hooks. So `pews_arena.gd` is
+   in practice the hunt base class with the church in it. Renaming and splitting it is cleanup for
+   later, not a blocker.
+2. *The bot does not send raw touches.* It calls the handlers the touch controls call (gesture,
+   context button, COUNTER, DODGE, HEAL, sheet buttons) and steers through `arena.bot_stick`.
+   Why: it runs headless with fixed frame steps, far faster than real time, and the swipe pad
+   times taps with the wall clock. Raw-touch coverage stays with `tools/autoplay.sh`.
+3. *The bot is a person, not a machine.* It notices 75% of wind-ups and answers after 0.3 s
+   (`--notice`, `--reaction`). With instant reactions it took zero damage all run, which proved
+   nothing. A control run (`--style passive`) walks up and never fights back; it must die, and does.
+4. *Seeding.* Normal play is untouched. With `--seed N` every scene load is seeded and the casino's
+   own RNG follows the engine seed, so one seed gives one RESULT line.
+5. *Realm unlock chain is in data now*: Quarry and Ballroom need Gus, the Nursery needs Rook and
+   Ines, Price & Partners needs Hollis. All four are `built: false` until their milestone.
+
+**Found while building (for Duff, M13 balance).** The bot kills Vesper in about 25 game seconds
+and finishes everything built in about 1.2 game minutes of play, taking 0-27 damage. It taps as
+fast as the game allows, which a thumb can also do. Bosses probably die too fast under steady
+pressure; that is a tuning call for a real phone, not something I changed.
+
 ## 2026-11-27 — Cellar Casino (M5): Duff's seven-item approval
 
 - Vesper must be eaten before Casino opens; no later realm unlocks yet.

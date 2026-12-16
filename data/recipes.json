@@ -1,15 +1,232 @@
 {
   "_why": "Hunter M3 (Nov 23): workshop recipes are data (BUILD_SPEC: weapon upgrades, traps for lair defence, healing items). cost.parts comes out of the shared parts pool; other keys are realm materials from the inventory. Costs and effects have TUNE sliders (lair_tuning.gd).",
   "recipes": [
-    {"id": "reinforced_grip", "name": "REINFORCED GRIP", "kind": "upgrade", "what": "+1 durability on every improvised weapon", "cost": {"parts": 6, "censer_chain": 1}, "durability": 1, "max_level": 3},
-    {"id": "glass_trap", "name": "GLASS SPIKE TRAP", "kind": "trap", "what": "Set it in the lair: it fires on a raider", "cost": {"parts": 4, "stained_glass": 1}, "makes": "glass_trap"},
-    {"id": "wax_poultice", "name": "WAX POULTICE", "kind": "heal", "what": "Tap HEAL in a fight: +30 HP", "cost": {"parts": 3, "candle": 1}, "makes": "wax_poultice", "heal": 30}
+    {
+      "id": "reinforced_grip",
+      "name": "REINFORCED GRIP",
+      "kind": "upgrade",
+      "what": "+1 durability on every improvised weapon",
+      "cost": {
+        "parts": 6,
+        "censer_chain": 1
+      },
+      "durability": 1,
+      "max_level": 3
+    },
+    {
+      "id": "glass_trap",
+      "name": "GLASS SPIKE TRAP",
+      "kind": "trap",
+      "what": "Set it in the lair: it fires on a raider",
+      "cost": {
+        "parts": 4,
+        "stained_glass": 1
+      },
+      "makes": "glass_trap"
+    },
+    {
+      "id": "wax_poultice",
+      "name": "WAX POULTICE",
+      "kind": "heal",
+      "what": "Tap HEAL in a fight: +30 HP",
+      "cost": {
+        "parts": 3,
+        "candle": 1
+      },
+      "makes": "wax_poultice",
+      "heal": 30
+    },
+    {
+      "id": "loaded_knuckles",
+      "name": "LOADED KNUCKLES",
+      "kind": "upgrade",
+      "what": "+5% special damage",
+      "cost": {
+        "parts": 5,
+        "chips": 1,
+        "wire": 1
+      },
+      "special_damage": 0.05,
+      "max_level": 3
+    },
+    {
+      "id": "slot_trap",
+      "name": "SLOT GLASS TRAP",
+      "kind": "trap",
+      "what": "Set it in the lair: it hits a raider harder",
+      "cost": {
+        "parts": 4,
+        "slot_glass": 1
+      },
+      "makes": "slot_trap",
+      "damage": 40
+    },
+    {
+      "id": "rebar_brace",
+      "name": "REBAR BRACE",
+      "kind": "upgrade",
+      "what": "+10 max HP",
+      "cost": {
+        "parts": 6,
+        "rebar": 1,
+        "chain": 1
+      },
+      "max_hp": 10,
+      "max_level": 3
+    },
+    {
+      "id": "sledge_trap",
+      "name": "SLEDGE TRAP",
+      "kind": "trap",
+      "what": "Set it in the lair: it flattens a raider",
+      "cost": {
+        "parts": 5,
+        "sledge_head": 1
+      },
+      "makes": "sledge_trap",
+      "damage": 55
+    },
+    {
+      "id": "chisel_edge",
+      "name": "CHISEL EDGE",
+      "kind": "upgrade",
+      "what": "+1 durability on every improvised weapon",
+      "cost": {
+        "parts": 4,
+        "chisel": 1
+      },
+      "durability": 1,
+      "max_level": 2
+    },
+    {
+      "id": "silk_wrap",
+      "name": "SILK WRAP",
+      "kind": "heal",
+      "what": "Tap HEAL in a fight: +45 HP",
+      "cost": {
+        "parts": 3,
+        "silk_cord": 1
+      },
+      "makes": "silk_wrap",
+      "heal": 45
+    },
+    {
+      "id": "crystal_charm",
+      "name": "CRYSTAL CHARM",
+      "kind": "upgrade",
+      "what": "Heat falls 2 more per night",
+      "cost": {
+        "parts": 5,
+        "chandelier_crystal": 1
+      },
+      "heat_per_night": 2,
+      "max_level": 2
+    },
+    {
+      "id": "rapier_tip",
+      "name": "RAPIER TIP",
+      "kind": "upgrade",
+      "what": "+8% special damage",
+      "cost": {
+        "parts": 6,
+        "rapier_blade": 1
+      },
+      "special_damage": 0.08,
+      "max_level": 2
+    },
+    {
+      "id": "chitin_plating",
+      "name": "CHITIN PLATING",
+      "kind": "upgrade",
+      "what": "+12 max HP",
+      "cost": {
+        "parts": 6,
+        "chitin_plate": 1
+      },
+      "max_hp": 12,
+      "max_level": 2
+    },
+    {
+      "id": "needle_tonic",
+      "name": "NEEDLE TONIC",
+      "kind": "heal",
+      "what": "Tap HEAL in a fight: +60 HP",
+      "cost": {
+        "parts": 4,
+        "needle": 1,
+        "rattle": 1
+      },
+      "makes": "needle_tonic",
+      "heal": 60
+    }
   ],
   "items": {
-    "candle": {"name": "CANDLE"},
-    "stained_glass": {"name": "STAINED GLASS"},
-    "censer_chain": {"name": "CENSER CHAIN"},
-    "glass_trap": {"name": "GLASS TRAP"},
-    "wax_poultice": {"name": "WAX POULTICE"}
-  }
+    "candle": {
+      "name": "CANDLE"
+    },
+    "stained_glass": {
+      "name": "STAINED GLASS"
+    },
+    "censer_chain": {
+      "name": "CENSER CHAIN"
+    },
+    "glass_trap": {
+      "name": "GLASS TRAP"
+    },
+    "wax_poultice": {
+      "name": "WAX POULTICE"
+    },
+    "chips": {
+      "name": "CHIPS"
+    },
+    "wire": {
+      "name": "WIRE"
+    },
+    "slot_glass": {
+      "name": "SLOT GLASS"
+    },
+    "rebar": {
+      "name": "REBAR"
+    },
+    "chisel": {
+      "name": "CHISEL"
+    },
+    "chain": {
+      "name": "CHAIN"
+    },
+    "sledge_head": {
+      "name": "SLEDGE HEAD"
+    },
+    "rapier_blade": {
+      "name": "RAPIER BLADE"
+    },
+    "chandelier_crystal": {
+      "name": "CHANDELIER CRYSTAL"
+    },
+    "silk_cord": {
+      "name": "SILK CORD"
+    },
+    "chitin_plate": {
+      "name": "CHITIN PLATE"
+    },
+    "needle": {
+      "name": "NEEDLE"
+    },
+    "rattle": {
+      "name": "RATTLE"
+    },
+    "slot_trap": {
+      "name": "SLOT GLASS TRAP"
+    },
+    "sledge_trap": {
+      "name": "SLEDGE TRAP"
+    },
+    "silk_wrap": {
+      "name": "SILK WRAP"
+    },
+    "needle_tonic": {
+      "name": "NEEDLE TONIC"
+    }
+  },
+  "_why_m9": "M9 (Dec 16, 2026): every realm's parts have a use (docs/FULL_GAME_SCOPE.md M9). Upgrades may give durability, max_hp, special_damage or heat_per_night per level; heal items carry `heal`; traps carry `damage`. New recipes are appended: the first three keep their place because lair_tuning.gd names them by index."
 }
