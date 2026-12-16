@@ -53,7 +53,7 @@ Why the import (Nov 21): Claude Code skips AGENTS.md when CLAUDE.md exists unles
   plays in iPhone Safari, upright or sideways (sideways = smaller text). Pages is on (live Nov 26). CI job `web` exports it on
   every run and force-pushes it to `gh-pages` on main. Web preset: threads off, no COOP/COEP needed.
 - **Dec 15: Godot 4.8 stable** (PR #45). This supersedes the Nov 25 engine rule.
-- (Old, Nov 25: Godot 4.7.x only. Superseded by the Dec 15 line above; CI now requires 4.8.)
+- **Nov 25: Godot 4.7.x only** (Duff). CI fails if the engine or `config/features` drifts off 4.7.
 - **Nov 24: Milestone 3 built** (Claude, one PR): profile save (Save v4 + `Profile` autoload), every
   M2-review carry-over, and the lair (trophy wall, workshop, cold room, voice shrine, map room, heat,
   LAIR RAID, three corruption looks). RETURN HOME now opens the lair. Details + judgment calls:
