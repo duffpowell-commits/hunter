@@ -12,6 +12,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const SwipePad = preload("res://scripts/swipe_pad.gd")
 const VirtualStick = preload("res://scripts/virtual_stick.gd")
 const Arena = preload("res://scripts/arena.gd")
+const Character3D = preload("res://scripts/character3d.gd")
 
 var n := 0
 var bad := 0
@@ -515,6 +516,80 @@ func test_arena_setup() -> void:
 	check(a.is_in_group("tunable") and a.TUNE.has("enemy_telegraph"), "arena numbers are TUNE sliders")
 	check(a.hero.actions.has("heavy") and a.hero.actions.has("lunge"), "Hunter clips added to Character3D")
 	a.queue_free()
+	await process_frame
+
+
+## Dec 17 animation pass: every clip in data/anim_combat_set.json (UAL 1, UAL 2 and the retargeted
+## KayKit set) plays on Cain's rig: every track lands on a real bone, the pose moves, nothing goes
+## NaN, and he stays upright and on his feet except where the clip means to fall (death, dodge, hit).
+func test_combat_set_plays_on_cain() -> void:
+	var set_data := GameData.load_json("anim_combat_set")
+	set_data.erase("_why")
+	for role in ["idle", "locomotion", "strike_combo", "heavy_finisher", "block", "sneak", "dodge_roll",
+			"hit_reaction", "death", "spellcast"]:
+		check(set_data.has(role) and (set_data[role] as Array).size() > 0, "combat set has " + role)
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	var cain: Character3D = a.hero
+	var ap := cain.anim
+	var sk := cain.skeleton
+	cain.tree.active = false
+	var pelvis := sk.find_bone("pelvis")
+	var head := sk.find_bone("Head")
+	var foot := sk.find_bone("foot_l")
+	var kaykit := 0
+	for role in set_data:
+		for clip in set_data[role]:
+			if not ap.has_animation(clip):
+				check(false, "%s: clip %s is on Cain's AnimationPlayer" % [role, clip])
+				continue
+			if str(clip).begins_with("kaykit/"):
+				kaykit += 1
+			var anim := ap.get_animation(clip)
+			var stray := 0
+			for t in anim.get_track_count():
+				var path := anim.track_get_path(t)
+				var node := ap.get_node(ap.root_node).get_node_or_null(NodePath(path.get_concatenated_names()))
+				if node != sk or sk.find_bone(str(path.get_concatenated_subnames())) < 0:
+					stray += 1
+			check(stray == 0, "%s: all %d tracks of %s hit Cain's bones (%d stray)" % [role, anim.get_track_count(), clip, stray])
+			ap.play(clip)
+			var poses: Array[Quaternion] = []
+			var upright := true
+			var finite := true
+			var lowest := INF                  # lowest foot over the clip (runs have a flight phase)
+			for k in 5:
+				ap.seek(anim.length * k / 4.0, true)
+				var hp := sk.get_bone_global_pose(head).origin
+				var pp := sk.get_bone_global_pose(pelvis).origin
+				var arm := sk.get_bone_pose_rotation(sk.find_bone("upperarm_r"))
+				poses.append(arm * sk.get_bone_pose_rotation(sk.find_bone("thigh_l")))
+				finite = finite and hp.is_finite() and pp.is_finite() and arm.is_finite()
+				var low_foot := minf(sk.get_bone_global_pose(foot).origin.y, sk.get_bone_global_pose(sk.find_bone("foot_r")).origin.y)
+				lowest = minf(lowest, low_foot)
+				if k == 0 and not role in ["death", "dodge_roll", "hit_reaction", "sneak"]:
+					upright = upright and hp.y > pp.y + 0.3
+			var moved := false
+			for k in range(1, poses.size()):
+				moved = moved or poses[k].angle_to(poses[0]) > 0.02
+			check(finite, "%s: %s gives a finite pose" % [role, clip])
+			check(upright, "%s: %s starts upright, head over hips" % [role, clip])
+			check(lowest > -0.15 and lowest < 0.25, "%s: %s puts a foot on the ground, not through it (%.2f)" % [role, clip, lowest])
+			check(moved or role == "idle", "%s: %s moves Cain's limbs" % [role, clip])
+			ap.stop()
+	check(kaykit >= 10, "retargeted KayKit clips in the set (%d)" % kaykit)
+	a.queue_free()
+	await process_frame
+	# A KayKit clip also runs through Character3D's own AnimationTree as a one-shot action.
+	var c := Character3D.new()
+	c.extra_actions = {"kick": "kaykit/Melee_Unarmed_Attack_Kick", "block": "kaykit/Melee_Block"}
+	root.add_child(c)
+	await process_frame
+	c.act("kick")
+	await process_frame
+	check(c.is_acting("kick"), "Cain's tree plays the retargeted kick as an action")
+	c.queue_free()
 	await process_frame
 
 
