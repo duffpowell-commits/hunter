@@ -20,7 +20,11 @@ signal hit_taken(power: float)
 signal died
 
 const MODEL_DEFAULT := "res://assets/models/ual1_standard.glb"
-const EXTRA_CLIPS := {"ual2": "res://assets/models/ual2_standard.glb"}   # same skeleton, more clips
+## Extra clip libraries on the same skeleton: a .glb (its clips) or a baked AnimationLibrary.
+## `kaykit/` = KayKit Character Animations retargeted onto this rig by tools/retarget_kaykit.gd
+## (Dec 17, 2026 animation pass: block, kick, directional dodges, sneak, spellcast).
+const EXTRA_CLIPS := {"ual2": "res://assets/models/ual2_standard.glb",
+	"kaykit": "res://assets/anim/kaykit_ual.res"}
 const TOON = preload("res://shaders/toon.gdshader")
 const OUTLINE = preload("res://shaders/outline.gdshader")
 const FootIK = preload("res://scripts/foot_ik.gd")
@@ -136,7 +140,11 @@ func _ready() -> void:
 	for lib in EXTRA_CLIPS:
 		if anim.has_animation_library(lib):
 			continue
-		var src: Node = (load(EXTRA_CLIPS[lib]) as PackedScene).instantiate()
+		var res: Resource = load(EXTRA_CLIPS[lib])
+		if res is AnimationLibrary:
+			anim.add_animation_library(lib, res)
+			continue
+		var src: Node = (res as PackedScene).instantiate()
 		var ap: AnimationPlayer = src.find_children("*", "AnimationPlayer", true, false)[0]
 		anim.add_animation_library(lib, ap.get_animation_library(""))
 		src.free()

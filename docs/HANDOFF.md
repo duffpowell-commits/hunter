@@ -27,6 +27,16 @@ in every PR**, not only at the end: the log at the bottom is the running record.
     as of Nov 26).
 - Open PRs: only #12 (art generation guide, Grok's, waits on Duff). #21 and #22 merged Nov 24.
 
+## Animation pass, Workstream B (2026-12-18, Claude)
+- Cain's combat set is in `data/anim_combat_set.json` (idle, locomotion, strike combos, heavy
+  finisher, block, sneak, dodge/roll, hit reaction, death, spellcast): UAL 1 + UAL 2 clips (native,
+  zero retarget) plus 76 KayKit Character Animations clips retargeted once onto the universal rig
+  (`assets/anim/kaykit_ual.res`, library `kaykit/`, regenerate with `tools/retarget_kaykit.gd`).
+- Receipts, hashes and honest limits (wide arms, bouncy runs, open-hand punches):
+  `docs/ANIMATION_RECEIPTS.md`. Contact sheet: `docs/renders/anim_combat_set.png`.
+- Nothing in play uses a KayKit clip yet; `data/moves.json` still chooses moves. Wiring kick,
+  block, side dodges and the devil spellcast into combat is the next design call.
+
 ## Milestone 5 implementation checkpoint (2026-11-27)
 
 - Branch `codex/m5-cellar-casino` from `8b3a02c`; AI-nexus task T-020 (registration PR #11, lease held by Codex).

@@ -1,0 +1,13 @@
+{
+  "_why": "Dec 17, 2026 animation pass (Torque, at Duff's direction): the combat set every Hunter fighter must be able to play on Cain's rig (the Quaternius universal skeleton). UAL 1 clips are bare names, UAL 2 clips are `ual2/<name>` (same skeleton, zero retarget), KayKit clips are `kaykit/<name>` (retargeted once from Rig_Medium by tools/retarget_kaykit.gd). This file is the checklist tests/run_tests.gd (test_combat_set_plays_on_cain) and autoplay (ANIM COMBAT SET) verify; it does not rewire which clip a move uses in play (data/moves.json does that).",
+  "idle": ["Idle", "Sword_Idle", "kaykit/Melee_Unarmed_Idle"],
+  "locomotion": ["Walk", "Jog_Fwd", "Sprint", "kaykit/Running_Strafe_Left", "kaykit/Running_Strafe_Right", "kaykit/Walking_Backwards"],
+  "strike_combo": ["Punch_Jab", "Punch_Cross", "ual2/Melee_Hook", "ual2/Sword_Regular_A", "ual2/Sword_Regular_B", "ual2/Sword_Regular_C", "kaykit/Melee_Unarmed_Attack_Punch_A", "kaykit/Melee_Unarmed_Attack_Kick", "kaykit/Melee_1H_Attack_Slice_Diagonal", "kaykit/Melee_1H_Attack_Stab"],
+  "heavy_finisher": ["Sword_Attack", "ual2/Sword_Heavy_Combo", "ual2/Sword_Regular_Combo", "kaykit/Melee_2H_Attack_Chop", "kaykit/Melee_1H_Attack_Jump_Chop", "kaykit/Melee_2H_Attack_Spin"],
+  "block": ["ual2/Sword_Block", "kaykit/Melee_Block", "kaykit/Melee_Blocking", "kaykit/Melee_Block_Hit", "kaykit/Melee_Block_Attack"],
+  "sneak": ["Crouch_Idle", "Crouch_Fwd", "kaykit/Sneaking", "kaykit/Crouching"],
+  "dodge_roll": ["Roll", "ual2/Slide_Start", "kaykit/Dodge_Left", "kaykit/Dodge_Right", "kaykit/Dodge_Backward", "kaykit/Dodge_Forward"],
+  "hit_reaction": ["Hit_Chest", "Hit_Head", "ual2/Hit_Knockback", "kaykit/Hit_A", "kaykit/Hit_B"],
+  "death": ["Death01", "kaykit/Death_A", "kaykit/Death_B"],
+  "spellcast": ["Spell_Simple_Shoot", "Spell_Simple_Idle", "kaykit/Ranged_Magic_Spellcasting", "kaykit/Ranged_Magic_Shoot", "kaykit/Ranged_Magic_Summon", "kaykit/Ranged_Magic_Raise"]
+}
