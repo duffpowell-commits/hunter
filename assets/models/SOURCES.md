@@ -8,3 +8,6 @@
 Both share one 65-bone humanoid skeleton (UE5 mannequin names). UAL2 is loaded as clip library
 `ual2/` on top of UAL1's mannequin. Neither pack has a kick or side-step strafe clips.
 List every new model or clip pack here.
+
+Custom clips on the same skeleton live in `assets/anims/` (listed in `assets/anims/README.md`):
+`cain_let_it_out.glb` (Cain_LetItOut, original keyframes on the UAL1 rig, Dec 18, 2026).

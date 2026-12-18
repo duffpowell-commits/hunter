@@ -2012,3 +2012,43 @@ func test_gus_dice_minion_does_not_break_vesper_heal() -> void:
 	check(a._boss_move == "laying_of_hands" and a.heals_broken == 0, "a minion-only hit must not interrupt Vesper's prayer")
 	a.queue_free()
 	await process_frame
+
+
+## Custom clip (Duff, Dec 17): Cain's LET IT OUT transformation. Same 65-bone UAL skeleton, one clip
+## of 2.5-3.5 s, timing map ordered HUMAN < HORNS < DEMON inside the clip, and feet stay planted.
+func test_let_it_out_clip() -> void:
+	var ev: Dictionary = GameData.load_json("anim_events").get("cain_let_it_out", {})
+	check(not ev.is_empty(), "anim_events.json has cain_let_it_out")
+	if ev.is_empty():
+		return
+	var scene: Node = (load(str(ev.file)) as PackedScene).instantiate()
+	var ual: Node = (load("res://assets/models/ual1_standard.glb") as PackedScene).instantiate()
+	var sk: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+	var sk_ual: Skeleton3D = ual.find_children("*", "Skeleton3D", true, false)[0]
+	check(sk.get_bone_count() == sk_ual.get_bone_count(), "let it out: same bone count as UAL")
+	for i in sk_ual.get_bone_count():
+		check(sk.find_bone(sk_ual.get_bone_name(i)) >= 0, "let it out: has bone " + sk_ual.get_bone_name(i))
+	var ap: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
+	check(ap.has_animation(str(ev.clip)), "let it out: clip " + str(ev.clip))
+	if ap.has_animation(str(ev.clip)):
+		var len_s := ap.get_animation(str(ev.clip)).length
+		check(len_s >= 2.5 and len_s <= 3.5, "let it out: 2.5-3.5 s (%.2f)" % len_s)
+		check(absf(len_s - float(ev.frames) / float(ev.fps)) < 0.05, "let it out: frames/fps match the clip")
+		var fr := [int(ev.human[0]), int(ev.human[1]), int(ev.horns[0]), int(ev.horns_full), int(ev.horns[1]), int(ev.demon[0]), int(ev.demon[1])]
+		var ordered := true
+		for k in fr.size() - 1:
+			ordered = ordered and fr[k] < fr[k + 1]
+		check(ordered and fr[6] == int(ev.frames) and int(ev.ember_burst) == int(ev.demon[0]), "let it out: timing map ordered and inside the clip")
+		root.add_child(scene)
+		ap.play(str(ev.clip))
+		var lo := 9.0
+		var hi := -9.0
+		for t in [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, len_s]:
+			ap.seek(t, true)
+			var y := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("foot_l"))).origin.y
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+		check(hi - lo < 0.05, "let it out: left foot planted (moves %.3f m)" % (hi - lo))
+		root.remove_child(scene)
+	scene.free()
+	ual.free()
