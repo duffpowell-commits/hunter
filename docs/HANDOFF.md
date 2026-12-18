@@ -109,6 +109,7 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-18 03:50 Claude: LET IT OUT clip (Cain HUMAN -> HORNS -> DEMON, 3.0 s) on a hunter branch, NOT wired into play yet. Clip `assets/anims/cain_let_it_out.glb` (+ FBX in `assets/anims/fbx/`), timing map `data/anim_events.json`, preview `tools/render_let_it_out.gd`, renders `docs/renders/let_it_out_*`. Waits on Duff's look before any merge.
 - 2026-11-27 Codex: M5 seven-item design approved by Duff, implemented on `codex/m5-cellar-casino`; fresh-context preflight found and prompted fixes in vault combat, save reconciliation, atomic finisher reward, voice counters and test coverage. Final local checks: 91 rule tests, full autoplay, unsigned Android and web exports passed. Exact-head reviewer found a Pews healing regression on minion-only Loaded Dice; added red-first regression test and fixed the redundant interrupt.
 - 2026-11-26 19:45 Claude: handoff refresh: free-flow (#32) and Vig (#34-35) marked merged, Pages live, #21/#22 shown merged, next steps reordered.
 - 2026-11-26 18:05 Claude: fox pet merged (PR #34); Duff named it Vig (captions + credit use it).
