@@ -12,6 +12,7 @@ const RADIUS := 90.0
 const HOME := Vector2(130, 146)       # the idle hint: in from the outer edge, up from the bottom (wide, Dec 22 2026)
 
 var outer_right := false        # the stick is the left half (true = left-handed)
+var quiet := false              # a keyboard or pad is playing: no idle hint (the controls list sits there)
 var vec := Vector2.ZERO
 var _finger := -1
 var _origin := Vector2.ZERO
@@ -66,6 +67,8 @@ func held() -> bool:
 
 func _draw() -> void:
 	if _finger == -1:
+		if quiet:
+			return
 		# Nov 26 (8.5 pass): an idle hint so a first-timer sees where to move (it was blank).
 		var c := home()
 		draw_arc(c, 60, 0, TAU, 40, Color(1, 1, 1, 0.22), 3.0)

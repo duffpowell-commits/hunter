@@ -9,7 +9,8 @@ const UI = preload("res://scripts/ui.gd")
 
 var actions: Array = []
 var top := 120.0                      # distance from the top edge (clear the scene's HUD)
-var on_left := false                   # which top corner
+var on_left := false                   # which side
+var room := Vector2.ZERO               # set = sit in the bottom corner instead, text shrunk to fit this
 var used_keys := false                 # set by the first key / pad press
 var _label: Label
 
@@ -37,12 +38,22 @@ func _ready() -> void:
 	grow_horizontal = Control.GROW_DIRECTION_END if on_left else Control.GROW_DIRECTION_BEGIN
 	offset_right = 12 if on_left else -12
 	offset_left = offset_right
-	offset_top = top
+	if room != Vector2.ZERO:
+		anchor_top = 1.0
+		anchor_bottom = 1.0
+		grow_vertical = Control.GROW_DIRECTION_BEGIN
+		offset_top = -12
+		offset_bottom = -12
+	else:
+		offset_top = top
 	get_node("/root/Settings").changed.connect(func(_k): refresh())
 	refresh()
 
 
 func _input(e: InputEvent) -> void:
+	if used_keys and e is InputEventScreenTouch:       # back to thumbs: the buttons say it themselves
+		used_keys = false
+		refresh()
 	if not used_keys and (e is InputEventKey or e is InputEventJoypadButton or
 			(e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.5)):
 		used_keys = true
@@ -55,4 +66,6 @@ func refresh() -> void:
 	for a in actions:
 		lines.append("%s  %s" % [c.ACTIONS.get(a, a), c.describe(a)])
 	_label.text = "\n".join(lines)
+	if room != Vector2.ZERO:
+		_label.add_theme_font_size_override("font_size", UI.fit_size(_label.text, UI.font_size(18), room))
 	visible = used_keys and bool(get_node("/root/Settings").get_value("show_legend"))

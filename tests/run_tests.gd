@@ -3356,5 +3356,144 @@ func test_each_thumb_has_a_corner() -> void:
 	subs._middle()
 
 
+## Vig's review of build 133: with a keyboard or a pad the controls list came up over SNEAK and SIGHT. It
+## keeps off every button, the ring, a voice line and the captions; both hands, normal and biggest text,
+## narrowest and widest phone; and a finger on the glass puts it away.
+func test_controls_list_keeps_off_everything() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_legend.json"
+	var subs: Node = root.get_node("Subs")
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1200, 540)]:
+		for text: int in [1, 3]:
+			for left: bool in [false, true]:
+				s.values["text_size"] = text
+				s.values["left_handed"] = left
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var g := Screens.crowded(v)
+				var legend: PanelContainer = g.get_node("Legend")
+				check(not legend.visible, "no controls list while thumbs play")
+				Screens.press_key(g, left)              # keyboard one way round, gamepad the other
+				var box: Control = preload("res://scripts/voice_box.gd").make("vesper", "Kneel, little ledger. Let the congregation see what the Devil keeps on his payroll.")
+				g.add_child(box)
+				for i in 3:
+					await process_frame
+				g._fit_captions()
+				var where := "%d wide, text %d, %s" % [size.x, text, "left-handed, pad" if left else "right-handed, keyboard"]
+				var r := legend.get_global_rect()
+				check(legend.visible and Rect2(Vector2.ZERO, size).encloses(r), "%s: the list is up and on screen %s" % [where, r])
+				for b: Button in g.find_children("*", "Button", true, false):
+					if b.is_visible_in_tree():
+						check(not r.intersects(b.get_global_rect()), "%s: the list is off %s" % [where, b.name])
+				check(not r.intersects(box.get_global_rect()), "%s: the list is off a voice line" % where)
+				check(_circle_clear(r, g.pad.global_position + g.pad.home(), 70.0), "%s: the list is off the ring" % where)
+				var room := Vector2(subs._bg.offset_left, size.x + subs._bg.offset_right)
+				check(room.y - room.x > 220.0 and (r.position.x >= room.y if left else r.end.x <= room.x), "%s: captions start past the list %s" % [where, room])
+				check(g.stick.quiet, "%s: the stick's idle hint is under nothing" % where)
+				var touch := InputEventScreenTouch.new()
+				touch.pressed = true
+				legend._input(touch)
+				g._fit_captions()
+				check(not legend.visible and not g.stick.quiet, "%s: a finger puts the list away" % where)
+				v.free()
+				subs.clear()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+	subs._middle()
+
+
+## Vig's play of build 133: TAP SNEAK TO CROUCH stayed up through both of Vesper's phases and after his
+## death, with no SNEAK button on screen. A prompt goes when what it asks for goes.
+func test_prompts_go_when_the_button_goes() -> void:
+	const Coach = preload("res://scripts/coach.gd")
+	Coach.forget_all()
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_prompts.json"
+	save.clear()
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	var t: Node = g.tutor
+	t._learn("hunt_move")
+	for c in g.get_children():
+		if c is Coach:
+			c.free()
+	t._process(0.0)
+	check(t.current_id() == "hunt_sneak_btn", "the sneak prompt is up while you can sneak (%s)" % t.current_id())
+	g.arena.encounter_started = true
+	t._process(0.0)
+	await process_frame
+	check(not g.has_node("Coach_hunt_sneak_btn"), "spotted: the sneak prompt goes")
+	t._process(0.0)
+	check(t.current_id() == "hunt_light" and t._current.visible, "and the fight's own prompt takes over (%s)" % t.current_id())
+	g.arena.rules.boss_defeated = true
+	t._process(0.0)
+	check(not t._current.visible, "Vesper down: no fight prompt over the reward")
+	g.queue_free()
+	await process_frame
+	Coach.forget_all()
+	save.clear()
+	save.path = "user://run.json"
+
+
+## Vig's play of build 133: station names ran through the money line and the NEXT HUNT prompt. A name steps
+## aside while something on the HUD covers its spot, and comes back when the camera moves on.
+func test_place_names_step_aside_for_the_hud() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_names.json"
+	var prof := _fresh_profile("test_names_profile")
+	for where: String in ["lair", "casino", "price"]:
+		var v := SubViewport.new()
+		v.size = Vector2i(1170, 540)
+		root.add_child(v)
+		var g := Screens.game(v, where)
+		for i in 3:
+			await process_frame
+		var cam: Camera3D = g.arena.rig.cam
+		var names := get_nodes_in_group("place_name").filter(func(l): return g.is_ancestor_of(l))
+		check(names.size() >= 2, "%s has names on things (%d)" % [where, names.size()])
+		var l: Label3D = names[0]
+		var hud: Rect2 = g._ink(g.profile_label)
+		l.global_position = cam.project_position(hud.get_center(), 9.0)
+		g._clear_names()
+		check(not l.visible, "%s: %s hides behind the money line" % [where, l.text])
+		l.global_position = cam.project_position(Vector2(585, 330), 9.0)
+		g._clear_names()
+		check(l.visible, "%s: %s shows again in the open" % [where, l.text])
+		check(not g.arena._warn.is_in_group("place_name"), "%s: a boss's warning never hides" % where)
+		v.free()
+	save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+	root.get_node("Subs").clear()
+
+
+## Vig's play of build 133 in a browser: the search dots were empty boxes. A browser lends no fonts, so every
+## symbol in the scripts' and data's own text has to be in the game's font or its shipped backup.
+func test_every_symbol_has_a_glyph() -> void:
+	var own: Font = ThemeDB.fallback_font
+	var backup: Font = load("res://assets/fonts/symbols_dejavu.ttf")
+	check(own.fallbacks.has(backup), "the symbol font backs up the game's own")
+	var missing := {}
+	for dir: String in ["res://scripts", "res://data", "res://data/realms", "res://data/voices", "res://branding"]:
+		for f in DirAccess.get_files_at(dir):
+			if not (f.ends_with(".gd") or f.ends_with(".json")):
+				continue
+			for line in FileAccess.get_file_as_string(dir.path_join(f)).split("\n"):
+				if line.strip_edges().begins_with("#") or line.strip_edges().begins_with("\"_why\""):
+					continue
+				for i in line.length():
+					var c := line.unicode_at(i)
+					if c > 126 and not own.has_char(c) and not backup.has_char(c):
+						missing[String.chr(c)] = f
+	check(missing.is_empty(), "symbols no shipped font can draw: %s" % [missing])
+
+
 func _circle_clear(r: Rect2, c: Vector2, radius: float) -> bool:
 	return c.clamp(r.position, r.end).distance_to(c) >= radius

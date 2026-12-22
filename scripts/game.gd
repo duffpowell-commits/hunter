@@ -230,8 +230,10 @@ func _build() -> void:
 	tally.add_child(weapon_label)
 	var legend := ControlsLegend.make(["move_up", "attack", "heavy", "special", "dodge", "counter", "pause"])
 	legend.name = "Legend"
-	legend.top = COLUMN_TOP
-	legend.on_left = not left              # over the stick, which a keyboard or pad player isn't touching
+	# In the stick's corner, under SIGHT: whoever plays with keys or a pad isn't touching the stick, and its
+	# idle hint steps aside (Vig's review of build 133: up in the button column it covered SNEAK and SIGHT).
+	legend.on_left = not left
+	legend.room = LEGEND_ROOM
 	add_child(legend)
 	pause_btn = UI.button("PAUSE", pause)
 	_corner(pause_btn, left, true, SIDE_W)
@@ -271,10 +273,7 @@ func _build() -> void:
 	sight_btn.name = "Sight"
 	_corner(sight_btn, left, true, SIDE_W)
 	_drop(sight_btn, COLUMN_TOP + UI.MIN_TOUCH + UI.GAP)
-	# Captions go between the two thumbs' corners.
-	var pad_room := RING_SIDE + ACTION_W + UI.GAP
-	var stick_room := VirtualStick.HOME.x + 80
-	get_node("/root/Subs").between(pad_room if left else stick_room, stick_room if left else pad_room, self)
+	_fit_captions()
 	sight_tint = ColorRect.new()
 	sight_tint.name = "SightTint"
 	sight_tint.color = Color(0.55, 0.05, 0.05, 0.14)
@@ -286,6 +285,59 @@ func _build() -> void:
 		if sh.get_parent() == self:
 			move_child(sh, -1)
 	_refresh_hud()
+
+
+## Captions go between the two thumbs' corners, or beside the controls list when that's up.
+func _fit_captions() -> void:
+	var left: bool = _settings.get_value("left_handed")
+	var legend := get_node_or_null("Legend") as Control
+	var keys := legend != null and legend.visible
+	var pad_room: float = RING_SIDE + ACTION_W + UI.GAP
+	var stick_room: float = maxf(VirtualStick.HOME.x + 80, legend.size.x + 24.0 if keys else 0.0)
+	stick.quiet = keys
+	stick.queue_redraw()
+	get_node("/root/Subs").between(pad_room if left else stick_room, stick_room if left else pad_room, self)
+
+
+## Names over the lair's stations, props and the NEXT HUNT marker step aside when they'd print under the
+## HUD, a button or a prompt (Vig's play of build 133: WORKSHOP ran through the money line). A boss's
+## warnings never do: they aren't in this group.
+func _clear_names() -> void:
+	var cam: Camera3D = arena.rig.cam if arena != null and arena.rig != null else null
+	if cam == null:
+		return
+	var taken: Array[Rect2] = []
+	for c in get_children():
+		if c.name == "Readout":
+			for l: Label in c.get_children():
+				if l.text != "":
+					taken.append(_ink(l))
+		elif c is Coach and c.visible:
+			taken.append(_ink(c))
+		elif (c is Button or c is VoiceBox or c is Explainer or c.name == "Legend") and c.visible:
+			taken.append((c as Control).get_global_rect())
+	for l: Label3D in get_tree().get_nodes_in_group("place_name"):
+		if not is_ancestor_of(l) or cam.is_position_behind(l.global_position):
+			continue
+		var wide := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size) * l.pixel_size
+		var at := cam.unproject_position(l.global_position)
+		var one := cam.unproject_position(l.global_position + cam.global_basis.x).distance_to(at)
+		var r := Rect2(at - wide * one / 2.0, wide * one)
+		# Nor half a name along the top edge.
+		l.visible = r.position.y >= 0.0 and not taken.any(func(t: Rect2): return t.intersects(r))
+
+
+## Where a label's words really are: the label itself can be as wide as the screen.
+func _ink(l: Label) -> Rect2:
+	var n := l.get_theme_font_size("font_size")
+	var s := l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n)
+	var r := l.get_global_rect()
+	var x := r.position.x
+	if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+		x += (r.size.x - s.x) / 2.0
+	elif l.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+		x += r.size.x - s.x
+	return Rect2(Vector2(x, r.position.y), Vector2(s.x, r.size.y)).grow(4.0)
 
 
 ## One thumb half of the screen, below the HUD.
@@ -335,6 +387,7 @@ const COLUMN_TOP := 122           # SNEAK, under PAUSE with room to miss
 const CONTEXT_W := 260
 const ACTION_W := 152             # COUNTER, DODGE
 const ACTION_H := 86
+const LEGEND_ROOM := Vector2(280, 190)     # the controls list: between SIGHT and the bottom edge
 const RING_SIDE := 206            # in from the side to COUNTER and DODGE: past the ring, plus a gap
 
 
@@ -441,6 +494,8 @@ func _process(_dt: float) -> void:
 		return
 	arena.stick = stick.vec if stick != null else Vector2.ZERO
 	_search_tick(_dt)
+	_fit_captions()
+	_clear_names()
 	if pad != null:                  # live TUNE sliders reach the pad every frame
 		pad.hold_time = arena.hold_time
 		pad.swipe_min = arena.swipe_min

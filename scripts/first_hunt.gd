@@ -91,7 +91,17 @@ func _process(dt: float) -> void:
 	var ex := ui_parent.get_node_or_null("Explainer") as CanvasItem
 	var blocked: bool = ui_parent.get("paused") == true or ui_parent.get("over") == true \
 		or not get_tree().get_nodes_in_group("sheet").is_empty() or (ex != null and ex.visible)
+	# Nothing left to practise on once he's down, and no fight prompts over the reward.
+	if arena.get("rules") != null and arena.rules.boss_defeated:
+		blocked = true
 	if is_instance_valid(_current):
+		if current_id() == "hunt_sneak_btn" and not _can_sneak():
+			# He saw you first: SNEAK is gone, so its prompt goes too (it stayed up through both of Vesper's
+			# phases and after his death; Vig's play of build 133).
+			_learn("hunt_sneak_btn")
+			_current.queue_free()
+			_current = null
+			return
 		_current.visible = not blocked
 		return
 	if blocked:
@@ -111,7 +121,7 @@ func _process(dt: float) -> void:
 	if step[0] == "hunt_counter" and not arena.counter_ready():
 		return
 	# Sneaking only makes sense before he's seen you; skip it once the fight is on.
-	if step[0] == "hunt_sneak_btn" and arena.get("encounter_started") == true:
+	if step[0] == "hunt_sneak_btn" and not _can_sneak():
 		_learn(step[0])
 		return
 	if next != _step:
@@ -130,6 +140,11 @@ func _process(dt: float) -> void:
 		return done)
 	if _current == null:
 		_learned[id] = true
+
+
+## Is the SNEAK button there to tap?
+func _can_sneak() -> bool:
+	return arena.has_method("stealth_allowed") and arena.call("stealth_allowed") == true
 
 
 func _learn(id: String) -> void:

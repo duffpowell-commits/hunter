@@ -78,6 +78,14 @@ static func crowded(v: Node) -> Control:
 	return g
 
 
+## What a keyboard or a pad does first: the controls list comes up.
+static func press_key(g: Control, pad: bool = false) -> void:
+	var e: InputEvent = InputEventJoypadButton.new() if pad else InputEventKey.new()
+	e.pressed = true
+	g.get_node("Legend")._input(e)
+	g._fit_captions()
+
+
 ## The lair greets you with a voice line a frame after it loads. Gone, except on the screens about it.
 static func settle(v: Node, name: String) -> void:
 	if name == "voice line":
@@ -119,6 +127,7 @@ static func all() -> Dictionary:
 		"hunt": func(v): game(v),
 		"every button": func(v): crowded(v),
 		"voice line": func(v): crowded(v).add_child(VoiceBox.make("vesper", "Kneel, little ledger. Let the congregation see what the Devil keeps on his payroll these days.")),
+		"controls list": func(v): press_key(crowded(v)),
 		"finisher": func(v): game(v)._on_finish_requested(),
 		"voice eaten": func(v): game(v)._on_voice_unlocked(),
 		"pause": func(v): game(v).pause(),

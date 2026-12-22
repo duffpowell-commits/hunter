@@ -194,7 +194,7 @@ static func _voices(game: Control, sh: VBoxContainer) -> void:
 
 static func _voice_label(p: Dictionary, id: String) -> String:
 	if LairRules.voice_locked(p, id):
-		return str(LairRules.voice_grudge(id).get("locked", "🔒 LOCKED"))
+		return str(LairRules.voice_grudge(id).get("locked", "LOCKED"))
 	var v := GameData.load_json("voices/" + id)
 	var m := LairRules.voice_move(v, int(p.voice_levels.get(id, 0)))
 	return "%s: %s %d" % [str(v.get("short", id)).to_upper(), m.get("name", ""), int(m.get("damage", 0))]
