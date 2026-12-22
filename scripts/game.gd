@@ -112,6 +112,12 @@ func _ready() -> void:
 		explainer = Explainer.new()
 		explainer.add_to_group("keep")
 		add_child(explainer)
+	var last := Last.new(func():
+		if not (paused or over):
+			_clear_names())
+	last.name = "Last"
+	last.add_to_group("keep")
+	add_child(last)
 	if _saved_hp > 0:
 		arena.hp = mini(_saved_hp, arena.max_hp)
 	arena.ko.connect(_on_ko)
@@ -299,13 +305,29 @@ func _fit_captions() -> void:
 	get_node("/root/Subs").between(pad_room if left else stick_room, stick_room if left else pad_room, self)
 
 
+## Runs after everything else has moved this frame. The camera, the buttons and the prompts all settle after
+## game.gd's own turn, so names checked there were a frame late: CAGE and TROPHIES slid under a button and out
+## again (Vig's play of build 134).
+class Last extends Node:
+	var run: Callable
+
+	func _init(what: Callable) -> void:
+		run = what
+		process_priority = 1000
+
+	func _process(_dt: float) -> void:
+		run.call()
+
+
 ## Names over the lair's stations, props and the NEXT HUNT marker step aside when they'd print under the
-## HUD, a button or a prompt (Vig's play of build 133: WORKSHOP ran through the money line). A boss's
-## warnings never do: they aren't in this group.
+## HUD, a button, a prompt or each other (Vig's play of build 133: WORKSHOP ran through the money line). A
+## boss's warnings never do: they aren't in this group, and a prompt gives way to them.
 func _clear_names() -> void:
 	var cam: Camera3D = arena.rig.cam if arena != null and arena.rig != null else null
 	if cam == null:
 		return
+	var warn: Rect2 = _name_rect(cam, arena._warn) if arena._warn != null and arena._warn.is_visible_in_tree() \
+		and not cam.is_position_behind(arena._warn.global_position) else Rect2()
 	var taken: Array[Rect2] = []
 	for c in get_children():
 		if c.name == "Readout":
@@ -314,17 +336,70 @@ func _clear_names() -> void:
 					taken.append(_ink(l))
 		elif c is Coach and c.visible:
 			taken.append(_ink(c))
+			if warn.has_area() and warn.intersects(taken.back()):
+				c.modulate.a = 0.0        # Coach sets it again next frame
 		elif (c is Button or c is VoiceBox or c is Explainer or c.name == "Legend") and c.visible:
 			taken.append((c as Control).get_global_rect())
-	for l: Label3D in get_tree().get_nodes_in_group("place_name"):
-		if not is_ancestor_of(l) or cam.is_position_behind(l.global_position):
-			continue
-		var wide := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size) * l.pixel_size
-		var at := cam.unproject_position(l.global_position)
-		var one := cam.unproject_position(l.global_position + cam.global_basis.x).distance_to(at)
-		var r := Rect2(at - wide * one / 2.0, wide * one)
-		# Nor half a name along the top edge.
-		l.visible = r.position.y >= 0.0 and not taken.any(func(t: Rect2): return t.intersects(r))
+	if warn.has_area():
+		taken.append(warn)
+	for mark: Node3D in get_tree().get_nodes_in_group("place_mark"):      # NEXT HUNT's arrow, off the money line
+		if is_ancestor_of(mark):
+			var at := cam.unproject_position(mark.global_position)
+			var half := cam.unproject_position(mark.global_position + cam.global_basis.x * 0.3).distance_to(at)
+			var spot := Rect2(at, Vector2.ZERO).grow(half if mark.visible else half + 10.0)
+			mark.visible = not taken.any(func(t: Rect2): return t.intersects(spot))
+	for ring in [stick, pad]:                    # a name may pass over open floor, not through STRIKE or MOVE
+		if ring != null:
+			taken.append(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(SwipePad.RING))
+	var names: Array = get_tree().get_nodes_in_group("place_name").filter(func(l: Label3D):
+		return is_ancestor_of(l) and l.get_parent_node_3d().is_visible_in_tree() and not cam.is_position_behind(l.global_position))
+	# Two names on one spot: NEXT HUNT wins, then the one nearer the camera.
+	names.sort_custom(func(a: Label3D, b: Label3D):
+		return a.no_depth_test if a.no_depth_test != b.no_depth_test \
+			else cam.global_position.distance_squared_to(a.global_position) < cam.global_position.distance_squared_to(b.global_position))
+	for l: Label3D in names:
+		var r := _name_rect(cam, l)
+		var push := _push(r if l.visible else r.grow(10.0), taken)   # extra room to come back, so it doesn't blink
+		l.visible = is_finite(push)
+		if l.visible:
+			r.position.x += push
+			taken.append(r)
+			l.offset.x = push / _name_scale(cam, l)
+
+
+## How far a name has to slide sideways to be clear: 0 where it stands, INF when up to half its width won't do
+## it, or when it would be cut by the top edge. At huge text the money line hid NEXT HUNT and MAP ROOM even
+## while you stood at the map.
+func _push(r: Rect2, taken: Array[Rect2]) -> float:
+	if r.position.y < 0.0:
+		return INF
+	var ways: Array[float] = [0.0]
+	for t in taken:
+		if t.position.y < r.end.y and t.end.y > r.position.y:
+			ways.append(t.end.x - r.position.x + 1.0)
+			ways.append(t.position.x - r.end.x - 1.0)
+	ways.sort_custom(func(a: float, b: float): return absf(a) < absf(b))
+	for x in ways:
+		if absf(x) > r.size.x / 2.0:
+			break
+		var there := Rect2(r.position + Vector2(x, 0), r.size)
+		if not taken.any(func(t: Rect2): return t.intersects(there)):
+			return x
+	return INF
+
+
+## Where a name in the world prints on screen before any slide, its outline included.
+func _name_rect(cam: Camera3D, l: Label3D) -> Rect2:
+	var font: Font = l.font if l.font != null else ThemeDB.fallback_font
+	var size := font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size) + Vector2.ONE * l.outline_size
+	size *= _name_scale(cam, l)
+	return Rect2(cam.unproject_position(l.global_position) - size / 2.0, size)
+
+
+## Screen units per pixel of the name's own lettering.
+func _name_scale(cam: Camera3D, l: Label3D) -> float:
+	var at := cam.unproject_position(l.global_position)
+	return maxf(cam.unproject_position(l.global_position + cam.global_basis.x).distance_to(at) * l.pixel_size, 0.0001)
 
 
 ## Where a label's words really are: the label itself can be as wide as the screen.
@@ -411,6 +486,8 @@ func _refresh_hud() -> void:
 		var vals := {"cash": int(p.cash), "heat": int(p.heat), "parts": int(p.parts), "corruption": int(p.corruption)}
 		if Realms.is_hunt(where) and arena.get("rules") != null and arena.get("encounter_started") != true:
 			vals["study"] = int(arena.rules.studied) / 10
+		else:
+			explainer.drop("study")
 		if arena.combat.weapon != "":
 			vals["wear"] = arena.combat.durability
 		explainer.watch(vals)
@@ -495,7 +572,6 @@ func _process(_dt: float) -> void:
 	arena.stick = stick.vec if stick != null else Vector2.ZERO
 	_search_tick(_dt)
 	_fit_captions()
-	_clear_names()
 	if pad != null:                  # live TUNE sliders reach the pad every frame
 		pad.hold_time = arena.hold_time
 		pad.swipe_min = arena.swipe_min

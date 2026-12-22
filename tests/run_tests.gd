@@ -3431,10 +3431,25 @@ func test_prompts_go_when_the_button_goes() -> void:
 	t._process(0.0)
 	t._process(0.0)
 	check(t.current_id() == "hunt_light", "a minion hunting you: the strike prompt, not the sneak one (%s)" % t.current_id())
+	# Vig's review of 51c5d26: the strike prompt outlived its target, and SNEAK never came back.
+	g.arena._foes[0].aggro = false
+	g.arena._foes[0].actor.global_position = g.arena.hero.global_position + Vector3(0, 0, -20)
+	for foe in g.arena._foes.slice(1):
+		foe.actor.global_position = g.arena.hero.global_position + Vector3(3, 0, -20)
+	t._process(0.0)
+	t._process(0.0)
+	check(t.current_id() == "hunt_sneak_btn" and not t._learned.has("hunt_light"), "it lost you and walked off: SNEAK is back, STRIKE isn't learned (%s)" % t.current_id())
+	g.arena._foes[0].aggro = true
+	g.arena._foes[0].actor.global_position = g.arena.hero.global_position + Vector3(0, 0, -2)
+	t._process(0.0)
+	t._process(0.0)
+	check(t.current_id() == "hunt_light", "it's back on you: STRIKE again (%s)" % t.current_id())
+	g.arena._foes[0].actor.global_position = g.arena.hero.global_position + Vector3(0, 0, -5)
+	t._process(0.0)
+	check(t.current_id() == "hunt_light", "a step out of reach doesn't blink it (%s)" % t.current_id())
 	for foe in g.arena._foes:
 		foe.dead = true
-	t._current.queue_free()
-	await process_frame
+	t._process(0.0)
 	t._process(0.0)
 	check(t.current_id() == "hunt_sneak_btn", "minions down, Vesper unaware: the sneak prompt is back (%s)" % t.current_id())
 	g.arena.encounter_started = true
@@ -3484,6 +3499,141 @@ func test_place_names_step_aside_for_the_hud() -> void:
 	save.path = "user://run.json"
 	_restore_profile(prof)
 	root.get_node("Subs").clear()
+
+
+## Vig's play of build 134: at huge text CAGE ran over NEXT HUNT and TROPHIES slid under the Trophy Wall
+## button. The names were checked before the camera and the buttons had moved, so each was a frame late.
+## This walks past every station and looks at each frame as it's drawn, in both hands.
+func test_no_name_under_a_button_on_any_frame() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_walk.json"
+	var prof := _fresh_profile("test_walk_profile")
+	for left: bool in [true, false]:
+		s.reset_for_tests()
+		s.set_value("text_size", 3)
+		s.set_value("left_handed", left)
+		var v := SubViewport.new()
+		v.size = Vector2i(1170, 540)
+		root.add_child(v)
+		var g := Screens.game(v, "lair")
+		await process_frame
+		var cam: Camera3D = g.arena.rig.cam
+		var hits := {}
+		var shown := {}
+		var stops: Array = g.arena.cfg.layout.stations.values().map(func(st): return GameData.vec3(st))
+		for stop: Vector3 in stops:
+			g.arena.hero.global_position = Vector3(stop.x, 0.0, stop.z).lerp(Vector3.ZERO, 0.15)
+			for i in 14:
+				if i == 12:
+					for k in 30:
+						g.arena.rig._process(0.1)      # and where the camera comes to rest, however fast this machine is
+				await process_frame          # emitted before anything moves: what's here is what was drawn
+				var rects := {}
+				var arrow: Node3D = g.arena.next_marker.get_child(1)
+				if arrow.is_visible_in_tree() and Rect2(cam.unproject_position(arrow.global_position), Vector2.ONE).intersects(g._ink(g.profile_label)):
+					hits["the arrow on the money line"] = true
+				for l: Label3D in get_nodes_in_group("place_name").filter(func(n): return g.is_ancestor_of(n) and n.visible):
+					if not cam.is_position_behind(l.global_position):
+						rects[l.text] = _drawn(cam, l)
+						shown[l.text] = true
+				for a: String in rects:
+					for ring: Control in [g.stick, g.pad]:
+						if rects[a].grow(-2.0).intersects(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(60.0)):
+							hits["%s through %s's ring" % [a, ring.name]] = true
+					for b: Button in g.get_children().filter(func(c): return c is Button and c.visible):
+						if rects[a].intersects(b.get_global_rect()):
+							hits["%s under %s" % [a, b.name]] = true
+					for b: String in rects:
+						if a < b and rects[a].intersects(rects[b]):
+							hits["%s over %s" % [a, b]] = true
+		var hand := "left-handed" if left else "right-handed"
+		check(stops.size() >= 6, "%s: walked to every station (%d)" % [hand, stops.size()])
+		check(hits.is_empty(), "%s: no name under a button or another name on any frame %s" % [hand, hits.keys()])
+		for must in ["NEXT HUNT", "CAGE", "TROPHIES", "WORKSHOP", "COLD ROOM", "VOICES", "MAP ROOM"]:
+			check(shown.has(must), "%s: %s still shows somewhere on the walk" % [hand, must])
+		v.free()
+	s.reset_for_tests()
+	save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+	root.get_node("Subs").clear()
+
+
+## A name's words on screen, measured here on purpose rather than with game.gd's own sum.
+func _drawn(cam: Camera3D, l: Label3D) -> Rect2:
+	var wide := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size) * l.pixel_size
+	var at := cam.unproject_position(l.global_position)
+	var px := cam.unproject_position(l.global_position + cam.global_basis.x).distance_to(at)
+	return Rect2(at - wide * px / 2.0 + Vector2(l.offset.x * l.pixel_size * px, 0), wide * px)
+
+
+## Vig's play of build 134: the STUDY line told you to watch unseen after Vesper had seen you, and a boss's
+## "!" printed through HOLD FOR HEAVY.
+func test_hints_give_way_to_the_fight() -> void:
+	const Coach = preload("res://scripts/coach.gd")
+	const Explainer = preload("res://scripts/explainer.gd")
+	Coach.forget_all()
+	Explainer.forget_all()
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_hints.json"
+	save.clear()
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	g.arena.process_mode = Node.PROCESS_MODE_DISABLED
+	g._refresh_hud()
+	g.arena.rules.studied = 60.0
+	g._refresh_hud()
+	check(g.explainer.queue == ["study"], "studying Vesper queues the STUDY line %s" % [g.explainer.queue])
+	g.arena.encounter_started = true
+	g._refresh_hud()
+	g.explainer._process(0.0)
+	check(not g.explainer.visible and not Explainer.seen("study"), "seen first: the line never comes, and waits for another hunt")
+	g.arena.encounter_started = false
+	g.arena.rules.studied = 120.0
+	g._refresh_hud()
+	g.explainer._process(0.0)
+	check(g.explainer.visible, "unseen: the STUDY line shows")
+	g.arena.encounter_started = true
+	g._refresh_hud()
+	check(not g.explainer.visible, "seen while it's up: it goes at once")
+	for c in g.get_children():
+		if c is Coach:
+			c.free()
+	var c := Coach.teach(g, "hunt_heavy", "HOLD FOR HEAVY", func(): return false)
+	await process_frame
+	var cam: Camera3D = g.arena.rig.cam
+	g.arena._warn.top_level = true
+	g.arena._warn.visible = true
+	g.arena._warn.global_position = cam.project_position(g._ink(c).get_center(), 9.0)
+	c._process(0.0)
+	g._clear_names()
+	check(c.modulate.a == 0.0, "a boss's ! on the prompt: the prompt gives way")
+	g.arena._warn.visible = false
+	c._process(0.0)
+	g._clear_names()
+	check(c.modulate.a > 0.0, "the warning's gone: the prompt is back")
+	g.queue_free()
+	await process_frame
+	save.clear()
+	save.path = "user://run.json"
+	Explainer.forget_all()
+	Coach.forget_all()
+
+
+## Vig's review of 51c5d26: the symbol font went out without its permission and trademark notices.
+func test_font_notices_ship() -> void:
+	var text := FileAccess.get_file_as_string("res://assets/fonts/DEJAVU_LICENSE.txt")
+	for must in ["Copyright (c) 2003 by Bitstream, Inc.", "a trademark of Bitstream, Inc.", "Permission is hereby granted, free of charge",
+			"Copyright (c) 2006 by Tavmjong Bah.", "THE FONT SOFTWARE IS PROVIDED \"AS IS\""]:
+		check(text.contains(must), "the font's notices say: %s" % must)
+	var presets := ConfigFile.new()
+	presets.load("res://export_presets.cfg")
+	for sec in ["preset.0", "preset.1"]:
+		check("assets/fonts/*.txt" in str(presets.get_value(sec, "include_filter", "")), "%s ships the notices" % presets.get_value(sec, "name"))
 
 
 ## Vig's play of build 133 in a browser: the search dots were empty boxes. A browser lends no fonts, so every

@@ -314,6 +314,7 @@ func _build_next_marker(at: Vector3) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = UI.key("warn")
 	arrow.material_override = mat
+	arrow.add_to_group("place_mark")
 	next_marker.add_child(arrow)
 
 

@@ -72,11 +72,15 @@ func _check(id: String) -> bool:
 	return true
 
 
-func _has_target() -> bool:
+const REACH := 4.5            # metres: a foe this close is one to practise on
+const LET_GO := 6.0           # a prompt already up holds on a little further, so it doesn't blink
+
+
+func _has_target(within: float = REACH) -> bool:
 	if arena.get("encounter_started") == true:
 		return true
 	for foe in arena._foes:
-		if not foe.dead and arena.hero.global_position.distance_to(foe.actor.global_position) < 4.5:
+		if not foe.dead and arena.hero.global_position.distance_to(foe.actor.global_position) < within:
 			return true
 	return false
 
@@ -104,6 +108,10 @@ func _process(dt: float) -> void:
 			return
 		if current_id() == "hunt_sneak_btn" and _hunted():
 			_current.queue_free()             # not learned: it comes back once nobody is on you
+			_current = null
+			return
+		if STEPS[_step][2] == true and not _current.learned and not _has_target(LET_GO):
+			_current.queue_free()             # nobody left to try it on: it comes back with the next one
 			_current = null
 			return
 		_current.visible = not blocked

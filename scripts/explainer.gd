@@ -18,6 +18,7 @@ const LINES := {
 
 var _last := {}
 var _left := 0.0
+var _showing := ""
 var _label: Label
 var queue: Array[String] = []
 var shown: Array[String] = []          # ids explained this session (autoplay reads it)
@@ -62,6 +63,15 @@ func watch(values: Dictionary) -> void:
 				queue.append(id)
 
 
+## This line stopped being true (Vesper saw you: no more studying him). Off the screen, out of the queue; if
+## it never showed, it still can another time.
+func drop(id: String) -> void:
+	queue.erase(id)
+	if _showing == id and _left > 0.0:
+		_left = 0.0
+		visible = false
+
+
 func _process(dt: float) -> void:
 	if get_parent().has_node("VoiceBox"):      # same strip: the voice goes first, the line waits its turn
 		visible = false
@@ -80,6 +90,7 @@ func _process(dt: float) -> void:
 	cfg.set_value("seen", id, true)
 	cfg.save(PATH)
 	shown.append(id)
+	_showing = id
 	_label.text = LINES[id]
 	UI.top_strip(self)
 	visible = true
