@@ -128,10 +128,7 @@ func _process(dt: float) -> void:
 		if done:
 			_learned[id] = true
 		return done)
-	if _current != null:              # above the hero, not across him
-		_current.anchor_top = 0.3
-		_current.anchor_bottom = 0.3
-	else:
+	if _current == null:
 		_learned[id] = true
 
 

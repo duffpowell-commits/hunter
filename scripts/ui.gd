@@ -2,15 +2,21 @@ extends RefCounted
 ## One place for the look and the touch rules. Every screen builds its UI with these helpers,
 ## so text size, high contrast and colorblind colours apply everywhere.
 ##
-## Touch rule: the UI canvas is 540 wide. On a typical 1080-wide, ~420 dpi phone one base unit
-## is ~0.77 dp, so 48 dp is ~62 units. MIN_TOUCH = 72 leaves room for fat fingers; GAP keeps
+## Wide rule (Duff, Dec 22 2026): games are widescreen unless he says otherwise. The UI canvas is
+## 960x540 and "expand" makes it wider on a phone (about 1170x540), never taller. So height is the
+## scarce side: 540 units hold a title, three or four buttons and no more. Put things side by side
+## (`columns`), and let `sheet` scroll what still doesn't fit.
+##
+## Touch rule: the short side of the UI canvas is 540. On a typical 1080-pixel, ~420 dpi phone one
+## unit is ~0.77 dp, so 48 dp is ~62 units. MIN_TOUCH = 72 leaves room for fat fingers; GAP keeps
 ## buttons from touching.
-## Why "UI canvas" (Hunter, Nov 21): the project base is 720x1280 (docs/BUILD_SPEC.md), and
-## display/window/stretch/scale = 1.3333 in project.godot makes the UI canvas 540 wide again, so
-## these numbers still hold.
+## Why "UI canvas" (Hunter, Nov 21): the project base is 1280x720 (docs/BUILD_SPEC.md), and
+## display/window/stretch/scale = 1.3333 in project.godot makes the UI canvas 960x540, so these
+## numbers hold.
 
 const MIN_TOUCH := 72
 const GAP := 18
+const SHEET_MARGIN := 12          # a sheet never gets closer to the top and bottom than this
 
 const BG := Color("12161f")
 const PANEL := Color("1d2433")
@@ -116,6 +122,7 @@ static func button(text: String, on_press: Callable = Callable(), h: int = MIN_T
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_PASS   # a finger drag that starts on a button still scrolls its list
 	b.custom_minimum_size = Vector2(0, h)
 	b.add_theme_font_size_override("font_size", font_size(24))
 	if on_press.is_valid():
@@ -137,8 +144,106 @@ static func label(text: String, size: int = 22, color: Color = Color(0, 0, 0, 0)
 	return l
 
 
+## A row of equal columns for a sheet or a menu: the wide-screen way to fit more buttons without
+## scrolling. Fill it like a VBox; items flow left to right, then down. Long button names wrap
+## inside their column, so the biggest text size makes a taller row, not a sheet wider than the phone.
+static func columns(n: int = 2, wrap := true) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = n
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_theme_constant_override("h_separation", GAP)
+	g.add_theme_constant_override("v_separation", GAP)
+	g.child_entered_tree.connect(func(c: Node):
+		if c is Control:
+			(c as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if wrap and c is Button:
+			(c as Button).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART)
+	return g
+
+
+
+
+## A button whose size is fixed by where it sits (the fight's corner buttons): the words shrink to fit it,
+## so a longer label or bigger text never pushes it over the button next door.
+static func set_fitted(b: Button, text: String, base: int = 24) -> void:
+	var want := font_size(base)
+	if b.text == text and b.get_meta("fitted", 0) == want:
+		return
+	b.text = text
+	b.set_meta("fitted", want)
+	var room := Vector2(absf(b.offset_right - b.offset_left) - 40, b.custom_minimum_size.y - 20)
+	b.add_theme_font_size_override("font_size", fit_size(text, want, room))
+
+
+## The biggest font size, up to `want`, at which `text` (one line per line break) fits `room`.
+static func fit_size(text: String, want: int, room: Vector2) -> int:
+	var f := ThemeDB.fallback_font
+	var n := want
+	while n > 12:
+		var s := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, n)
+		if s.x <= room.x and s.y <= room.y:
+			break
+		n -= 1
+	return n
+
+
+## In the fight: a strip across the top between the two columns of buttons, under the HP readout. The pad
+## side keeps more room (combo and weapon sit there), and it mirrors with LEFT-HANDED CONTROLS.
+const STICK_SIDE := 192
+const PAD_SIDE := 302
+
+static func top_strip(c: Control) -> void:
+	var s := _s()
+	var left: bool = s != null and s.get_value("left_handed")
+	c.anchor_left = 0.0
+	c.anchor_right = 1.0
+	c.offset_left = PAD_SIDE if left else STICK_SIDE
+	c.offset_right = -(STICK_SIDE if left else PAD_SIDE)
+	var read := c.get_parent().get_node_or_null("Readout") as Control
+	c.offset_top = maxf(96.0, read.get_rect().end.y + 4.0 if read != null else 0.0)
+	c.offset_bottom = c.offset_top
+
+## A sheet's heading with its close button beside it, so closing never scrolls out of reach and costs no
+## row of its own. `sub` is an optional small line under the heading.
+static func heading(box: VBoxContainer, title: String, close_text: String = "CLOSE", sub: String = "", on_close: Callable = Callable()) -> Button:
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", GAP)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 0)
+	words.add_child(label(title, 28, ACCENT))
+	if not sub.is_empty():
+		words.add_child(label(sub, 16, DIM))
+	top.add_child(words)
+	var b := button(close_text, on_close if on_close.is_valid() else func(): close_sheet(box))
+	b.name = "Close"
+	b.custom_minimum_size.x = 160
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(b)
+	box.add_child(top)
+	return b
+
+
+## A list that scrolls on its own under a sheet's heading: `columns` inside, as tall as the screen has left
+## after `reserve` units of heading, margins and anything else on the sheet. Returns the columns to fill.
+static func scroll_list(box: VBoxContainer, n: int = 2, reserve: float = 190.0, list_name: String = "List") -> GridContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = list_name
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 12
+	box.add_child(scroll)
+	var root := box.get_meta("sheet") as Control
+	var fit := func(): scroll.custom_minimum_size.y = maxf(3 * MIN_TOUCH, root.get_viewport().get_visible_rect().size.y - reserve)
+	fit.call()
+	root.resized.connect(fit)
+	var col := columns(n)
+	scroll.add_child(col)
+	return col
+
 ## A modal sheet: dims everything under it and swallows touches. Returns the VBox to fill.
 ## The sheet node itself is box.get_meta("sheet"); free it to close.
+## Taller than the screen (big text, many rows)? It scrolls, so the last button is always reachable.
 static func sheet(parent: Node, width: int = 460) -> VBoxContainer:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -155,11 +260,22 @@ static func sheet(parent: Node, width: int = 460) -> VBoxContainer:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(width, 0)
+	panel.custom_minimum_size = Vector2(minf(width, parent.get_viewport().get_visible_rect().size.x - 2 * SHEET_MARGIN), 0)
 	center.add_child(panel)
+	var scroll := ScrollContainer.new()
+	scroll.name = "SheetScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 12          # a tap that wobbles is still a tap
+	panel.add_child(scroll)
 	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", GAP)
-	panel.add_child(box)
+	scroll.add_child(box)
+	var fit := func():
+		var room := root.size.y - 2 * SHEET_MARGIN - panel.get_theme_stylebox("panel").get_minimum_size().y
+		scroll.custom_minimum_size.y = minf(ceilf(box.get_combined_minimum_size().y), maxf(room, MIN_TOUCH))
+	box.minimum_size_changed.connect(fit)
+	root.resized.connect(fit)
 	box.set_meta("sheet", root)
 	return box
 

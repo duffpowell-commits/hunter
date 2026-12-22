@@ -116,16 +116,18 @@ func test_config_paths() -> void:
 	check(Config.release_url().begins_with("https://github.com/") and Config.release_url().ends_with("/releases/download/dev/"), "release url")
 
 
-## Hunter M0 (docs/BUILD_SPEC.md hard rules): named Hunter, portrait 720x1280, canvas_items stretch,
+## Hunter M0 (docs/BUILD_SPEC.md hard rules): named Hunter, wide 1280x720 (Dec 22 2026; upright before), canvas_items stretch,
 ## expand aspect, Compatibility renderer, engine 4.6. Why (Nov 21): these were the copy's only
 ## edits to the starter's settings, so a later copy or merge must not undo them silently.
 func test_hunter_project_settings() -> void:
 	var g := func(k: String): return ProjectSettings.get_setting(k)
 	check(g.call("application/config/name") == "Hunter", "config/name is Hunter")
-	check(int(g.call("display/window/size/viewport_width")) == 720 and int(g.call("display/window/size/viewport_height")) == 1280, "base canvas 720x1280")
+	check(int(g.call("display/window/size/viewport_width")) == 1280 and int(g.call("display/window/size/viewport_height")) == 720, "base canvas 1280x720")
+	check(int(g.call("display/window/handheld/orientation")) == DisplayServer.SCREEN_SENSOR_LANDSCAPE,
+		"sensor landscape: sideways with auto-rotate off, both ways round")
 	check(g.call("display/window/stretch/mode") == "canvas_items", "canvas_items stretch")
 	check(g.call("display/window/stretch/aspect") == "expand", "expand aspect")
-	check(is_equal_approx(float(g.call("display/window/stretch/scale")), 1.3333), "UI scale keeps the 540-wide UI canvas (touch rule)")
+	check(is_equal_approx(float(g.call("display/window/stretch/scale")), 1.3333), "UI scale keeps the UI canvas's short side at 540 (touch rule)")
 	check(g.call("rendering/renderer/rendering_method") == "gl_compatibility" and g.call("rendering/renderer/rendering_method.mobile") == "gl_compatibility", "Compatibility renderer")
 	check("4.8" in PackedStringArray(g.call("application/config/features")), "engine 4.8")
 	check(Config.FALLBACK_REPO == "duffpowell-commits/hunter", "updater points at the hunter repo")
@@ -1751,7 +1753,7 @@ func test_freeflow_hud() -> void:
 	await process_frame
 	await process_frame
 	var pad_r: Rect2 = g.pad.get_global_rect()
-	var ring := pad_r.position + pad_r.size * Vector2(0.5, 0.62)
+	var ring: Vector2 = pad_r.position + g.pad.home()
 	for b in [g.counter_btn, g.dodge_btn]:
 		var r: Rect2 = b.get_global_rect()
 		check(pad_r.encloses(r.grow(-1)) and not r.grow(70).has_point(ring), "%s on the pad side, clear of the ring" % b.name)
@@ -2758,7 +2760,7 @@ func test_ending_scene_reaches_credits_and_title() -> void:
 		EndingRules.pending = id
 		var scene: Control = (load("res://scenes/ending.tscn") as PackedScene).instantiate()
 		var vp := SubViewport.new()
-		vp.size = Vector2i(540, 960)
+		vp.size = Vector2i(960, 540)
 		root.add_child(vp)
 		vp.add_child(scene)
 		await process_frame
@@ -3048,15 +3050,15 @@ func test_bag_grid() -> void:
 	var cells := LairRules.bag_cells(p, stack)
 	check(cells.size() == 3 and cells.size() == LairRules.slots_used(p, stack), "one cell per stack, and it agrees with the slot count (%d)" % cells.size())
 	check(int(cells[0].count) == stack and int(cells[1].count) == 2 and str(cells[2].id) == "rebar", "a kind with more than a stack spills into the next cell")
-	# The cold room draws 24 cells at phone width, each a full touch target.
+	# The cold room draws 24 cells across a wide phone, each a full touch target.
 	var prof := _fresh_profile("test_prof_bag")
 	prof.data.inventory = p.inventory.duplicate()
 	var vp := SubViewport.new()
-	vp.size = Vector2i(540, 960)
+	vp.size = Vector2i(960, 540)
 	root.add_child(vp)
 	var host := Control.new()
 	host.set_anchors_preset(Control.PRESET_FULL_RECT)
-	host.size = Vector2(540, 960)
+	host.size = Vector2(960, 540)
 	vp.add_child(host)
 	var sh: VBoxContainer = preload("res://scripts/lair_sheets.gd").open(host, "cold_room")
 	await process_frame
@@ -3065,23 +3067,23 @@ func test_bag_grid() -> void:
 	check(bag != null and bag.get_child_count() == 24, "the cold room shows all 24 slots")
 	var first: Button = bag.get_child(0)
 	check(first.text.begins_with("%d" % stack) and not first.disabled and (bag.get_child(5) as Button).disabled, "filled slots show a count; empty ones are blank")
-	check(first.size.y >= UI.MIN_TOUCH - 0.5 and bag.size.x <= 500.0, "slots are touch-sized and the grid fits a phone's width (%.0f wide)" % bag.size.x)
+	check(first.size.y >= UI.MIN_TOUCH - 0.5 and bag.size.x <= 860.0, "slots are touch-sized and the grid fits a phone's width (%.0f wide)" % bag.size.x)
 	first.pressed.emit()
 	check((sh.find_child("Picked", true, false) as Label).text == "CANDLE x%d" % (stack + 2), "tapping a slot names what is in it")
 	vp.queue_free()
 	await process_frame
 	# The workshop list scrolls and keeps CLOSE on screen.
 	var vp2 := SubViewport.new()
-	vp2.size = Vector2i(540, 960)
+	vp2.size = Vector2i(960, 540)
 	root.add_child(vp2)
 	var host2 := Control.new()
-	host2.size = Vector2(540, 960)
+	host2.size = Vector2(960, 540)
 	vp2.add_child(host2)
 	var ws: VBoxContainer = preload("res://scripts/lair_sheets.gd").open(host2, "workshop")
 	await process_frame
 	await process_frame
-	var close: Button = ws.get_child(ws.get_child_count() - 1)
-	check(ws.find_child("Recipes", true, false) is ScrollContainer and close.text == "CLOSE" and close.get_global_rect().end.y <= 960.0, "the workshop's recipe list scrolls and CLOSE stays on screen (bottom at %.0f)" % close.get_global_rect().end.y)
+	var close: Button = ws.find_child("Close", true, false)
+	check(ws.find_child("Recipes", true, false) is ScrollContainer and close.text == "CLOSE" and close.get_global_rect().end.y <= 540.0, "the workshop's recipe list scrolls and CLOSE stays on screen (bottom at %.0f)" % close.get_global_rect().end.y)
 	check(ws.find_child("Craft_needle_tonic", true, false) != null, "the last recipe is in the list")
 	vp2.queue_free()
 	await process_frame
@@ -3214,3 +3216,145 @@ func test_mirror_copies() -> void:
 	arena.queue_free()
 	await process_frame
 	_restore_profile(prof)
+
+
+## An iPhone held upright (rotation lock, Messenger's browser) never turns the page, so the web build turns
+## the game itself. The preset's head include must carry web/portrait_rotate.js unchanged.
+func test_web_build_turns_sideways_when_upright() -> void:
+	var cfg := ConfigFile.new()
+	check(cfg.load("res://export_presets.cfg") == OK, "export presets load")
+	var head: String = cfg.get_value("preset.1.options", "html/head_include", "")
+	var js := FileAccess.get_file_as_string("res://web/portrait_rotate.js")
+	check(js.length() > 500, "the rotate script exists")
+	check(head.contains(js), "the Web preset's head include is web/portrait_rotate.js, unchanged")
+	check(cfg.get_value("preset.1.options", "html/canvas_resize_policy", -1) == 2, "canvas follows the window (the script swaps its size)")
+
+
+## Widescreen (Duff, Dec 22 2026: "unless specified our games will be made widescreen as a standard", then
+## "The Devil You Owe"). Every screen in tests/wide_screens.gd fits a wide phone: each button is
+## thumb-sized, on screen or whole after scrolling to it, and no two overlap. Checked at 16:9 and at
+## 19.5:9 (Duff's phone, iPhone 11), with normal and with the biggest text, for both hands.
+func test_wide_screens_fit() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_wide.json"
+	var prof := _fresh_profile("test_wide_profile")
+	var screens := Screens.all()
+	# 16:9 is the tightest, so it gets both hands at the biggest text; Duff's shape gets the everyday look.
+	var mixes := [[Vector2i(960, 540), 1, false], [Vector2i(960, 540), 3, false], [Vector2i(960, 540), 3, true],
+		[Vector2i(1170, 540), 1, true]]
+	for m: Array in mixes:
+		s.values["text_size"] = m[1]
+		s.values["left_handed"] = m[2]
+		for name: String in screens:
+			save.clear()
+			prof.reset()
+			Screens.rich_profile()
+			var v := SubViewport.new()
+			v.size = m[0]
+			root.add_child(v)
+			screens[name].call(v)
+			await process_frame
+			await process_frame
+			Screens.settle(v, name)
+			for i in 3:
+				await process_frame
+			await _check_fits(v, "%s at %dx%d, text %d%s" % [name, m[0].x, m[0].y, m[1], ", left-handed" if m[2] else ""])
+			v.free()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+	_restore_profile(prof)
+	root.get_node("Subs").clear()
+
+
+func _check_fits(v: SubViewport, where: String) -> void:
+	var screen := Rect2(Vector2.ZERO, v.size)
+	var sheets := v.find_children("*", "Control", true, false).filter(func(c): return c.is_in_group("sheet"))
+	var top: Node = sheets[-1] if sheets.size() > 0 else v      # a sheet covers what's under it
+	var seen: Array = []
+	for b: Button in top.find_children("*", "Button", true, false):
+		if not b.is_visible_in_tree():
+			continue
+		check(b.size.y >= UI.MIN_TOUCH, "%s: %s is thumb-sized (%d tall)" % [where, b.text, b.size.y])
+		# Reachable: scroll every list that holds it, inside out, then it's whole and on screen.
+		var lists: Array = []
+		var p := b.get_parent()
+		while p != null and p != v:
+			if p is ScrollContainer:
+				lists.append(p)
+			p = p.get_parent()
+		for l: ScrollContainer in lists:
+			l.ensure_control_visible(b)
+			await process_frame                # a list inside a list: the inner one settles first
+		var r := b.get_global_rect()
+		check(screen.encloses(r), "%s: %s can be brought on screen %s" % [where, b.text, r])
+		for l: ScrollContainer in lists:
+			check(screen.encloses(l.get_global_rect()), "%s: the list holding %s is on screen %s" % [where, b.text, l.get_global_rect()])
+			check(l.get_global_rect().grow(1).encloses(r), "%s: %s isn't cut off by its list %s" % [where, b.text, r])
+		# Overlaps, measured where scrolling can't fool it: against the innermost list's own content.
+		var home: Vector2 = (lists[0] as Control).get_child(0).global_position if lists.size() > 0 else Vector2.ZERO
+		var at := Rect2(r.position - home, r.size)
+		for o: Array in seen:
+			if o[2] == (lists[0] if lists.size() > 0 else null):
+				check(not at.grow(-1).intersects(o[1]), "%s: %s and %s don't overlap" % [where, b.text, o[0]])
+		seen.append([b.text, at, lists[0] if lists.size() > 0 else null])
+	check(seen.size() > 0, where + " has buttons")
+
+
+## Each thumb has its own corner: the strike ring and its buttons in one bottom corner, the stick in the
+## other, nothing of the pad's within reach of the stick's thumb, and captions, voice lines and explainers
+## between the two. Both hands, narrowest and widest phone, normal and biggest text.
+func test_each_thumb_has_a_corner() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	const Voice = preload("res://scripts/voice_box.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_thumbs.json"
+	var subs: Node = root.get_node("Subs")
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1200, 540)]:
+		for text: int in [1, 3]:
+			for left: bool in [false, true]:
+				s.values["text_size"] = text
+				s.values["left_handed"] = left
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var g := Screens.crowded(v)
+				await process_frame
+				var where := "%d wide, text %d, %s" % [size.x, text, "left-handed" if left else "right-handed"]
+				var ring: Vector2 = g.pad.global_position + g.pad.home()
+				var stick: Vector2 = g.stick.global_position + g.stick.home()
+				check((ring.x < 160.0) == left and (ring.x > size.x - 160.0) == not left and ring.y > 360.0, "%s: STRIKE in its bottom corner %s" % [where, ring])
+				check((stick.x > size.x - 160.0) == left and (stick.x < 160.0) == not left and stick.y > 360.0, "%s: the stick in the other %s" % [where, stick])
+				for b: Button in [g.counter_btn, g.dodge_btn, g.pick_btn]:
+					var r := b.get_global_rect()
+					check(r.get_center().distance_to(ring) < 260.0, "%s: %s in reach of the strike thumb (%.0f)" % [where, b.name, r.get_center().distance_to(ring)])
+					check(not r.grow(8).has_point(ring) and _circle_clear(r, ring, 70.0), "%s: %s off the ring" % [where, b.name])
+				for b: Button in [g.sneak_btn, g.sight_btn]:
+					check(b.get_global_rect().get_center().distance_to(stick) < 260.0, "%s: %s in reach of the stick thumb" % [where, b.name])
+					check(_circle_clear(b.get_global_rect(), stick, 60.0), "%s: %s off the stick" % [where, b.name])
+				# What talks to you stays off what you press.
+				var box := Voice.make("vesper", "Kneel, little ledger. Let the congregation see what the Devil keeps on his payroll.")
+				g.add_child(box)
+				subs.say("[Vesper prepares the laying of hands]")
+				subs._process(1.0)
+				await process_frame
+				await process_frame
+				for b: Button in g.find_children("*", "Button", true, false):
+					if b.is_visible_in_tree():
+						check(not b.get_global_rect().intersects(box.get_global_rect()), "%s: the voice line isn't over %s" % [where, b.name])
+				# Captions live on the real screen (a CanvasLayer), so compare the room they were given.
+				var room := Vector2(subs._bg.offset_left, size.x + subs._bg.offset_right)
+				check(room.y - room.x >= 330.0 and (room.x > g.dodge_btn.get_global_rect().end.x if left else room.y < g.dodge_btn.get_global_rect().position.x), "%s: captions fit between the thumbs %s" % [where, room])
+				v.free()
+				subs.clear()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+	subs._middle()
+
+
+func _circle_clear(r: Rect2, c: Vector2, radius: float) -> bool:
+	return c.clamp(r.position, r.end).distance_to(c) >= radius

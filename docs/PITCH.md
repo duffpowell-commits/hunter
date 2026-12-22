@@ -2,7 +2,7 @@
 
 You're half demon, and you hunt demons the way a serial killer hunts people: stalk them, kill them, strip the scene, mount the trophy in your lair. Every boss you eat moves into your head, gives you its moves, and won't shut up about it. Meanwhile the lawyer who owns your soul says every kill pays down your debt. It doesn't.
 
-Platform: Android phone first, portrait, top-down action RPG.
+Platform: Android phone first, widescreen, top-down action RPG.
 
 ## Pillars
 1. Kills are personal: stalk, ambush, finish, take a trophy. How you kill decides what you get.

@@ -9,6 +9,7 @@ const UI = preload("res://scripts/ui.gd")
 
 var actions: Array = []
 var top := 120.0                      # distance from the top edge (clear the scene's HUD)
+var on_left := false                   # which top corner
 var used_keys := false                 # set by the first key / pad press
 var _label: Label
 
@@ -31,11 +32,11 @@ func _ready() -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	add_child(_label)
-	anchor_left = 1.0
-	anchor_right = 1.0
-	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	offset_right = -12
-	offset_left = -12
+	anchor_left = 0.0 if on_left else 1.0
+	anchor_right = anchor_left
+	grow_horizontal = Control.GROW_DIRECTION_END if on_left else Control.GROW_DIRECTION_BEGIN
+	offset_right = 12 if on_left else -12
+	offset_left = offset_right
 	offset_top = top
 	get_node("/root/Settings").changed.connect(func(_k): refresh())
 	refresh()

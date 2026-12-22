@@ -7,6 +7,8 @@ const Config = preload("res://scripts/config.gd")
 const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
 
+const ART := 0.54                 # the key art and the game's name take this much of the width
+
 var _ver_taps := 0
 
 
@@ -24,6 +26,7 @@ func _on_setting(key: String) -> void:
 func _build() -> void:
 	for c in get_children():
 		if not c.is_in_group("sheet"):
+			remove_child(c)                # now, so the rebuilt parts keep their names
 			c.queue_free()
 	theme = UI.theme()
 	var bg := ColorRect.new()
@@ -33,15 +36,16 @@ func _build() -> void:
 	move_child(bg, 0)
 	# Nov 26 (8.5 pass, item 7): a key image instead of a bare menu. Brother Vesper, the first
 	# hunt, looms behind the title (docs/art/explore-20261120/vesper-ink-0.png, green keyed out).
+	# Wide (Dec 22 2026): he and the game's name fill the left, the menu sits under the right thumb.
 	var key := TextureRect.new()
 	key.name = "KeyArt"
 	key.texture = load("res://assets/art/title_vesper.png")
 	key.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	key.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	key.anchor_right = 1.0
-	key.anchor_bottom = 0.66
+	key.anchor_right = ART
+	key.anchor_bottom = 1.0
 	key.offset_top = 10
-	key.modulate = Color(1, 1, 1, 0.5)
+	key.modulate = Color(1, 1, 1, 0.8)
 	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(key)
 	var grad := GradientTexture2D.new()
@@ -54,30 +58,40 @@ func _build() -> void:
 	fade.texture = grad
 	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fade.stretch_mode = TextureRect.STRETCH_SCALE
-	fade.anchor_right = 1.0
-	fade.anchor_top = 0.3
-	fade.anchor_bottom = 0.66
+	fade.anchor_right = ART
+	fade.anchor_top = 0.45
+	fade.anchor_bottom = 1.0
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fade)
-	var col := VBoxContainer.new()
-	# Bottom-anchored, growing up: the menu always fits under the art, whatever the text size.
-	col.anchor_left = 0.5
-	col.anchor_right = 0.5
-	col.anchor_top = 1.0
-	col.anchor_bottom = 1.0
-	col.offset_bottom = -76
-	col.custom_minimum_size = Vector2(440, 0)
-	col.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	col.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	col.add_theme_constant_override("separation", UI.GAP)
-	add_child(col)
-	# Why 32 (Nov 23): the longer title "THE DEVIL YOU OWE" needs margin on the 540-wide UI canvas.
-	var title := UI.label(Config.game_title().to_upper(), 36, UI.ACCENT)
+	var name_col := VBoxContainer.new()
+	name_col.name = "Logo"
+	name_col.anchor_right = ART
+	name_col.anchor_top = 1.0
+	name_col.anchor_bottom = 1.0
+	name_col.offset_left = 24
+	name_col.offset_bottom = -64           # clear of the version line
+	name_col.offset_top = -64
+	name_col.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	name_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(name_col)
+	var title := UI.label(Config.game_title().to_upper(), 46, UI.ACCENT)
 	title.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	title.add_theme_constant_override("outline_size", 12)
-	col.add_child(title)
-	col.add_child(UI.label("You owe the Devil. Collect for him.", 17, UI.DIM))
-	col.add_child(Control.new())
+	name_col.add_child(title)
+	name_col.add_child(UI.label("You owe the Devil. Collect for him.", 19, UI.INK))
+	var right := VBoxContainer.new()
+	right.name = "Menu"
+	right.anchor_left = ART
+	right.anchor_right = 1.0
+	right.anchor_bottom = 1.0
+	right.offset_left = 24
+	right.offset_right = -56
+	right.offset_top = 20
+	right.offset_bottom = -56
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(right)
+	var col := UI.columns(1)
+	right.add_child(col)
 	var save: Node = get_node("/root/Save")
 	if save.exists():
 		var d: Dictionary = save.read()
@@ -93,8 +107,8 @@ func _build() -> void:
 	ver.anchor_top = 1.0
 	ver.anchor_bottom = 1.0
 	ver.anchor_right = 1.0
-	ver.offset_top = -64
-	ver.offset_bottom = -16
+	ver.offset_top = -52
+	ver.offset_bottom = -12
 	ver.mouse_filter = Control.MOUSE_FILTER_STOP
 	ver.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and e.pressed:

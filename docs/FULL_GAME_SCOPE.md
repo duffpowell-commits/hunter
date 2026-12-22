@@ -5,7 +5,7 @@ section 4). Building started the same day with M6; progress is in `docs/HANDOFF.
 `17c9ca2`. Where this file and a locked repo decision disagree, the locked decision wins.
 
 ## 1. The game in one paragraph
-A top-down 3D action RPG for Android phones (portrait, touch) with a browser build. You are Cain
+A top-down 3D action RPG for Android phones (widescreen since Dec 22 2026, touch) with a browser build. You are Cain
 Vantre, half demon because of a deal made at your birth. You hunt demons the way a serial killer
 hunts people: stalk the target, kill it, scavenge the scene, take the power home. Fighting uses
 Street Fighter-style combos (taps, holds and swipes, never quarter-circles) and only in combat.
@@ -172,7 +172,7 @@ no choice sequence leaves the game without an ending.
 Balance from bot numbers (target: a careful bot wins each first boss attempt 60-70% of the time),
 first-time hints for every new mechanic, draw-call and triangle budgets asserted per realm, save
 migration tests from every earlier version, text-size and left-handed checks on every new screen.
-Done when: all budgets and layout tests pass at 540-wide; the three-seed full run passes; then the
+Done when: all budgets and layout tests pass at 960x540 and wider; the three-seed full run passes; then the
 draft PR gets its evidence comment and the `needs-codex-review` label.
 
 If time runs out, the stopping order is the milestone order: M8 is a complete (thin) game.

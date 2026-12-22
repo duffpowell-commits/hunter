@@ -36,9 +36,6 @@ static func forget_all() -> void:
 func _ready() -> void:
 	name = "Explainer"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	anchor_left = 0.04
-	anchor_right = 0.96
-	offset_top = 262
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.03, 0.03, 0.05, 0.88)
 	sb.border_color = UI.ACCENT
@@ -66,7 +63,11 @@ func watch(values: Dictionary) -> void:
 
 
 func _process(dt: float) -> void:
+	if get_parent().has_node("VoiceBox"):      # same strip: the voice goes first, the line waits its turn
+		visible = false
+		return
 	if _left > 0.0:
+		visible = true
 		_left -= dt
 		if _left <= 0.0:
 			visible = false
@@ -80,5 +81,6 @@ func _process(dt: float) -> void:
 	cfg.save(PATH)
 	shown.append(id)
 	_label.text = LINES[id]
+	UI.top_strip(self)
 	visible = true
 	_left = SHOW_FOR

@@ -12,6 +12,12 @@ const UI = preload("res://scripts/ui.gd")
 
 signal gesture(kind: String, swipe: Vector2)
 
+## Where the strike ring sits: this far in from the outer edge and up from the bottom, under the thumb
+## of a phone held sideways (Dec 22 2026; it was the middle of the half when the game was upright).
+const HOME := Vector2(118, 146)
+const RING := 70.0
+
+var outer_right := true         # the pad is the right half (false = left-handed)
 var hold_time := 0.3
 var double_tap := 0.25
 var swipe_min := 60.0
@@ -32,6 +38,11 @@ static func classify(duration: float, delta: Vector2, since_last_tap: float,
 	if since_last_tap <= dbl:
 		return "dodge"
 	return "light"
+
+
+## The ring's centre, in this control's own space.
+func home() -> Vector2:
+	return Vector2(size.x - HOME.x if outer_right else HOME.x, size.y - HOME.y)
 
 
 func _ready() -> void:
@@ -84,16 +95,18 @@ func _draw() -> void:
 	# A home for the thumb, and a ring that fills while a heavy charges.
 	# Nov 26 (8.5 pass): it was a faint empty ring; the first-timer never knew it was the attack
 	# button. Now: a fist mark, ATTACK, and the gestures in one line under it.
-	var c := size * Vector2(0.5, 0.62)
-	draw_circle(c, 70, Color(0, 0, 0, 0.22))
-	draw_arc(c, 70, 0, TAU, 48, Color(1, 1, 1, 0.35), 4.0)
+	var c := home()
+	draw_circle(c, RING, Color(0, 0, 0, 0.22))
+	draw_arc(c, RING, 0, TAU, 48, Color(1, 1, 1, 0.35), 4.0)
 	_draw_fist(c + Vector2(0, -12), Color(1, 1, 1, 0.55))
 	# Text size and high contrast apply here too (UI.font_size / UI.contrast).
 	var font := ThemeDB.fallback_font
 	var hc := UI.contrast()
 	# Nov 26 free-flow pass: the pad is STRIKE; COUNTER and DODGE are their own buttons.
 	draw_string(font, c + Vector2(-90, 40), "STRIKE", HORIZONTAL_ALIGNMENT_CENTER, 180, UI.font_size(20), Color(1, 1, 1, 1.0 if hc else 0.7))
-	draw_string(font, c + Vector2(-180, 100), "TAP  ·  HOLD  ·  SWIPE", HORIZONTAL_ALIGNMENT_CENTER, 360, UI.font_size(15), Color(1, 1, 1, 0.9 if hc else 0.45))
+	var how := "TAP  ·  HOLD  ·  SWIPE"
+	var room := 2 * RING + 40                # clear of DODGE beside it
+	draw_string(font, c + Vector2(-room / 2, 102), how, HORIZONTAL_ALIGNMENT_CENTER, room, UI.fit_size(how, UI.font_size(15), Vector2(room, 60)), Color(1, 1, 1, 0.9 if hc else 0.45))
 	if _finger != -1:
 		var held := (Time.get_ticks_msec() - _t0) / 1000.0
 		draw_arc(_start, 50, -PI / 2, -PI / 2 + TAU * clampf(held / hold_time, 0.0, 1.0), 40, Color(1, 1, 1, 0.5), 6.0)

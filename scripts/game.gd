@@ -176,6 +176,7 @@ func _build() -> void:
 	# Left-handed mirrors the halves: stick on the right, pad on the left.
 	stick = VirtualStick.new()
 	stick.name = "Stick"
+	stick.outer_right = left
 	_half(stick, left)
 	pad = SwipePad.new()
 	pad.name = "Pad"
@@ -183,83 +184,93 @@ func _build() -> void:
 	pad.swipe_min = arena.swipe_min
 	pad.double_tap = float(arena.moves.pad.double_tap)
 	pad.gesture.connect(_on_gesture)
+	pad.outer_right = not left
 	_half(pad, not left)
+	# Top centre, between PAUSE and HEAL. One column, so bigger text pushes the next line down instead
+	# of printing over it (a wide screen has no spare height).
+	var read := VBoxContainer.new()
+	read.name = "Readout"
+	read.anchor_right = 1.0
+	read.offset_left = EDGE + SIDE_W + UI.GAP
+	read.offset_right = -read.offset_left
+	read.offset_top = 10
+	read.add_theme_constant_override("separation", 0)
+	read.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(read)
 	hud = UI.label("", 24)
-	hud.anchor_right = 1.0
-	hud.offset_left = 190      # clear of the PAUSE button on either side
-	hud.offset_right = -190
-	hud.offset_top = 30
-	hud.offset_bottom = 30 + UI.MIN_TOUCH
-	hud.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud.name = "Hud"
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(hud)
+	read.add_child(hud)
 	profile_label = UI.label("", 17, UI.DIM)
 	profile_label.name = "Profile"
-	profile_label.anchor_right = 1.0
-	profile_label.offset_top = 30 + UI.MIN_TOUCH + 4
-	profile_label.offset_bottom = 30 + UI.MIN_TOUCH + 58
 	profile_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(profile_label)
-	combo_label = UI.label("", 40, UI.ACCENT)
+	read.add_child(profile_label)
+	combo_label = UI.label("", 36, UI.ACCENT)
 	combo_label.name = "Combo"
-	combo_label.anchor_right = 1.0
-	combo_label.offset_top = 166
-	combo_label.offset_bottom = 222
 	combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(combo_label)
-	weapon_label = UI.label("", 22)
+	# Combo and weapon: the pocket on the pad side between HEAL and the context button.
+	var tally := VBoxContainer.new()
+	tally.name = "Tally"
+	tally.anchor_left = 0.0 if left else 1.0
+	tally.anchor_right = tally.anchor_left
+	tally.offset_left = EDGE if left else -EDGE - CONTEXT_W
+	tally.offset_right = tally.offset_left + CONTEXT_W
+	tally.offset_top = TOP + UI.MIN_TOUCH + 6
+	tally.add_theme_constant_override("separation", 0)
+	tally.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tally)
+	tally.add_child(combo_label)
+	weapon_label = UI.label("", 20)
 	weapon_label.name = "Weapon"
-	weapon_label.anchor_right = 1.0
-	weapon_label.offset_top = 222
-	weapon_label.offset_bottom = 258
 	weapon_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(weapon_label)
+	tally.add_child(weapon_label)
 	var legend := ControlsLegend.make(["move_up", "attack", "heavy", "special", "dodge", "counter", "pause"])
 	legend.name = "Legend"
-	legend.top = 30 + UI.MIN_TOUCH + 64
+	legend.top = COLUMN_TOP
+	legend.on_left = not left              # over the stick, which a keyboard or pad player isn't touching
 	add_child(legend)
 	pause_btn = UI.button("PAUSE", pause)
-	_corner(pause_btn, left, true, 150)
+	_corner(pause_btn, left, true, SIDE_W)
 	# A crafted poultice, in the field or a raid (hidden when there's none or HP is full).
 	heal_btn = UI.button("HEAL", heal)
 	heal_btn.name = "Heal"
-	# Opposite corner from the context button, clear of the voice box at the top (it ate the tap).
-	_corner(heal_btn, left, false, 150)
-	heal_btn.offset_top -= 260
-	heal_btn.offset_bottom -= 260
+	# The pad side's top corner: opposite PAUSE, and beside the voice box, never under it (it ate the tap).
+	_corner(heal_btn, not left, true, SIDE_W)
 	# Context button on the pad side (BUILD_SPEC: INTERACT / SCAVENGE / FINISH go here).
-	pick_btn = UI.button("PICK UP", _context_pressed, 96)
+	pick_btn = UI.button("PICK UP", _context_pressed, ACTION_H)
 	pick_btn.name = "PickUp"
 	# M9: SCAVENGE is a hold (BUILD_SPEC: "a 1 s hold-to-search ring"). Every other action is a tap.
 	pick_btn.button_down.connect(_search_begin)
 	pick_btn.button_up.connect(_search_cancel)
 	# 260 wide: COLLECT PLATE and RETURN HOME didn't fit in 200 (M2 review).
 	# Nov 26 (8.5 pass): it sat right over the middle of the attack pad, so a first-timer's
-	# attack taps in the lair opened station sheets. It now sits at the top edge of the pad half,
-	# well clear of the thumb ring.
-	_corner(pick_btn, not left, true, CONTEXT_W)
-	pick_btn.offset_top = CONTEXT_TOP
-	pick_btn.offset_bottom = CONTEXT_TOP + 96
-	# Nov 26 free-flow pass (Duff tapped "Buttons + swipe specials"): COUNTER over the strike ring,
-	# DODGE under it, SNEAK and SIGHT on the stick side. The pad itself stays STRIKE: tap, hold, swipe.
-	counter_btn = UI.button("COUNTER", _counter, 96)
+	# attack taps in the lair opened station sheets. It sits above the ring, a finger clear of it.
+	_corner(pick_btn, not left, false, CONTEXT_W)
+	_lift(pick_btn, SwipePad.HOME.y + SwipePad.RING + UI.GAP)
+	# Nov 26 free-flow pass (Duff tapped "Buttons + swipe specials"): COUNTER, DODGE, SNEAK and SIGHT are
+	# buttons; the pad itself stays STRIKE: tap, hold, swipe.
+	# Wide (Dec 22 2026): each thumb has a corner. Pad side: the ring in the corner, DODGE beside it,
+	# COUNTER over DODGE, the context button over the ring. Stick side: the stick in the corner, SNEAK
+	# and SIGHT in a column over it.
+	counter_btn = UI.button("COUNTER", _counter, ACTION_H)
 	counter_btn.name = "Counter"
-	_corner(counter_btn, not left, true, ACTION_W)
-	counter_btn.offset_top = COUNTER_TOP
-	counter_btn.offset_bottom = COUNTER_TOP + 96
-	dodge_btn = UI.button("DODGE", _dodge, 96)
+	_corner(counter_btn, not left, false, ACTION_W, RING_SIDE)
+	_lift(counter_btn, BOTTOM + ACTION_H + UI.GAP)
+	dodge_btn = UI.button("DODGE", _dodge, ACTION_H)
 	dodge_btn.name = "Dodge"
-	_corner(dodge_btn, not left, false, ACTION_W)
+	_corner(dodge_btn, not left, false, ACTION_W, RING_SIDE)
 	sneak_btn = UI.button("SNEAK", _sneak)
 	sneak_btn.name = "Sneak"
-	_corner(sneak_btn, left, true, 150)
-	sneak_btn.offset_top = CONTEXT_TOP
-	sneak_btn.offset_bottom = CONTEXT_TOP + UI.MIN_TOUCH
+	_corner(sneak_btn, left, true, SIDE_W)
+	_drop(sneak_btn, COLUMN_TOP)
 	sight_btn = UI.button("SIGHT", _sight)
 	sight_btn.name = "Sight"
-	_corner(sight_btn, left, true, 150)
-	sight_btn.offset_top = CONTEXT_TOP + UI.MIN_TOUCH + UI.GAP
-	sight_btn.offset_bottom = CONTEXT_TOP + 2 * UI.MIN_TOUCH + UI.GAP
+	_corner(sight_btn, left, true, SIDE_W)
+	_drop(sight_btn, COLUMN_TOP + UI.MIN_TOUCH + UI.GAP)
+	# Captions go between the two thumbs' corners.
+	var pad_room := RING_SIDE + ACTION_W + UI.GAP
+	var stick_room := VirtualStick.HOME.x + 80
+	get_node("/root/Subs").between(pad_room if left else stick_room, stick_room if left else pad_room, self)
 	sight_tint = ColorRect.new()
 	sight_tint.name = "SightTint"
 	sight_tint.color = Color(0.55, 0.05, 0.05, 0.14)
@@ -278,19 +289,19 @@ func _half(c: Control, right: bool) -> void:
 	c.anchor_left = 0.5 if right else 0.0
 	c.anchor_right = 1.0 if right else 0.5
 	c.anchor_bottom = 1.0
-	c.offset_top = 260
+	c.offset_top = COLUMN_TOP - UI.GAP
 	add_child(c)
 
 
-## Put a button in a corner. right=true -> right side. top=true -> top.
-func _corner(b: Button, right: bool, top: bool, w: int) -> void:
+## Put a button in a corner. right=true -> right side. top=true -> top. `inset`: how far in from the side.
+func _corner(b: Button, right: bool, top: bool, w: int, inset: int = EDGE) -> void:
 	var h := int(b.custom_minimum_size.y)
 	b.anchor_left = 1.0 if right else 0.0
 	b.anchor_right = b.anchor_left
 	b.anchor_top = 0.0 if top else 1.0
 	b.anchor_bottom = b.anchor_top
-	var x := -24 - w if right else 24
-	var y := 30 if top else -40 - h
+	var x := -inset - w if right else inset
+	var y := TOP if top else -BOTTOM - h
 	b.offset_left = x
 	b.offset_right = x + w
 	b.offset_top = y
@@ -298,10 +309,29 @@ func _corner(b: Button, right: bool, top: bool, w: int) -> void:
 	add_child(b)
 
 
+## Move a bottom button so its lower edge is `up` above the bottom of the screen.
+func _lift(b: Button, up: float) -> void:
+	var h := b.custom_minimum_size.y
+	b.offset_top = -up - h
+	b.offset_bottom = -up
+
+
+## Move a top button so its upper edge is `down` below the top of the screen.
+func _drop(b: Button, down: float) -> void:
+	b.offset_top = down
+	b.offset_bottom = down + b.custom_minimum_size.y
+
+
+# The wide layout, in UI units on a canvas 540 tall and 960 to 1200 wide.
+const EDGE := 24                  # in from the side
+const TOP := 14
+const BOTTOM := 24
+const SIDE_W := 150               # PAUSE, HEAL, SNEAK, SIGHT
+const COLUMN_TOP := 122           # SNEAK, under PAUSE with room to miss
 const CONTEXT_W := 260
-const CONTEXT_TOP := 345
-const COUNTER_TOP := 465          # under the context button, above the strike ring (ring top ~624)
-const ACTION_W := 200
+const ACTION_W := 152             # COUNTER, DODGE
+const ACTION_H := 86
+const RING_SIDE := 206            # in from the side to COUNTER and DODGE: past the ring, plus a gap
 
 
 func _refresh_hud() -> void:
@@ -337,23 +367,27 @@ func _refresh_hud() -> void:
 	heal_btn.visible = where != "training" and not LairRules.best_heal(p, GameData.load_json("recipes")).is_empty() and arena.hp < arena.max_hp and not arena.hero.dead
 	var c: int = arena.combo_count()
 	combo_label.text = "%d HITS" % c if c >= 2 else ""
+	combo_label.visible = c >= 2
 	var w: String = arena.combat.weapon
 	var w_max: int = arena.combat.durability_max if arena.combat.durability_max > 0 else int(arena.weapon_data[w].durability) if w != "" else 0
+	weapon_label.visible = w != ""
 	weapon_label.text = "%s %d/%d" % [arena.weapon_data[w].name, arena.combat.durability, w_max] if w != "" else ""
+	weapon_label.add_theme_font_size_override("font_size", UI.fit_size(weapon_label.text, UI.font_size(20), Vector2(CONTEXT_W, 60)))
 	_refresh_actions()
 	if arena.has_method("context_label"):
-		pick_btn.text = str(arena.call("context_label"))
+		var label := str(arena.call("context_label"))
 		pick_btn.visible = bool(arena.call("context_visible"))
 		if _is_search():
 			# The ring, as text a phone can read: SEARCHING ●●●○○ while held, HOLD TO SCAVENGE before.
 			var dots := int(5.0 * search_t / maxf(float(arena.get("search_hold")), 0.01))
-			pick_btn.text = "SEARCHING " + "●".repeat(dots) + "○".repeat(5 - dots) if searching else "HOLD: SCAVENGE"
+			label = "SEARCHING " + "●".repeat(dots) + "○".repeat(5 - dots) if searching else "HOLD: SCAVENGE"
+		UI.set_fitted(pick_btn, label)
 	else:
-		pick_btn.text = "PICK UP"
+		UI.set_fitted(pick_btn, "PICK UP")
 		pick_btn.visible = arena.can_pick_up
 
 
-## The free-flow buttons: COUNTER lights up (colour + arrows) while an enemy shows "!".
+## The free-flow buttons: COUNTER lights up (colour + "> ! <" under the word) while an enemy shows "!".
 func _refresh_actions() -> void:
 	if counter_btn == null:
 		return
@@ -362,12 +396,13 @@ func _refresh_actions() -> void:
 	counter_btn.visible = fight
 	dodge_btn.visible = fight
 	var ready: bool = arena.counter_ready()
-	counter_btn.text = "> COUNTER <" if ready else "COUNTER"
+	UI.set_fitted(counter_btn, "COUNTER\n> ! <" if ready else "COUNTER")
+	UI.set_fitted(dodge_btn, "DODGE")
 	counter_btn.modulate = UI.key("warn") if ready else Color(1, 1, 1, 0.75)
 	sneak_btn.visible = alive and arena.has_method("stealth_allowed") and arena.call("stealth_allowed") == true
-	sneak_btn.text = "SNEAK: ON" if arena.sneak else "SNEAK"
+	UI.set_fitted(sneak_btn, "SNEAK: ON" if arena.sneak else "SNEAK")
 	sight_btn.visible = alive
-	sight_btn.text = "SIGHT: ON" if arena.demon_sight else "SIGHT"
+	UI.set_fitted(sight_btn, "SIGHT: ON" if arena.demon_sight else "SIGHT")
 	sight_tint.visible = arena.demon_sight
 
 
@@ -493,21 +528,24 @@ func _context_action() -> void:
 
 
 func _on_finish_requested() -> void:
-	var sh := UI.sheet(self)
+	var sh := UI.sheet(self, 800)
 	var pews_rules: Variant = arena.get("rules")
 	var outcomes: Dictionary = pews_rules.config.get("finishers", {}) if pews_rules != null else {}
 	var clean: Dictionary = outcomes.get("clean", {})
 	var brutal: Dictionary = outcomes.get("brutal", {})
 	sh.add_child(UI.label("%s IS BROKEN" % Realms.boss_short(where).to_upper(), 28, UI.ACCENT))
 	sh.add_child(UI.label("Choose what remains of him.", 18))
-	sh.add_child(UI.label("CLEAN: intact trophy, %d parts, +%d corruption" % [int(clean.get("parts", 0)), int(clean.get("corruption", 0))], 15))
-	sh.add_child(UI.button("CLEAN", func(): _choose_finish(sh, "CLEAN"), 88))
+	# Side by side, what each one gets you over its own button.
+	var pair := UI.columns()
+	sh.add_child(pair)
+	pair.add_child(UI.label("CLEAN: intact trophy, %d parts, +%d corruption" % [int(clean.get("parts", 0)), int(clean.get("corruption", 0))], 17))
 	# A re-hunt can't raise a voice past the cap: say so before the player pays for it (M6 review).
 	var voice_id := str(pews_rules.config.get("voice", {}).get("id", "")) if pews_rules != null else ""
 	var gain := LairRules.voice_gain(get_node("/root/Profile").data, voice_id, int(brutal.get("extra_special_slots", 0)), GameData.load_json("lair"))
-	sh.add_child(UI.label("BRUTAL: %s, %d parts, +%d corruption" % ["+%d voice power" % gain if gain > 0 else "voice already at full power",
-		int(brutal.get("parts", 0)), int(brutal.get("corruption", 0))], 15))
-	sh.add_child(UI.button("BRUTAL", func(): _choose_finish(sh, "BRUTAL"), 88))
+	pair.add_child(UI.label("BRUTAL: %s, %d parts, +%d corruption" % ["+%d voice power" % gain if gain > 0 else "voice already at full power",
+		int(brutal.get("parts", 0)), int(brutal.get("corruption", 0))], 17))
+	pair.add_child(UI.button("CLEAN", func(): _choose_finish(sh, "CLEAN"), 88))
+	pair.add_child(UI.button("BRUTAL", func(): _choose_finish(sh, "BRUTAL"), 88))
 
 
 func _choose_finish(sh: VBoxContainer, method: String) -> void:
@@ -520,7 +558,7 @@ func _choose_finish(sh: VBoxContainer, method: String) -> void:
 
 
 func _on_voice_unlocked() -> void:
-	var sh := UI.sheet(self)
+	var sh := UI.sheet(self, 620)
 	var pews_rules: Variant = arena.get("rules")
 	var voice: Dictionary = pews_rules.config.get("voice", {}) if pews_rules != null else {}
 	sh.add_child(UI.label(str(voice.get("name", "BROTHER VESPER LYLE")), 26, UI.ACCENT))
@@ -655,7 +693,7 @@ func _enter_lair() -> void:
 
 ## The lost-hunt intro's second half: he followed you home to finish you. FIGHT (or Back) starts it.
 func _furfur_intro() -> void:
-	var sh := UI.sheet(self)
+	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "FurfurIntro"
 	sh.add_child(UI.label("FURFUR KEMP", 34, UI.key("bad")))
 	sh.add_child(UI.label("Price's old partner followed your blood trail home. He's here to finish the job.", 18))
@@ -671,7 +709,7 @@ func _start_invasion() -> void:
 
 
 func _on_furfur_beaten() -> void:
-	var sh := UI.sheet(self)
+	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "FurfurBeaten"
 	sh.add_child(UI.label("FURFUR IS DOWN", 32, UI.ACCENT))
 	sh.add_child(UI.label("He's still laughing. He can't die, but he can be kept.", 18))
@@ -711,7 +749,7 @@ func furfur_says(kind: String) -> void:
 
 
 func _raid_warning() -> void:
-	var sh := UI.sheet(self)
+	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "RaidWarning"
 	sh.add_child(UI.label("LAIR RAID", 34, UI.key("bad")))
 	sh.add_child(UI.label("Your heat led them home. Hold the lair: set traps fire on their own.", 18))
@@ -722,7 +760,7 @@ func _raid_warning() -> void:
 
 func _on_raid_finished(won: bool, result: Dictionary) -> void:
 	checkpoint()
-	var sh := UI.sheet(self)
+	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "RaidResult"
 	sh.add_child(UI.label("THE LAIR HOLDS" if won else "THEY RANSACKED THE COLD ROOM", 28, UI.key("good") if won else UI.key("bad")))
 	sh.add_child(UI.label("Heat falls. A night passes." if won else "You lost %d parts. The save is safe." % int(result.get("parts_lost", 0)), 18))
@@ -782,11 +820,13 @@ func pause() -> void:
 	arena.process_mode = Node.PROCESS_MODE_DISABLED     # the fight freezes under the menu
 	checkpoint()
 	get_node("/root/Subs").clear()
-	sheet_box = UI.sheet(self)
+	sheet_box = UI.sheet(self, 520)
 	sheet_box.add_child(UI.label("PAUSED", 30, UI.ACCENT))
 	sheet_box.add_child(UI.button("RESUME", resume, 88))
-	sheet_box.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
-	sheet_box.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
+	var more := UI.columns()
+	more.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
+	more.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
+	sheet_box.add_child(more)
 	sheet_box.add_child(UI.button("QUIT TO TITLE", quit_to_title))
 
 
@@ -814,7 +854,7 @@ func game_over() -> void:
 	get_node("/root/Audio").sfx("gameover")
 	get_node("/root/Subs").clear()
 	get_node("/root/Subs").cue("[game over sting]")
-	sheet_box = UI.sheet(self)
+	sheet_box = UI.sheet(self, 620)
 	sheet_box.add_child(UI.label("GAME OVER", 40, UI.key("bad")))
 	if Realms.is_hunt(where):
 		# Training-arena wording ("Round 1, 0 knockouts") left over in the church (M2 review).
@@ -825,11 +865,13 @@ func game_over() -> void:
 		sheet_box.add_child(UI.button("LIMP HOME", limp_home, 88))
 	else:
 		sheet_box.add_child(UI.label("Round %d, %d knockouts" % [level, score], 24))
-	sheet_box.add_child(UI.button("TRY AGAIN", func():
+	var pair := UI.columns()               # side by side, so the sheet leaves the caption its line at the bottom
+	sheet_box.add_child(pair)
+	pair.add_child(UI.button("TRY AGAIN", func():
 		if Realms.is_hunt(where) and where != "pews":
 			_save.write({"where": where})
 		get_tree().reload_current_scene(), 88))
-	sheet_box.add_child(UI.button("TITLE", quit_to_title))
+	pair.add_child(UI.button("TITLE", quit_to_title, 88))
 
 
 ## GAME OVER in a hunt -> back to the lair at limp_hp_fraction of max HP (data/furfur.json). A night passes there like any arrival.
