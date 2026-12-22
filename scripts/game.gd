@@ -113,8 +113,11 @@ func _ready() -> void:
 		explainer.add_to_group("keep")
 		add_child(explainer)
 	var last := Last.new(func():
-		if not (paused or over):
-			_clear_names())
+		if paused or over:
+			return
+		if explainer != null and arena.get("encounter_started") == true:
+			explainer.drop("study")        # he saw you in the arena's turn, after the HUD's
+		_clear_names())
 	last.name = "Last"
 	last.add_to_group("keep")
 	add_child(last)

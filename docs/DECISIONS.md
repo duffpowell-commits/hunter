@@ -39,7 +39,8 @@ that isn't in those words is the builder's pick.
   a small DejaVu symbol font ships (`scripts/fonts.gd`, from Chaos), because a browser drew the search dots
   and the shapes over a boss's head as empty boxes. The lock emoji is gone: no font we ship has it.
 - **From Vig's play and review of build 134 (same day):** a fight prompt goes when there's nobody left to try
-  it on (STRIKE stayed up and kept SNEAK from coming back). Names in the world are now checked last in each
+  it on (STRIKE stayed up and kept SNEAK from coming back). A minion you outran no longer counts as hunting you
+  once it's past `chase_max`, though it stays angry. Names in the world are now checked last in each
   frame, after the camera and buttons have moved; they were a frame late, which let CAGE and TROPHIES slide
   under buttons. A name slides sideways to stay clear of the HUD, the thumb rings and other names, and hides
   only when half its width isn't enough. The STUDY line goes once Vesper sees you. A prompt fades while a

@@ -3426,25 +3426,35 @@ func test_prompts_go_when_the_button_goes() -> void:
 	t._process(0.0)
 	check(t.current_id() == "hunt_sneak_btn", "the sneak prompt is up while you can sneak (%s)" % t.current_id())
 	# A minion on you: not the moment for a sneaking lesson. It steps aside for the fight's prompts, unlearned.
-	g.arena._foes[0].aggro = true
-	g.arena._foes[0].actor.global_position = g.arena.hero.global_position + Vector3(0, 0, -2)
+	# The minion's own AI makes up its mind here: the test only moves people. In play a minion you outran keeps
+	# its grudge (Vig's review of 3970c71), which a hand-set flag had hidden.
+	var hero: Node3D = g.arena.hero
+	var home := hero.global_position
+	for i in g.arena._foes.size():
+		g.arena._foes[i].actor.global_position = home + Vector3(3.0 * i, 0, -20)
+	g.arena._foes[0].actor.global_position = home + Vector3(0, 0, -2)
+	g.arena._foe_ai(0.016)
+	check(g.arena._foes[0].aggro == true and not g.arena.encounter_started, "it turns on you by itself, Vesper unaware")
 	t._process(0.0)
 	t._process(0.0)
 	check(t.current_id() == "hunt_light", "a minion hunting you: the strike prompt, not the sneak one (%s)" % t.current_id())
 	# Vig's review of 51c5d26: the strike prompt outlived its target, and SNEAK never came back.
-	g.arena._foes[0].aggro = false
-	g.arena._foes[0].actor.global_position = g.arena.hero.global_position + Vector3(0, 0, -20)
-	for foe in g.arena._foes.slice(1):
-		foe.actor.global_position = g.arena.hero.global_position + Vector3(3, 0, -20)
+	hero.global_position = home + Vector3(0, 0, 5)
+	g.arena._foe_ai(0.016)
+	check(g.arena._foes[0].aggro == true and g.arena._foes[0].actor.move_input == Vector2.ZERO, "outrun: it stops, still angry")
 	t._process(0.0)
 	t._process(0.0)
-	check(t.current_id() == "hunt_sneak_btn" and not t._learned.has("hunt_light"), "it lost you and walked off: SNEAK is back, STRIKE isn't learned (%s)" % t.current_id())
-	g.arena._foes[0].aggro = true
-	g.arena._foes[0].actor.global_position = g.arena.hero.global_position + Vector3(0, 0, -2)
+	check(t.current_id() == "hunt_sneak_btn" and not t._learned.has("hunt_light"), "outrun: SNEAK is back, STRIKE isn't learned (%s)" % t.current_id())
+	hero.global_position = home + Vector3(0, 0, 2.7)
+	g.arena._foe_ai(0.016)
+	check(g.arena._foes[0].actor.move_input != Vector2.ZERO, "back in its reach: it comes for you")
+	t._process(0.0)
+	check(t.current_id() != "hunt_sneak_btn", "and SNEAK steps aside again (%s)" % t.current_id())
+	hero.global_position = home
 	t._process(0.0)
 	t._process(0.0)
 	check(t.current_id() == "hunt_light", "it's back on you: STRIKE again (%s)" % t.current_id())
-	g.arena._foes[0].actor.global_position = g.arena.hero.global_position + Vector3(0, 0, -5)
+	hero.global_position = home + Vector3(0, 0, 3)
 	t._process(0.0)
 	check(t.current_id() == "hunt_light", "a step out of reach doesn't blink it (%s)" % t.current_id())
 	for foe in g.arena._foes:
@@ -3561,6 +3571,13 @@ func test_no_name_under_a_button_on_any_frame() -> void:
 	root.get_node("Subs").clear()
 
 
+func _script(source: String) -> GDScript:
+	var gd := GDScript.new()
+	gd.source_code = source
+	gd.reload()
+	return gd
+
+
 ## A name's words on screen, measured here on purpose rather than with game.gd's own sum.
 func _drawn(cam: Camera3D, l: Label3D) -> Rect2:
 	var wide := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size) * l.pixel_size
@@ -3597,9 +3614,17 @@ func test_hints_give_way_to_the_fight() -> void:
 	g._refresh_hud()
 	g.explainer._process(0.0)
 	check(g.explainer.visible, "unseen: the STUDY line shows")
-	g.arena.encounter_started = true
-	g._refresh_hud()
-	check(not g.explainer.visible, "seen while it's up: it goes at once")
+	# One real frame, in the engine's own order: Vesper spots you in the arena's turn, after the HUD's.
+	var spot := Node.new()
+	spot.set_script(_script("extends Node\nvar a\nfunc _process(_d):\n\ta.encounter_started = true\n"))
+	spot.a = g.arena
+	spot.process_priority = 500
+	g.set_process(true)
+	g.add_child(spot)
+	await process_frame
+	check(g.arena.encounter_started and not g.explainer.visible, "seen while it's up: gone before that frame is drawn")
+	spot.free()
+	g.set_process(false)
 	for c in g.get_children():
 		if c is Coach:
 			c.free()

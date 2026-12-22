@@ -154,9 +154,12 @@ func _process(dt: float) -> void:
 		_learned[id] = true
 
 
-## A minion has seen you and is coming.
+## A minion has seen you and is coming. One you outran stops where it is but keeps its grudge, so the flag
+## alone isn't enough: it only gives chase within chase_max (hunt_arena.gd, _foe_ai).
 func _hunted() -> bool:
-	return arena._foes.any(func(foe): return not foe.dead and foe.aggro)
+	var chase := float(arena.foe_rules().get("chase_max", LET_GO))
+	return arena._foes.any(func(foe): return not foe.dead and foe.aggro \
+		and arena.hero.global_position.distance_to(foe.actor.global_position) < chase)
 
 
 ## Is the SNEAK button there to tap?
