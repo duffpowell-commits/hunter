@@ -260,6 +260,7 @@ func _label(text: String, at: Vector3) -> void:
 	l.outline_size = 16
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.modulate = Color("f3d9a4")
+	l.no_depth_test = true            # a wall cut COLD ROOM in half (Vig's play of build 135)
 	l.add_to_group("place_name")
 	l.position = at
 	add_child(l)
@@ -302,6 +303,7 @@ func _build_next_marker(at: Vector3) -> void:
 	l.modulate = UI.key("warn")
 	l.position = Vector3(0, 0.55, 0)
 	l.add_to_group("place_name")
+	l.add_to_group("place_first")
 	next_marker.add_child(l)
 	var arrow := MeshInstance3D.new()
 	var cm := CylinderMesh.new()

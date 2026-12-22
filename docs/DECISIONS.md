@@ -43,8 +43,8 @@ that isn't in those words is the builder's pick.
   once it's past `chase_max`, though it stays angry. Names in the world are now checked last in each
   frame, after the camera and buttons have moved; they were a frame late, which let CAGE and TROPHIES slide
   under buttons. A name slides sideways to stay clear of the HUD, the thumb rings and other names, and hides
-  only when half its width isn't enough. The STUDY line goes once Vesper sees you. A prompt fades while a
-  boss's "!" is on it. DejaVu's full LICENSE ships inside both builds (`assets/fonts/*.txt` in the export
+  only when half its width isn't enough. The STUDY line goes once Vesper sees you. A prompt hides while
+  anyone's "!" is on it. Lair names draw over walls, and keep off the hit and weapon counts too. DejaVu's full LICENSE ships inside both builds (`assets/fonts/*.txt` in the export
   filters). NEW GAME keeping parts and corruption is on purpose: see 2026-11-24, it clears only the run save.
 - **Tests:** `test_wide_screens_fit` (every screen in `tests/wide_screens.gd`, two shapes, two text sizes,
   both hands), `test_each_thumb_has_a_corner`, `test_web_build_turns_sideways_when_upright`; autoplay's

@@ -3530,6 +3530,8 @@ func test_no_name_under_a_button_on_any_frame() -> void:
 		var g := Screens.game(v, "lair")
 		await process_frame
 		var cam: Camera3D = g.arena.rig.cam
+		g.arena.combat.weapon = "pipe"             # its count is on the HUD too: MAP ROOM ran through PIPE 8/8
+		g.arena.combat.durability = 8
 		var hits := {}
 		var shown := {}
 		var stops: Array = g.arena.cfg.layout.stations.values().map(func(st): return GameData.vec3(st))
@@ -3548,7 +3550,10 @@ func test_no_name_under_a_button_on_any_frame() -> void:
 					if not cam.is_position_behind(l.global_position):
 						rects[l.text] = _drawn(cam, l)
 						shown[l.text] = true
+				check(g.weapon_label.is_visible_in_tree() or i == 0, "the pipe's count is up")
 				for a: String in rects:
+					if g.weapon_label.is_visible_in_tree() and rects[a].intersects(g._ink(g.weapon_label)):
+						hits["%s through the weapon count" % a] = true
 					for ring: Control in [g.stick, g.pad]:
 						if rects[a].grow(-2.0).intersects(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(60.0)):
 							hits["%s through %s's ring" % [a, ring.name]] = true
@@ -3569,6 +3574,10 @@ func test_no_name_under_a_button_on_any_frame() -> void:
 	save.path = "user://run.json"
 	_restore_profile(prof)
 	root.get_node("Subs").clear()
+
+
+func _alpha(c: CanvasItem) -> float:
+	return c.modulate.a * c.self_modulate.a
 
 
 func _script(source: String) -> GDScript:
@@ -3636,11 +3645,32 @@ func test_hints_give_way_to_the_fight() -> void:
 	g.arena._warn.global_position = cam.project_position(g._ink(c).get_center(), 9.0)
 	c._process(0.0)
 	g._clear_names()
-	check(c.modulate.a == 0.0, "a boss's ! on the prompt: the prompt gives way")
+	check(_alpha(c) == 0.0, "a boss's ! on the prompt: the prompt gives way")
 	g.arena._warn.visible = false
 	c._process(0.0)
 	g._clear_names()
-	check(c.modulate.a > 0.0, "the warning's gone: the prompt is back")
+	check(_alpha(c) > 0.0, "the warning's gone: the prompt is back")
+	# Vig's play of build 135: DODGE learned, then the !. The prompt's goodbye fade ran after the check.
+	c.done_when = func(): return true
+	g.set_process(true)
+	await process_frame
+	await process_frame
+	g.arena._warn.visible = true
+	for i in 4:
+		await process_frame
+		if is_instance_valid(c):
+			check(_alpha(c) == 0.0, "a learned prompt doesn't fade out through the ! (frame %d, %.2f)" % [i, _alpha(c)])
+	g.set_process(false)
+	# A minion's own ! counts too.
+	g.arena._warn.visible = false
+	var other := Coach.teach(g, "hunt_special", "SWIPE FOR SPECIAL", func(): return false)
+	await process_frame
+	var mark: Label3D = g.arena._foes[0].warn
+	mark.top_level = true
+	mark.visible = true
+	mark.global_position = cam.project_position(g._ink(other).get_center(), 9.0)
+	g._clear_names()
+	check(_alpha(other) == 0.0, "a minion's ! on the prompt: the prompt gives way")
 	g.queue_free()
 	await process_frame
 	save.clear()

@@ -329,22 +329,24 @@ func _clear_names() -> void:
 	var cam: Camera3D = arena.rig.cam if arena != null and arena.rig != null else null
 	if cam == null:
 		return
-	var warn: Rect2 = _name_rect(cam, arena._warn) if arena._warn != null and arena._warn.is_visible_in_tree() \
-		and not cam.is_position_behind(arena._warn.global_position) else Rect2()
-	var taken: Array[Rect2] = []
+	var marks: Array[Rect2] = []                  # every "!" up right now, the boss's and the minions'
+	var foes: Variant = arena.get("_foes")
+	for w: Label3D in [arena._warn] + ((foes as Array).map(func(f): return f.warn) if foes is Array else []):
+		if is_instance_valid(w) and w.is_visible_in_tree() and not cam.is_position_behind(w.global_position):
+			marks.append(_name_rect(cam, w))
+	var taken: Array[Rect2] = marks.duplicate()
 	for c in get_children():
-		if c.name == "Readout":
+		if c.name == "Readout" or c.name == "Tally":      # HP and money; hits and the weapon count
 			for l: Label in c.get_children():
-				if l.text != "":
+				if l.text != "" and l.visible:
 					taken.append(_ink(l))
 		elif c is Coach and c.visible:
-			taken.append(_ink(c))
-			if warn.has_area() and warn.intersects(taken.back()):
-				c.modulate.a = 0.0        # Coach sets it again next frame
+			var words := _ink(c)
+			taken.append(words)
+			# self_modulate, because the prompt pulses and fades itself with modulate, some of it after this.
+			c.self_modulate.a = 0.0 if marks.any(func(m: Rect2): return m.intersects(words)) else 1.0
 		elif (c is Button or c is VoiceBox or c is Explainer or c.name == "Legend") and c.visible:
 			taken.append((c as Control).get_global_rect())
-	if warn.has_area():
-		taken.append(warn)
 	for mark: Node3D in get_tree().get_nodes_in_group("place_mark"):      # NEXT HUNT's arrow, off the money line
 		if is_ancestor_of(mark):
 			var at := cam.unproject_position(mark.global_position)
@@ -358,7 +360,7 @@ func _clear_names() -> void:
 		return is_ancestor_of(l) and l.get_parent_node_3d().is_visible_in_tree() and not cam.is_position_behind(l.global_position))
 	# Two names on one spot: NEXT HUNT wins, then the one nearer the camera.
 	names.sort_custom(func(a: Label3D, b: Label3D):
-		return a.no_depth_test if a.no_depth_test != b.no_depth_test \
+		return a.is_in_group("place_first") if a.is_in_group("place_first") != b.is_in_group("place_first") \
 			else cam.global_position.distance_squared_to(a.global_position) < cam.global_position.distance_squared_to(b.global_position))
 	for l: Label3D in names:
 		var r := _name_rect(cam, l)
