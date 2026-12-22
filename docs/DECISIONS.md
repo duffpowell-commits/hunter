@@ -34,8 +34,8 @@ that isn't in those words is the builder's pick.
   (`web/portrait_rotate.js`, copied from Chaos). Played by touch in Chromium at iPhone size, upright and
   sideways. Not yet on a real iPhone.
 - **From Vig's play of build 133 (same day):** the controls list for keys and pads sits in the stick's corner
-  (it covered SNEAK and SIGHT) and a finger puts it away; TAP SNEAK goes once SNEAK does, and no fight
-  prompt shows after the boss falls; names over stations and props hide while the HUD covers their spot;
+  (it covered SNEAK and SIGHT) and a finger puts it away; TAP SNEAK goes once SNEAK does, steps aside
+  while a minion is on you, and no fight prompt shows after the boss falls; names over stations and props hide while the HUD covers their spot;
   a small DejaVu symbol font ships (`scripts/fonts.gd`, from Chaos), because a browser drew the search dots
   and the shapes over a boss's head as empty boxes. The lock emoji is gone: no font we ship has it.
 - **Tests:** `test_wide_screens_fit` (every screen in `tests/wide_screens.gd`, two shapes, two text sizes,

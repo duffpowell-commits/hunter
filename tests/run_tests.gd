@@ -3425,6 +3425,18 @@ func test_prompts_go_when_the_button_goes() -> void:
 			c.free()
 	t._process(0.0)
 	check(t.current_id() == "hunt_sneak_btn", "the sneak prompt is up while you can sneak (%s)" % t.current_id())
+	# A minion on you: not the moment for a sneaking lesson. It steps aside for the fight's prompts, unlearned.
+	g.arena._foes[0].aggro = true
+	g.arena._foes[0].actor.global_position = g.arena.hero.global_position + Vector3(0, 0, -2)
+	t._process(0.0)
+	t._process(0.0)
+	check(t.current_id() == "hunt_light", "a minion hunting you: the strike prompt, not the sneak one (%s)" % t.current_id())
+	for foe in g.arena._foes:
+		foe.dead = true
+	t._current.queue_free()
+	await process_frame
+	t._process(0.0)
+	check(t.current_id() == "hunt_sneak_btn", "minions down, Vesper unaware: the sneak prompt is back (%s)" % t.current_id())
 	g.arena.encounter_started = true
 	t._process(0.0)
 	await process_frame

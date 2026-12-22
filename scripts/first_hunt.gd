@@ -102,6 +102,10 @@ func _process(dt: float) -> void:
 			_current.queue_free()
 			_current = null
 			return
+		if current_id() == "hunt_sneak_btn" and _hunted():
+			_current.queue_free()             # not learned: it comes back once nobody is on you
+			_current = null
+			return
 		_current.visible = not blocked
 		return
 	if blocked:
@@ -109,10 +113,10 @@ func _process(dt: float) -> void:
 	# The first step not yet learned. Starting from 0 (not _step + 1) means a prompt freed by a
 	# HUD rebuild (text size, contrast, left-handed) comes back instead of being skipped.
 	var next := 0
-	while next < STEPS.size() and _learned.has(STEPS[next][0]):
+	while next < STEPS.size() and (_learned.has(STEPS[next][0]) or (STEPS[next][0] == "hunt_sneak_btn" and _hunted())):
 		next += 1
 	if next >= STEPS.size():
-		set_process(false)
+		set_process(not _learned.has("hunt_sneak_btn"))
 		return
 	var step: Array = STEPS[next]
 	if step[2] == true and not _has_target():
@@ -140,6 +144,11 @@ func _process(dt: float) -> void:
 		return done)
 	if _current == null:
 		_learned[id] = true
+
+
+## A minion has seen you and is coming.
+func _hunted() -> bool:
+	return arena._foes.any(func(foe): return not foe.dead and foe.aggro)
 
 
 ## Is the SNEAK button there to tap?
