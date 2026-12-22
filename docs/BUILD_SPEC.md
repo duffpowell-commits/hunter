@@ -26,7 +26,7 @@ Read this, then docs/DESIGN.md (story and content), then docs/style-guide.md (ar
 - Hit feel: 60 ms hit-stop, a white flash on the victim, small camera shake, spark particles.
 
 ## Controls (widescreen, one thumb in each bottom corner)
-Wide layout (Dec 22 2026), mirrored by LEFT-HANDED CONTROLS: the stick in the bottom left with SIGHT, SNEAK and PAUSE in a column over it; STRIKE in the bottom right with DODGE and COUNTER beside it, the context button over it and HEAL in the top corner. HP and the profile line are top centre, voice lines and explainers under them, captions bottom centre between the thumbs. `test_each_thumb_has_a_corner` holds it.
+Wide layout (Dec 22 2026), mirrored by LEFT-HANDED CONTROLS: the stick in the bottom left with SIGHT, SNEAK and PAUSE in a column over it; STRIKE in the bottom right with DODGE and COUNTER beside it, the context button over it and HEAL in the top corner. HP and the profile line sit beside PAUSE (top centre stays clear for the boss you face), voice lines and explainers under them, captions bottom centre between the thumbs. `test_each_thumb_has_a_corner` holds it.
 - Left half of the screen: floating virtual stick for moving. Left-handed setting mirrors the halves.
 - Right half: the action pad.
   - Tap = light attack. Three taps in rhythm = light string (L, L, L). The third hit knocks back.

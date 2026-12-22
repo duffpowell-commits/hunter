@@ -127,9 +127,8 @@ static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 	_title(sh, "COLD ROOM", "What you've dragged home. Raids eat into it.")
 	# Everything but the heading scrolls as one: numbers, the bag, then the contract.
 	var room := UI.scroll_list(sh, 1)
-	room.add_child(UI.label("CASH %d   PARTS %d   HEAT %d   CORRUPTION %d   NIGHTS %d   RAIDS WON %d, LOST %d" % [
-		int(p.cash), int(p.parts), int(p.heat), int(p.corruption), int(p.nights), int(p.raids_won), int(p.raids_lost)], 17))
-	room.add_child(UI.label("BAG %d/%d SLOTS (stacks of %d)" % [LairRules.slots_used(p, int(lair.inventory.stack)), int(lair.inventory.slots), int(lair.inventory.stack)], 16, UI.DIM))
+	room.add_child(UI.label("CASH %d   PARTS %d   HEAT %d   CORRUPTION %d" % [int(p.cash), int(p.parts), int(p.heat), int(p.corruption)], 18))
+	room.add_child(UI.label("NIGHTS %d   RAIDS WON %d, LOST %d   BAG %d/%d SLOTS (stacks of %d)" % [int(p.nights), int(p.raids_won), int(p.raids_lost), LairRules.slots_used(p, int(lair.inventory.stack)), int(lair.inventory.slots), int(lair.inventory.stack)], 16, UI.DIM))
 	# M9: the bag as a grid of slots (BUILD_SPEC: 24 slots, with stacks). One cell per stack, so a
 	# full bag looks full. Each cell shows the count and a short name; tap it for the full name.
 	var cells := LairRules.bag_cells(p, int(lair.inventory.stack))

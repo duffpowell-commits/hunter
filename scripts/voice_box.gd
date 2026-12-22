@@ -22,14 +22,7 @@ static func make(id: String, text: String) -> PanelContainer:
 func _ready() -> void:
 	name = "VoiceBox"
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	UI.top_strip(self)
-	if not get_tree().get_nodes_in_group("sheet").is_empty():
-		# Over an open sheet (Furfur talks in his cage) it speaks from the bottom, off the sheet's heading.
-		anchor_top = 1.0
-		anchor_bottom = 1.0
-		offset_top = -16
-		offset_bottom = -16
-		grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_place()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var voice := GameData.load_json("voices/" + voice_id)
 	var colour := Color(str(voice.get("color", "8b718f")))
@@ -78,7 +71,26 @@ func _ready() -> void:
 	# too; a wide screen hasn't the height to print them twice (Dec 22 2026).
 
 
+## The strip across the top. Over an open sheet (Furfur talks in his cage) it speaks from the bottom
+## instead, off the sheet's heading and above a caption; it goes back up when the sheet closes.
+func _place() -> void:
+	UI.top_strip(self)
+	anchor_top = 0.0
+	grow_vertical = Control.GROW_DIRECTION_END
+	if get_tree().get_nodes_in_group("sheet").any(func(sh): return not sh.is_queued_for_deletion()):
+		var subs := get_node_or_null("/root/Subs")
+		var up: float = 16.0 + (subs._bg.size.y + 8.0 if subs != null and subs.showing() != "" else 0.0)
+		anchor_top = 1.0
+		offset_top = -up
+		offset_left = 130.0             # no buttons down there to stay clear of
+		offset_right = -130.0
+		grow_vertical = Control.GROW_DIRECTION_BEGIN
+	anchor_bottom = anchor_top
+	offset_bottom = offset_top
+
+
 func _process(dt: float) -> void:
+	_place()
 	_left -= dt
 	if _left <= 0.0:
 		queue_free()

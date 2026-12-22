@@ -186,8 +186,8 @@ func _build() -> void:
 	pad.gesture.connect(_on_gesture)
 	pad.outer_right = not left
 	_half(pad, not left)
-	# Top centre, between PAUSE and HEAL. One column, so bigger text pushes the next line down instead
-	# of printing over it (a wide screen has no spare height).
+	# Beside PAUSE, not top centre: the boss you're walking at stands top centre, and his bar and his "!"
+	# have to be readable. One column, so bigger text pushes the next line down instead of over it.
 	var read := VBoxContainer.new()
 	read.name = "Readout"
 	read.anchor_right = 1.0
@@ -205,6 +205,10 @@ func _build() -> void:
 	profile_label.name = "Profile"
 	profile_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	read.add_child(profile_label)
+	for l: Label in [hud, profile_label]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+		l.add_theme_constant_override("outline_size", 6)
 	combo_label = UI.label("", 36, UI.ACCENT)
 	combo_label.name = "Combo"
 	combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE

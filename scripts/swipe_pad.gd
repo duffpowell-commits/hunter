@@ -105,7 +105,7 @@ func _draw() -> void:
 	# Nov 26 free-flow pass: the pad is STRIKE; COUNTER and DODGE are their own buttons.
 	draw_string(font, c + Vector2(-90, 40), "STRIKE", HORIZONTAL_ALIGNMENT_CENTER, 180, UI.font_size(20), Color(1, 1, 1, 1.0 if hc else 0.7))
 	var how := "TAP  ·  HOLD  ·  SWIPE"
-	var room := 2 * RING + 40                # clear of DODGE beside it
+	var room := 2 * RING + 24                # clear of DODGE beside it
 	draw_string(font, c + Vector2(-room / 2, 102), how, HORIZONTAL_ALIGNMENT_CENTER, room, UI.fit_size(how, UI.font_size(15), Vector2(room, 60)), Color(1, 1, 1, 0.9 if hc else 0.45))
 	if _finger != -1:
 		var held := (Time.get_ticks_msec() - _t0) / 1000.0

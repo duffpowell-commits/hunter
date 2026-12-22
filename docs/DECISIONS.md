@@ -17,6 +17,8 @@ that isn't in those words is the builder's pick.
   side: the stick in the corner, SIGHT, SNEAK and PAUSE in a column over it. LEFT-HANDED mirrors it all.
   `SwipePad.home()` and `VirtualStick.home()` say where the thumbs rest; the whole half still takes
   touches, as before.
+- **HP and the profile line sit beside PAUSE,** not top centre. Bosses come at you from the top of the
+  screen, and their health bar and "!" were printed over (Vesper, Gus).
 - **COUNTER's cue** is "COUNTER" with "> ! <" under it (was "> COUNTER <" on one line, which only fit a
   small button in small letters). HUD buttons shrink their words to fit (`UI.set_fitted`).
 - **Voice lines are not also captioned.** The voice box is the line in words; upright, the same words ran
