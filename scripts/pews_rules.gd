@@ -51,17 +51,18 @@ func tick_stalking(current: float, dist: float, angle_rad: float, sneaking: bool
 	return studied
 
 
-## Apply one hit to Vesper. Phase one breaks into phase two; only phase two can defeat him.
+## Apply one hit to the boss. Each phase breaks into the next; only the last can defeat him.
 func hit_boss(damage: float) -> Dictionary:
 	if boss_defeated or damage <= 0.0:
 		return {"phase": boss_phase, "hp": boss_hp, "phase_changed": false, "defeated": boss_defeated}
 	boss_hp = maxf(0.0, boss_hp - damage)
 	var phase_changed := false
 	if boss_hp <= 0.0:
-		if boss_phase == 1:
-			boss_phase = 2
-			var hp_by_phase: Array = config.get("boss", {}).get("phase_hp", [140, 180])
-			boss_hp = float(hp_by_phase[1]) if hp_by_phase.size() > 1 else 180.0
+		# M6: as many phases as phase_hp lists (Price has three); the Pews still has two.
+		var hp_by_phase: Array = config.get("boss", {}).get("phase_hp", [140, 180])
+		if boss_phase < hp_by_phase.size():
+			boss_phase += 1
+			boss_hp = float(hp_by_phase[boss_phase - 1])
 			phase_changed = true
 		else:
 			boss_defeated = true
@@ -100,7 +101,7 @@ func eat() -> Dictionary:
 	if finisher.is_empty() or eaten:
 		return {"voice_unlocked": false}
 	eaten = true
-	var voice_id := str(config.get("voice", {}).get("id", "vesper"))
+	var voice_id := str(config.get("voice", {}).get("id", config.get("boss", {}).get("id", "vesper")))
 	if not unlocked_voices.has(voice_id):
 		unlocked_voices.append(voice_id)
 	# BUILD_SPEC Corruption: eating a boss is +10 (M3; it was missing in M2).

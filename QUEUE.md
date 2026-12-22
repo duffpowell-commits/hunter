@@ -1,26 +1,23 @@
 # Queue
 
 ## NOW
-- Code: Milestones 0-4 are built (M4, Furfur Kemp, Nov 26). Next is Milestone 5 (docs/BUILD_SPEC.md):
-  the Cellar Casino and Gus. Actions minutes are tight: batch into one push after all local checks
-  pass, and never push docs-only commits. Duff should play M3 + M4 on his phone and read M4's judgment
-  calls (docs/DECISIONS.md, 2026-11-26).
-- Design, in parallel: the hero's look and day life, then the rest of NEXT. Hero name LOCKED Nov 26:
-  Cain Vantre. Art is locked: ink on 3D (docs/style-guide.md).
+- Code: the plan is docs/FULL_GAME_SCOPE.md (Duff approved it Dec 16, 2026). Milestones 0-5 are on
+  main; M6-M8 are on branch `claude/hunter-full` (draft PR #48): all six realms thin, an ending, credits.
+  M9 (realm depth) is there too. **M10 (voices and grudges) is next**.
+  State and next steps: docs/HANDOFF.md. Actions minutes are tight: one push per milestone after
+  all local checks pass, and never push docs-only commits to a PR.
+- Design: the calls that were open (Cain's day life, Mom, the detective, endings) have approved
+  defaults in docs/FULL_GAME_SCOPE.md section 4. Duff can change any of them.
 
-## NEXT (design, no code)
-- Protagonist: look, day life (name locked: Cain Vantre).
-- Mom: name, hunter past.
-- The hunter/detective on your tail.
-- Endings.
+## NEXT
+- M8-M13 per docs/FULL_GAME_SCOPE.md. Writing drafted for them is reviewed by Torque or Blitzo.
 
 ## LATER
-- Code: Milestones 5+ per docs/BUILD_SPEC.md.
+- Rename and split `pews_arena.gd` (it is the hunt base class with the church in it).
 
 ## OPEN QUESTIONS (Duff decides; don't change these until he does)
 Why: when the docs disagree and Duff hasn't picked, no session guesses (docs/DECISIONS.md, Nov 21).
-- None open. Duff settled on Godot 4.8 stable for all games and greenlit Hunter for building
-  (docs/DECISIONS.md, 2026-11-21 Milestone 0 entry).
+- None open. Godot 4.8 stable for all games (docs/DECISIONS.md, 2026-12-15).
 - Waiting on Duff's review (Grok's default until then): `stretch/scale` 1.3333, which keeps the UI on
   about 540x960 logical units so touch targets stay at least 48 dp (docs/BUILD_SPEC.md hard rules).
 

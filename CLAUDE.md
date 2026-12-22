@@ -22,7 +22,14 @@ Why the import (Nov 21): Claude Code skips AGENTS.md when CLAUDE.md exists unles
   TUNE slider; autoplay now takes real damage with God mode off (spotted, Sermon, Flock, Hands, Choir
   buff, GAME OVER in the church); dead minions stay dead on CONTINUE; Vesper wears his own colour.
 
-## Where things stand (Nov 26, 2026)
+## Where things stand (Dec 16, 2026)
+- **Dec 16: the plan to finish the game is `docs/FULL_GAME_SCOPE.md`** (Duff approved it with all its
+  defaults). Milestones 0-5 are on main (the Cellar Casino + Gus merged Nov 27, PR #39). M6, the
+  spine (realm registry, data-built realms, Save v6, seeded full-run bot `tools/fullrun.sh`), M7
+  (the Quarry, the Ballroom) and M8 (the Nursery, Price & Partners, an ending, credits) are on
+  branch `claude/hunter-full`, draft PR #48: the game can be finished there. M9 (realm depth) is
+  there too. Next: M10, voices and grudges.
+  State: docs/HANDOFF.md.
 - **Studio mascot (Duff, Nov 26): here the three-eyed fox is Cain's pet**, not the usual cameo (every
   other game gets a rare cameo). Art B approved; built Nov 26 (`fox_pet.gd`: follows Cain, its third
   eye is Demon Sight, greets him in the lair). **Name: Vig** (Duff, Nov 26). Details: `docs/MASCOT.md`.
@@ -44,7 +51,7 @@ Why the import (Nov 21): Claude Code skips AGENTS.md when CLAUDE.md exists unles
   clause, READ YOUR CONTRACT (also in the cold room), VENT after a real loss (one extra light-string
   hit per loss, max 3, +5 corruption). Rules `furfur_rules.gd`, data `furfur.json` +
   `voices/furfur.json` (writing is placeholder). Judgment calls: docs/DECISIONS.md 2026-11-26.
-  **Next: Milestone 5** (Cellar Casino, Gus), after Duff plays M3 + M4.
+  (Milestone 5, the Cellar Casino and Gus, followed on Nov 27.)
 - **Nov 26: browser build** (Duff wanted the same as Lethemoor/Rush): https://duffpowell-commits.github.io/hunter/
   plays in iPhone Safari, upright or sideways (sideways = smaller text). Pages is on (live Nov 26). CI job `web` exports it on
   every run and force-pushes it to `gh-pages` on main. Web preset: threads off, no COOP/COEP needed.
