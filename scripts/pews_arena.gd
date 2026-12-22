@@ -282,7 +282,7 @@ func _spawn_realm_props() -> void:
 
 
 func push_tune() -> void:
-	dummy_max_hp = float(rules.config.boss.phase_hp[rules.boss_phase - 1])
+	dummy_max_hp = float(rules.config.boss.phase_hp[clampi(rules.boss_phase - 1, 0, rules.config.boss.phase_hp.size() - 1)])
 	super.push_tune()
 	rules.boss_hp = minf(rules.boss_hp, dummy_max_hp)
 
@@ -295,7 +295,7 @@ func _process(dt: float) -> void:
 	hero.set_crouch(sneak and not hero.dead)
 	super._process(dt)
 	if rules != null:
-		var phase_max := float(rules.config.boss.phase_hp[clampi(rules.boss_phase - 1, 0, 1)])
+		var phase_max := float(rules.config.boss.phase_hp[clampi(rules.boss_phase - 1, 0, rules.config.boss.phase_hp.size() - 1)])
 		set_hp_bar(_boss_bar, 0.0 if boss_defeated else rules.boss_hp / maxf(phase_max, 1.0))
 	_nearest_plate = null
 	_nearest_loot = null
@@ -756,7 +756,7 @@ func choose_finisher(method: String) -> Dictionary:
 			LairRules.add_trophy(prof.data, str(result.trophy_id))
 		if int(result.extra_special_slots) > 0:
 			var voice_id := str(rules.config.voice.id)
-			prof.data.voice_levels[voice_id] = int(prof.data.voice_levels.get(voice_id, 0)) + int(result.extra_special_slots)
+			LairRules.raise_voice(prof.data, voice_id, int(result.extra_special_slots), GameData.load_json("lair"))
 	_profile_gain({"corruption": int(result.corruption), "parts": int(result.parts)})
 	return result
 
@@ -788,6 +788,8 @@ func save_state() -> Dictionary:
 		"looted": rules.inventory.keys(),
 		# Why (Nov 23 review): a mid-fight CONTINUE brought dead minions back.
 		"dead_foes": _foes.filter(func(f): return f.dead).map(func(f): return f.kind),
+		# M6 review: two foes of one kind (the Quarry's brutes) both died on CONTINUE when one had.
+		"dead_foe_ix": range(_foes.size()).filter(func(i): return _foes[i].dead),
 		# Why (M2 review): a mid-fight CONTINUE put the hero back at the door.
 		"hero_at": [hero.position.x, hero.position.y, hero.position.z],
 		"boss_at": [dummy.position.x, dummy.position.y, dummy.position.z]}
@@ -797,7 +799,7 @@ func restore_state(state: Dictionary) -> void:
 	if state.is_empty():
 		return
 	rules.studied = float(state.get("studied", 0.0))
-	rules.boss_phase = clampi(int(state.get("phase", 1)), 1, 2)
+	rules.boss_phase = clampi(int(state.get("phase", 1)), 1, maxi(1, rules.config.boss.phase_hp.size()))
 	rules.boss_hp = float(state.get("boss_hp", rules.boss_hp))
 	rules.boss_defeated = bool(state.get("boss_defeated", false))
 	rules.engaged = bool(state.get("engaged", false))
@@ -820,8 +822,9 @@ func restore_state(state: Dictionary) -> void:
 	if boss_defeated:
 		dummy.die(Vector3.ZERO)
 	var dead_foes: Array = state.get("dead_foes", [])
+	var dead_ix: Array = state.get("dead_foe_ix", []).map(func(v): return int(v))
 	for i in _foes.size():
-		if dead_foes.has(_foes[i].kind):
+		if dead_ix.has(i) if state.has("dead_foe_ix") else dead_foes.has(_foes[i].kind):
 			_foes[i].dead = true
 			_foes[i].warn.visible = false
 			_foes[i].actor.die(Vector3.ZERO)

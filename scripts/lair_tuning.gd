@@ -9,6 +9,7 @@ const GameData = preload("res://scripts/game_data.gd")
 
 const PATHS := {
 	"heat_per_night": ["lair", "heat", "per_night"],
+	"voice_level_cap": ["lair", "voice_level_cap"],
 	"raid_at_heat": ["lair", "heat", "raid_at"],
 	"raid_waves": ["lair", "raid", "waves"],
 	"raid_per_wave": ["lair", "raid", "per_wave"],
@@ -116,7 +117,7 @@ const PATHS := {
 	"fox_follow_look_3": ["fox", "wary_follow", 2],
 }
 const TUNE := {
-	"heat_per_night": [0.0, 40.0, 1.0], "raid_at_heat": [10.0, 100.0, 1.0],
+	"heat_per_night": [0.0, 40.0, 1.0], "voice_level_cap": [1.0, 9.0, 1.0], "raid_at_heat": [10.0, 100.0, 1.0],
 	"raid_waves": [1.0, 5.0, 1.0], "raid_per_wave": [1.0, 3.0, 1.0], "raid_wave_gap": [0.0, 6.0],
 	"raid_win_heat_drop": [0.0, 100.0, 1.0], "raid_lose_heat_drop": [0.0, 100.0, 1.0],
 	"raid_lose_parts_fraction": [0.0, 1.0], "trap_damage": [0.0, 100.0, 1.0], "trap_radius": [0.3, 3.0],
@@ -153,6 +154,58 @@ const TUNE := {
 }
 
 
+## Every trophy and every voice special gets its sliders, whoever the boss is. Why (M7 review):
+## the hand-written rows above stop at Vesper and Gus, so Rook's and Ines's numbers had none.
+static func generated() -> Dictionary:
+	if not _generated.is_empty():
+		return _generated
+	var out := {"paths": {}, "spec": {}}
+	var taken := {}
+	for k in PATHS:
+		taken[",".join(PATHS[k].map(func(v): return str(v)))] = true
+	var add := func(slider: String, path: Array, value: float) -> void:
+		if PATHS.has(slider) or taken.has(",".join(path.map(func(v): return str(v)))):
+			return                              # a hand-written row already covers it
+		out.paths[slider] = path
+		var whole := is_equal_approx(value, roundf(value)) and value >= 1.0
+		out.spec[slider] = [0.0, maxf(value * 4.0, 1.0), 1.0] if whole else [0.0, maxf(value * 4.0, 1.0)]
+	var trophies: Dictionary = GameData.load_json("trophies").get("trophies", {})
+	for id in trophies:
+		for row in ["offence", "defence", "utility"]:
+			for key in trophies[id].get(row, {}):
+				if key != "what":
+					add.call("%s_%s_%s" % [id, row, key], ["trophies", "trophies", id, row, key], float(trophies[id][row][key]))
+		var special: Dictionary = GameData.load_json("voices/" + str(id)).get("special", {})
+		for key in ["damage", "per_level", "cooldown", "reach"]:
+			if special.has(key):
+				add.call("%s_voice_%s" % [id, key], ["voices/" + str(id), "special", key], float(special[key]))
+	# M9: every recipe's costs and effects.
+	var recipes: Array = GameData.load_json("recipes").get("recipes", [])
+	for i in recipes.size():
+		var r: Dictionary = recipes[i]
+		for key in r:
+			if typeof(r[key]) in [TYPE_FLOAT, TYPE_INT]:
+				add.call("%s_%s" % [r.id, key], ["recipes", "recipes", i, key], float(r[key]))
+		for key in r.get("cost", {}):
+			add.call("%s_cost_%s" % [r.id, key], ["recipes", "recipes", i, "cost", key], float(r.cost[key]))
+	_generated = out
+	return out
+
+
+static var _generated := {}
+
+
+func tune_spec() -> Dictionary:
+	var spec: Dictionary = TUNE.duplicate()
+	spec.merge(generated().spec)
+	return spec
+
+
+func _path(property: StringName) -> Array:
+	var path: Array = PATHS.get(property, [])
+	return path if not path.is_empty() else generated().paths.get(str(property), [])
+
+
 func _ready() -> void:
 	add_to_group("tunable")
 	get_node("/root/DebugMenu").apply_tune(self)
@@ -166,14 +219,14 @@ func _container(path: Array) -> Variant:
 
 
 func _get(property: StringName) -> Variant:
-	var path: Array = PATHS.get(property, [])
+	var path := _path(property)
 	if path.is_empty():
 		return null
 	return _container(path)[path.back()]
 
 
 func _set(property: StringName, value: Variant) -> bool:
-	var path: Array = PATHS.get(property, [])
+	var path := _path(property)
 	if path.is_empty():
 		return false
 	_container(path)[path.back()] = float(value)

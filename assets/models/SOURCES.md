@@ -7,6 +7,13 @@
 
 Both share one 65-bone humanoid skeleton (UE5 mannequin names). UAL2 is loaded as clip library
 `ual2/` on top of UAL1's mannequin. Neither pack has a kick or side-step strafe clips.
+KayKit sources (not shipped, `kaykit_src/` has `.gdignore`):
+
+| File | Source | Licence |
+|---|---|---|
+| `kaykit_src/Rig_Medium_{CombatMelee,CombatRanged,General,MovementAdvanced,MovementBasic}.glb` | Kay Lousberg, KayKit Character Animations 1.1 (free tier), kaylousberg.itch.io/kaykit-character-animations; fetched from the mirror github.com/series-ai/jam-ready-assets @ b1537f1 (hashes in docs/ANIMATION_RECEIPTS.md) | CC0 (`kaykit_src/License.txt`) |
+| `../anim/kaykit_ual.res` | The 76 clips above, retargeted Rig_Medium -> this skeleton by `tools/retarget_kaykit.gd`; loaded as clip library `kaykit/` | CC0 |
+
 List every new model or clip pack here.
 
 Custom clips on the same skeleton live in `assets/anims/` (listed in `assets/anims/README.md`):

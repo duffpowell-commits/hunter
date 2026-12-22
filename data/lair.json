@@ -1,4 +1,5 @@
 {
+  "voice_level_cap": 3,
   "_why": "Hunter M3 (Nov 23): the lair hub. Numbers live here with TUNE sliders (lair_tuning.gd); positions are layout data. The lair is one room scrolling vertically (BUILD_SPEC): stations stacked along the aisle, entry portal at the bottom, map room at the top.",
   "layout": {
     "half_width": 4.2,

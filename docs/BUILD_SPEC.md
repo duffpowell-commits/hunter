@@ -116,6 +116,7 @@ Lair (hub) -> map room: pick a realm and a target -> realm: explore, scavenge, s
 - **M2 The Pews and Vesper (vertical slice)**: the Pews realm (one map), zealots plus a choir buff enemy, collection-plate hazard, scavenging, Vesper boss (2 phases, Sermon/Flock/Laying of Hands), stalking/ambush, CLEAN vs BRUTAL finisher, EAT, Vesper as the first voice with dialogue boxes. Portal home.
 - **M3 The lair**: hub with the trophy wall, workshop crafting, map room, voice equip, Heat, a lair raid, Corruption tint. Save and resume all of it.
 - **M4 Furfur** (built Nov 26): the lost-hunt intro, the home-invasion fight, the cage, the talk menu, VENT gated on real failures.
+- **M6 on: docs/FULL_GAME_SCOPE.md is the plan** (Duff approved it Dec 16, 2026). The line below is the older outline.
 - **M5+**: one realm and boss per milestone in the order Casino (Gus) -> Quarry (Rook) / Ballroom (Ines) -> Nursery (Hollis) -> Price & Partners (Price, specials-void "objection" zones, loophole counters). Then endings.
 
 ## File layout to aim for
@@ -126,7 +127,7 @@ Lair (hub) -> map room: pick a realm and a target -> realm: explore, scavenge, s
 
 ## Still open (Duff decides; use the placeholder until then)
 - Protagonist name: **Cain Vantre** (Duff, Nov 26, 2026; "Cain Mercer" was dropped because it echoes Alex Mercer of Prototype, whose powers also come from eating enemies). Use it in text; the title is "The Devil You Owe".
-- Mom's name and past: TBD. Placeholder `MOM`.
-- The rival hunter/detective: TBD (not before M5).
-- Endings: TBD (not before M5).
+- Mom's name and past, the detective and the endings: approved defaults in docs/FULL_GAME_SCOPE.md
+  section 4 (Duff, Dec 16, 2026): Ruth Vantre; Detective Dana Wren; three endings by corruption band
+  plus the hidden Furfur ending.
 - Game title: **The Devil You Owe**.

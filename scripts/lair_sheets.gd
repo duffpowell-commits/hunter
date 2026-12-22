@@ -95,12 +95,22 @@ static func _workshop(game: Control, sh: VBoxContainer) -> void:
 	var lair := GameData.load_json("lair")
 	var rec := GameData.load_json("recipes")
 	_title(sh, "WORKSHOP", "PARTS %d   BAG %d/%d" % [int(p.parts), LairRules.slots_used(p, int(lair.inventory.stack)), int(lair.inventory.slots)])
+	# M9: thirteen recipes don't fit a phone screen, so the list scrolls (CLOSE stays in view).
+	var scroll := ScrollContainer.new()
+	scroll.name = "Recipes"
+	scroll.custom_minimum_size = Vector2(0, 560)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sh.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", UI.GAP)
+	scroll.add_child(list)
 	for r: Dictionary in rec.recipes:
 		var cost := PackedStringArray()
 		for k in r.cost:
 			cost.append("%d %s" % [int(r.cost[k]), str(k).replace("_", " ")])
 		var level := " (LV %d/%d)" % [int(p.upgrades.get(r.id, 0)), int(r.get("max_level", 1))] if r.kind == "upgrade" else ""
-		sh.add_child(UI.label("%s%s: %s. Costs %s." % [r.name, level, r.what, ", ".join(cost)], 16))
+		list.add_child(UI.label("%s%s: %s. Costs %s." % [r.name, level, r.what, ", ".join(cost)], 16))
 		var block := LairRules.craft_block(p, r, lair)
 		var b := UI.button("CRAFT " + str(r.name) if block.is_empty() else block, func():
 			if LairRules.craft(p, r, lair):
@@ -109,10 +119,11 @@ static func _workshop(game: Control, sh: VBoxContainer) -> void:
 		b.name = "Craft_" + str(r.id)
 		b.disabled = not block.is_empty()
 		b.add_theme_font_size_override("font_size", UI.font_size(18))
-		sh.add_child(b)
+		list.add_child(b)
 
 
 # ---------------------------------------------------------------- cold room (stores)
+
 
 static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 	var p := _p(game)
@@ -121,10 +132,38 @@ static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 	_title(sh, "COLD ROOM", "What you've dragged home. Raids eat into it.")
 	sh.add_child(UI.label("CASH %d   PARTS %d   HEAT %d   CORRUPTION %d" % [int(p.cash), int(p.parts), int(p.heat), int(p.corruption)], 18))
 	sh.add_child(UI.label("BAG %d/%d SLOTS (stacks of %d)" % [LairRules.slots_used(p, int(lair.inventory.stack)), int(lair.inventory.slots), int(lair.inventory.stack)], 16, UI.DIM))
-	if p.inventory.is_empty():
-		sh.add_child(UI.label("Empty.", 18))
-	for id in p.inventory:
-		sh.add_child(UI.label("%s x%d" % [items.get(id, {}).get("name", str(id).to_upper()), int(p.inventory[id])], 18))
+	# M9: the bag as a grid of slots (BUILD_SPEC: 24 slots, with stacks). One cell per stack, so a
+	# full bag looks full. Each cell shows the count and a short name; tap it for the full name.
+	var cells := LairRules.bag_cells(p, int(lair.inventory.stack))
+	var grid := GridContainer.new()
+	grid.name = "Bag"
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	var picked := UI.label("Empty." if cells.is_empty() else "Tap a slot to see what it is.", 16, UI.DIM)
+	picked.name = "Picked"
+	for i in int(lair.inventory.slots):
+		var cell := Button.new()
+		cell.name = "Slot%d" % i
+		cell.focus_mode = Control.FOCUS_NONE
+		cell.custom_minimum_size = Vector2(104, UI.MIN_TOUCH)
+		cell.add_theme_font_size_override("font_size", UI.font_size(13))
+		cell.clip_text = true
+		if i < cells.size():
+			var id := str(cells[i].id)
+			var full: String = items.get(id, {}).get("name", preload("res://scripts/realms.gd").loot_name(id))
+			cell.text = "%d\n%s" % [int(cells[i].count), full.left(9)]
+			cell.pressed.connect(func(): picked.text = "%s x%d" % [full, int(p.inventory.get(id, 0))])
+		else:
+			cell.text = ""
+			cell.disabled = true
+		grid.add_child(cell)
+	var bag_scroll := ScrollContainer.new()
+	bag_scroll.custom_minimum_size = Vector2(0, 330)
+	bag_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bag_scroll.add_child(grid)
+	sh.add_child(bag_scroll)
+	sh.add_child(picked)
 	sh.add_child(UI.label("Nights %d   Raids won %d, lost %d" % [int(p.nights), int(p.raids_won), int(p.raids_lost)], 16, UI.DIM))
 	# Price's contract is always in your things (BUILD_SPEC: an inventory item).
 	var c := UI.button("PRICE'S CONTRACT", func(): contract(game), 80)
@@ -143,18 +182,23 @@ static func _voices(game: Control, sh: VBoxContainer) -> void:
 		var b := UI.button(text, func(): _pick_voice(game, sh, slot), 88)
 		b.name = "VoiceSlot%d" % slot
 		b.add_theme_font_size_override("font_size", UI.font_size(17))
-		if id == "gus" and not p.get("gus_debt_paid",false):
+		if not id.is_empty() and LairRules.voice_locked(p, id):
 			b.modulate = Color(0.7,0.7,0.7)
 		sh.add_child(b)
-	if p.voices.has("gus"):
-		sh.add_child(UI.label("Gus: debt settled. Equip him to use his powers." if p.get("gus_debt_paid",false) else "Gus debt: return to the Casino and rob its vault.", 16))
-		if p.get("gus_debt_paid",false):
-			sh.add_child(UI.label("Slot swipe: Double or Nothing • Toward: Loaded Dice • Away: House Edge", 16))
+	# Every voice with a grudge says where it stands (data: voices/<id>.json "grudge").
+	for vid in p.voices:
+		var g := LairRules.voice_grudge(str(vid))
+		if g.is_empty():
+			continue
+		var locked := LairRules.voice_locked(p, str(vid))
+		sh.add_child(UI.label(str(g.get("todo", "")) if locked else str(g.get("done", "")), 16))
+		if not locked and g.has("moves"):
+			sh.add_child(UI.label(str(g.moves), 16))
 
 
 static func _voice_label(p: Dictionary, id: String) -> String:
-	if id == "gus" and not p.get("gus_debt_paid", false):
-		return "🔒 GUS LOCKED — ROB VAULT"
+	if LairRules.voice_locked(p, id):
+		return str(LairRules.voice_grudge(id).get("locked", "🔒 LOCKED"))
 	var v := GameData.load_json("voices/" + id)
 	var m := LairRules.voice_move(v, int(p.voice_levels.get(id, 0)))
 	return "%s: %s %d" % [str(v.get("short", id)).to_upper(), m.get("name", ""), int(m.get("damage", 0))]
@@ -171,7 +215,7 @@ static func _pick_voice(game: Control, sh: VBoxContainer, slot: int) -> void:
 			LairRules.equip_voice(p, slot, str(id))
 			UI.close_sheet(pick)
 			_changed(game, sh, "voices"), 88)
-		if id == "gus" and not p.get("gus_debt_paid",false):
+		if LairRules.voice_locked(p, str(id)):
 			choice.modulate = Color(0.7,0.7,0.7)
 		pick.add_child(choice)
 	pick.add_child(UI.button("EMPTY THIS SLOT", func():
@@ -188,13 +232,19 @@ static func _map(game: Control, sh: VBoxContainer) -> void:
 	_title(sh, "MAP ROOM", "Hold the lair first: a raid is coming." if pending else "Pick a realm and a target.")
 	for r: Dictionary in GameData.load_json("realms").realms:
 		var open_: bool = LairRules.realm_open(_p(game), str(r.id))
-		var b := UI.button(("HUNT %s: %s" % [r.name, r.target]) if open_ else ("LOCKED: %s" % r.name), func():
+		var b := UI.button(("HUNT %s: %s" % [r.name, r.target]) if open_ else _locked_text(_p(game), r), func():
 			UI.close_sheet(sh)
 			game.call("start_hunt", str(r.id)), 80)
 		b.name = "Realm_" + str(r.id)
 		b.disabled = not open_ or pending
 		b.add_theme_font_size_override("font_size", UI.font_size(17))
 		sh.add_child(b)
+
+
+## "LOCKED: THE QUARRY (EAT GUS)": a locked portal says what opens it (M6; it said nothing).
+static func _locked_text(p: Dictionary, r: Dictionary) -> String:
+	var why := preload("res://scripts/realms.gd").lock_reason(p.voices, str(r.id))
+	return "LOCKED: %s" % r.name if why.is_empty() else "LOCKED: %s\n(%s)" % [r.name, why]
 
 
 # ---------------------------------------------------------------- Furfur's cage (M4)

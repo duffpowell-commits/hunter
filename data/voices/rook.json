@@ -1,0 +1,37 @@
+{
+  "_why": "M7 (Dec 16, 2026): Rook's voice. DESIGN.md: dialogue boxes that just say \"...\"; the one time he speaks, it matters (that line is M10/M11). One special for the thin run; his full kit and grudge are M10. Lines are placeholder writing, to be reviewed by Torque or Blitzo.",
+  "id": "rook",
+  "name": "ROOK",
+  "short": "ROOK",
+  "color": "7d766e",
+  "special": {
+    "id": "voice_rook",
+    "name": "QUAKE",
+    "action": "spin",
+    "damage": 30,
+    "per_level": 7,
+    "power": 0.9,
+    "reach": 3.0,
+    "arc": 360,
+    "cooldown": 5.5,
+    "hit_at": 0.3,
+    "recover": 0.6
+  },
+  "lines": {
+    "lair": [
+      "..."
+    ],
+    "fight": [
+      "..."
+    ],
+    "low_hp": [
+      "..."
+    ],
+    "combo": [
+      "..."
+    ],
+    "kill": [
+      "..."
+    ]
+  }
+}

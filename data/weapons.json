@@ -37,5 +37,158 @@
       0,
       3
     ]
+  },
+  "_why_m9": "M9 (Dec 16, 2026): each data-built realm has a table of improvised weapons (realm file `weapons`); one lies in the room, and when it breaks the next appears at another spot (BUILD_SPEC: 'then you're unarmed until you scavenge another'). `spawn` is only used by the Pews and the Casino.",
+  "sledge": {
+    "name": "SLEDGE",
+    "durability": 4,
+    "damage_bonus": 10,
+    "reach_bonus": 0.4,
+    "break_mult": 2.5,
+    "break_power": 1.2,
+    "color": [
+      0.35,
+      0.33,
+      0.32
+    ],
+    "length": 1.1,
+    "spawn": [
+      2.5,
+      0.0,
+      1.5
+    ]
+  },
+  "rebar_rod": {
+    "name": "REBAR ROD",
+    "durability": 7,
+    "damage_bonus": 5,
+    "reach_bonus": 0.4,
+    "break_mult": 2.5,
+    "break_power": 1.0,
+    "color": [
+      0.55,
+      0.3,
+      0.2
+    ],
+    "length": 1.0,
+    "spawn": [
+      2.5,
+      0.0,
+      1.5
+    ]
+  },
+  "rapier": {
+    "name": "RAPIER",
+    "durability": 6,
+    "damage_bonus": 5,
+    "reach_bonus": 0.7,
+    "break_mult": 2.5,
+    "break_power": 0.8,
+    "color": [
+      0.9,
+      0.9,
+      0.86
+    ],
+    "length": 1.1,
+    "spawn": [
+      2.5,
+      0.0,
+      1.5
+    ]
+  },
+  "candlestick": {
+    "name": "CANDLESTICK",
+    "durability": 5,
+    "damage_bonus": 7,
+    "reach_bonus": 0.2,
+    "break_mult": 2.5,
+    "break_power": 1.0,
+    "color": [
+      0.75,
+      0.62,
+      0.3
+    ],
+    "length": 0.7,
+    "spawn": [
+      2.5,
+      0.0,
+      1.5
+    ]
+  },
+  "rattle_flail": {
+    "name": "RATTLE FLAIL",
+    "durability": 5,
+    "damage_bonus": 7,
+    "reach_bonus": 0.5,
+    "break_mult": 2.5,
+    "break_power": 1.0,
+    "color": [
+      0.78,
+      0.78,
+      0.3
+    ],
+    "length": 0.9,
+    "spawn": [
+      2.5,
+      0.0,
+      1.5
+    ]
+  },
+  "crib_rail": {
+    "name": "CRIB RAIL",
+    "durability": 7,
+    "damage_bonus": 4,
+    "reach_bonus": 0.3,
+    "break_mult": 2.5,
+    "break_power": 0.9,
+    "color": [
+      0.4,
+      0.4,
+      0.24
+    ],
+    "length": 0.9,
+    "spawn": [
+      2.5,
+      0.0,
+      1.5
+    ]
+  },
+  "letter_opener": {
+    "name": "LETTER OPENER",
+    "durability": 6,
+    "damage_bonus": 5,
+    "reach_bonus": 0.1,
+    "break_mult": 3.0,
+    "break_power": 0.8,
+    "color": [
+      0.85,
+      0.9,
+      0.95
+    ],
+    "length": 0.4,
+    "spawn": [
+      2.5,
+      0.0,
+      1.5
+    ]
+  },
+  "desk_lamp": {
+    "name": "DESK LAMP",
+    "durability": 4,
+    "damage_bonus": 8,
+    "reach_bonus": 0.3,
+    "break_mult": 2.5,
+    "break_power": 1.0,
+    "color": [
+      0.3,
+      0.34,
+      0.38
+    ],
+    "length": 0.8,
+    "spawn": [
+      2.5,
+      0.0,
+      1.5
+    ]
   }
 }
