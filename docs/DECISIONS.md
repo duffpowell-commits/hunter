@@ -21,6 +21,12 @@ was. Moves are fitted to those numbers, not the other way round.
    punched while still gliding along the floor.
 7. *Sparks* drew in the middle of the room in Godot 4.8 (a burst already emitting when it's added).
 
+8. *A called-off attack leaves nothing* (Codex review of 9f95c91). `stop_act()` also withdraws a start
+   the tree hasn't shown yet and a queued press; a knockback ends an enemy's early swing; death clears
+   every action. A phase change revives a boss who isn't dead, so there his stun runs on, as before.
+   A realm script that overrides `_cancel_boss_attack()` without `super()` must call
+   `dummy.stop_act("enemy_swing")` itself: `test_cancelled_swing_leaves_nothing` checks every realm.
+
 **Proof it's as hard as before.** The same scripted inputs in the old and new code: 18 cases, every hit
 and hurt on the same frame for the same damage, positions equal to 1 cm. The full-run bot
 (seeds 1-6, title to credits) took 44 damage a run on average before and after, no deaths, 4.5 minutes.

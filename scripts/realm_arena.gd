@@ -900,6 +900,7 @@ func _hide_slam() -> void:
 
 
 func _cancel_boss_attack() -> void:
+	dummy.stop_act("enemy_swing")              # no super() here, so the early swing is stopped here too
 	# The base reads moves[_boss_move] for the cooldown; a cancel with nothing winding up is a no-op.
 	if _boss_telegraph > 0.0 and not _move_data(_boss_move).is_empty():
 		_boss_cd = _cooldown_of(_move_data(_boss_move))
@@ -922,6 +923,8 @@ func _clear_flock() -> void:
 			s.node.queue_free()
 	_shots.clear()
 	_charge = {}
+	if not _flurry.is_empty():
+		dummy.stop_act("enemy_swing")          # the flurry's next blow may have started already
 	_flurry = {}
 	_armor_time = 0.0
 	_hide_slam()

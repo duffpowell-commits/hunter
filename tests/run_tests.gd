@@ -791,6 +791,180 @@ func test_kick_and_block_keep_the_guard() -> void:
 	await _free_fighter(c)
 
 
+## Codex review of 9f95c91: an attack that is called off leaves nothing behind. Every boss (each realm
+## script has its own cancel), a minion and the training dummy, called off on the same tick the early
+## swing was asked for and again once it shows; the next warning must start a fresh swing.
+func test_cancelled_swing_leaves_nothing() -> void:
+	var prof := _fresh_profile("test_prof_cancel")
+	var arenas := {"arena": Arena.new(), "pews": Realms.make("pews"), "casino": Realms.make("casino")}
+	for r: Dictionary in _data_realms():
+		arenas[str(r.id)] = Realms.make(str(r.id))
+	for id: String in arenas:
+		var a: Node = arenas[id]
+		root.add_child(a)
+		await process_frame
+		a.set_process(false)                   # the test runs the warnings itself
+		var boss: Character3D = a.dummy
+		for late in [false, true]:
+			var ways := {"counter": func(): a._cancel_threat(boss)}
+			if id != "arena":
+				a.encounter_started = true
+				a.rules.engaged = true
+				ways["cancel"] = func(): a._cancel_boss_attack()
+				ways["phase change"] = func():
+					a.rules.boss_phase = 1
+					a.rules.boss_hp = 1.0
+					a.dummy_hp = 0.0
+					a._ko({"power": 0.3})
+			for way: String in ways:
+				if id == "arena":
+					a.telegraphing = true
+				else:
+					a._begin_boss_move()
+				boss.lead_in("enemy_swing", 0.35)
+				check(boss._led == "enemy_swing", "%s: the swing starts early" % id)
+				if late:
+					await _ticks(4)
+				ways[way].call()
+				check(boss._led == "", "%s, %s, late=%s: the early swing is forgotten" % [id, way, late])
+				await _ticks(3)
+				check(not boss._shot_on("enemy_swing"), "%s, %s, late=%s: and off the screen" % [id, way, late])
+				for x in 60:                       # the counter's flinch or a phase stun first
+					if not boss._stunned():
+						break
+					await physics_frame
+		if id != "arena" and not a._foes.is_empty():
+			var foe: Dictionary = a._foes[0]
+			foe.windup = 0.35
+			foe.actor.lead_in("enemy_swing", 0.35)
+			a._cancel_threat(foe.actor)
+			await _ticks(3)
+			check(foe.actor._led == "" and not foe.actor._shot_on("enemy_swing"), "%s: a countered minion's swing is gone too" % id)
+		a.queue_free()
+		await process_frame
+	_restore_profile(prof)
+
+
+## The flurry's next blow starts early too, so clearing the air must stop it.
+func test_cleared_flurry_stops_the_swing() -> void:
+	var prof := _fresh_profile("test_prof_flurry")
+	var arena = _fixture_realm()
+	await process_frame
+	arena.set_process(false)
+	arena._flurry = {"left": 2, "gap": 0.25, "t": 0.25, "data": arena.rules.config.boss.moves.cuts}
+	arena.dummy.lead_in("enemy_swing", 0.25)
+	arena._clear_flock()
+	await _ticks(3)
+	check(arena.dummy._led == "" and not arena.dummy._shot_on("enemy_swing"), "no swing left over from a cleared flurry")
+	arena.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+## The same rules on the character itself: a start not shown yet, a knockback, a death, a queued press.
+func test_actions_end_cleanly() -> void:
+	var c := _fighter()
+	await _ticks(10)
+	c.act("punch", 0.12)
+	c.stop_act("punch")
+	await _ticks(3)
+	check(not c._shot_on("punch") and not c.is_acting("punch"), "stopped before it showed: it never shows")
+	c.lead_in("enemy_swing", 0.35)
+	await _ticks(3)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	check(c._led == "", "a knockback ends an early swing")
+	await _ticks(80)
+	check(not c._shot_on("enemy_swing"), "and it doesn't come back when he's up")
+	c.lead_in("enemy_swing", 0.35)
+	check(c._led == "enemy_swing", "the next warning starts a new one")
+	c.stop_act("enemy_swing")
+	c.act("heavy", 0.35)
+	await _ticks(3)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	check(c.is_acting("heavy"), "his own swing still counts in the rules, as it always did")
+	await _ticks(100)
+	for rag in [false, true]:
+		c.use_ragdoll = rag
+		c.act("heavy", 0.35)
+		c.lead_in("enemy_swing", 0.35)
+		await _ticks(2)
+		c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+		c.act("punch")                         # stunned: waits in the buffer
+		c.die()
+		check(c._led == "" and c._acting.is_empty() and c._swing.is_empty() and c._buffer.is_empty(), "death ends it all (ragdoll %s)" % rag)
+		await _ticks(5)
+		c.revive()
+		await _ticks(3)
+		var left := c.actions.keys().filter(func(x): return c._shot_on(x) or c.is_acting(x))
+		check(left.is_empty(), "nothing left after a revive (ragdoll %s): %s" % [rag, left])
+	await _free_fighter(c)
+
+
+## Codex review of 9f95c91: the real arena, not the character alone. On the frame a strike's damage is
+## counted his fist is out, and on the frame he loses HP the enemy's arm is.
+func test_damage_and_blow_together() -> void:
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy_max_hp = 9999.0
+	a.dummy_hp = 9999.0
+	await _ticks(30)                           # past the hitch of building the scene
+	var hands := {"jab": "hand_l", "cross": "hand_r", "hook": "hand_r"}
+	var full := {"jab": 0.64, "cross": 0.55, "hook": 1.25}
+	for id: String in hands:
+		a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.2)
+		a._face(Vector3(0, 0, -1))
+		await _until(func(): return a._free(), 120)
+		var before: int = a.hits_landed
+		a.light()
+		await _until(func(): return a.hits_landed > before, 60)
+		check(a.last_hit.get("kind", "") == "light" and a._move.get("id", "") == id, "the %s landed" % id)
+		check(_bone(a.hero, hands[id]).z > full[id] * 0.7, "%s: fist out %.2f m on the frame its damage counts" % [id, _bone(a.hero, hands[id]).z])
+	await _ticks(100)
+	a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.4)
+	a.dummy.velocity = Vector3.ZERO
+	a._enemy_t = 0.0
+	var hp: int = a.hp
+	await _until(func(): return a.hp < hp, 120)
+	check(a.hp < hp and _bone(a.dummy, "hand_r").z > 0.5, "enemy: arm out %.2f m on the frame Cain loses HP" % _bone(a.dummy, "hand_r").z)
+	a.queue_free()
+	await process_frame
+
+
+func _until(what: Callable, frames: int) -> void:
+	for i in frames:
+		if what.call():
+			return
+		await physics_frame
+		await process_frame
+
+
+## A light strike out of a roll: the roll stops carrying him, the punch shows, and the roll's i-frames
+## run out on their own clock (only a special gives them up).
+func test_light_strike_out_of_a_roll() -> void:
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy.global_position = Vector3(9, 0, 9)
+	await _ticks(5)
+	a.dodge()
+	await _ticks(6)
+	var safe: float = a._iframes
+	check(safe > 0.0, "rolling: i-frames on")
+	a.light()
+	check(a._iframes == safe, "the strike leaves the i-frames alone")
+	await _ticks(3)
+	check(not a.hero.is_acting("dodge") and not a.hero._shot_on("dodge") and a.hero._shot_on("punch"), "the punch replaces the roll")
+	await _ticks(15)
+	check(a.hero.speed() < 0.5, "and he isn't gliding (%.1f m/s)" % a.hero.speed())
+	a.queue_free()
+	await process_frame
+
+
 ## The fixes are looks: a cut between any two moves never jumps a hand across the screen in a frame.
 func test_moves_run_into_each_other() -> void:
 	var c := _fighter()

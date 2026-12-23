@@ -702,15 +702,40 @@ func lead_in(what: String, left: float) -> void:
 
 ## Stop one action now; the body eases out of it.
 func stop_act(what: String, ease_out := -1.0) -> void:
+	_buffer.erase(what)                        # a queued one is off too
+	_drop(what, ease_out)
+
+
+func _drop(what: String, ease_out := -1.0) -> void:
 	if what == _led:
 		_led = ""
 	_acting.erase(what)
+	_drop_shot(what, ease_out)
+
+
+## Takes an action off the screen and leaves the rules' clock on it alone. The abort also withdraws a
+## start asked for since the last tick, which the tree hasn't shown yet (Codex review of 9f95c91).
+func _drop_shot(what: String, ease_out := -1.0) -> void:
+	if tree == null or not actions.has(what):
+		return
 	if _swing.get("what", "") == what:
 		_swing = {}
-	if not _shot_on(what):
-		return
+	var showing := _shot_on(what)
 	tree.set("parameters/shot_%s/request" % what, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
-	_blend_req = maxf(_blend_req, move_blend if ease_out < 0.0 else ease_out)
+	if showing:
+		_blend_req = maxf(_blend_req, move_blend if ease_out < 0.0 else ease_out)
+
+
+## Death ends everything under way: nothing may be left to finish after a revive.
+func _clear_actions() -> void:
+	_led = ""
+	_acting.clear()
+	_buffer.clear()
+	dash_t = 0.0
+	for a in actions:
+		_drop_shot(a)
+	_swing = {}
+	_blend_req = 0.0
 
 
 func _shot_on(what: String) -> bool:
@@ -724,7 +749,14 @@ func _fire(what: String, hit_in := -1.0) -> void:
 		if a == what or a in ["knockback", "hit_chest", "hit_head"]:
 			continue
 		if not what in REACTIONS or a == "getup" or (a == "dodge" and what == "knockback"):
-			stop_act(a)
+			_drop(a)
+		elif what == "knockback":
+			# Thrown off your feet: the move under it is off the screen for good. An enemy's early swing
+			# (lead_in) is off altogether; its warning may start a new one once he can act again.
+			if a == _led:
+				_drop(a)
+			else:
+				_drop_shot(a)
 	var clip: String = actions[what]
 	var length := anim.get_animation(clip).length if anim.has_animation(clip) else 0.0
 	_acting[what] = _action_length(what)
@@ -840,7 +872,7 @@ func die(impulse := Vector3.ZERO) -> void:
 	if dead:
 		return
 	dead = true
-	_led = ""
+	_clear_actions()
 	died.emit()
 	_col.disabled = true
 	velocity = Vector3.ZERO
@@ -866,6 +898,8 @@ func die(impulse := Vector3.ZERO) -> void:
 
 
 func revive() -> void:
+	if dead:
+		_clear_actions()                   # a phase change revives a living boss: his stun runs on
 	if ragdoll != null:
 		ragdoll.physical_bones_stop_simulation()
 		ragdoll.active = false
