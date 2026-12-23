@@ -3902,3 +3902,101 @@ func test_every_symbol_has_a_glyph() -> void:
 
 func _circle_clear(r: Rect2, c: Vector2, radius: float) -> bool:
 	return c.clamp(r.position, r.end).distance_to(c) >= radius
+
+
+## Vig's play of builds 136 and 137: a tab closed mid-hunt came back at the door, 89 HP healed to 100 and the study
+## gone. Nothing was saved between the start of a hunt and a kill, a phase or PAUSE. No checkpoint() here on purpose.
+func test_a_hunt_saves_itself() -> void:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_autosave.json"
+	save.clear()
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	g.arena.process_mode = Node.PROCESS_MODE_DISABLED
+	check(is_equal_approx(float(save.read().realm.studied), 0.0), "a hunt starts unstudied")
+	g.arena.rules.studied = 19.0
+	g.arena.hero.position += Vector3(0.5, 0, -1.0)
+	var stood: Vector3 = g.arena.hero.position
+	for i in 3:
+		g._process(1.0)
+	check(roundi(save.read().realm.studied) == 19, "three seconds on, the study is saved (%s)" % save.read().realm.studied)
+	g.arena.hp = 89
+	g._process(0.016)
+	check(int(save.read().hp) == 89, "a hit is saved the moment it lands (%s HP)" % save.read().hp)
+	# The tab is gone: no pause, no quit, nothing said goodbye.
+	g.leaving = true
+	g.free()
+	var back: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(back)
+	await process_frame
+	check(back.arena.hp == 89 and roundi(back.arena.rules.studied) == 19, "CONTINUE: 89 HP and 19%% studied (%d, %d)" % [back.arena.hp, roundi(back.arena.rules.studied)])
+	check(back.arena.hero.position.distance_to(stood) < 0.6, "and where you stood (%s, was %s)" % [back.arena.hero.position, stood])
+	# A dead hero is still never saved, and neither is a hunt you've left.
+	back.set_process(false)
+	back.arena.hp = 0
+	for i in 3:
+		back._process(1.0)
+	check(int(save.read().hp) == 89, "no save at 0 HP (%s)" % save.read().hp)
+	back.arena.hp = 50
+	back.leaving = true
+	for i in 3:
+		back._process(1.0)
+	check(int(save.read().hp) == 89, "and none on the way out (%s)" % save.read().hp)
+	back.free()
+	save.clear()
+	save.path = "user://run.json"
+
+
+## The save takes the old one's place in one step. With a hunt saving itself every couple of seconds, a kill between
+## "remove the old" and "put the new" would have lost the run.
+func test_a_failed_save_keeps_the_last_one() -> void:
+	var S = load("res://scripts/save_game.gd")
+	var broken := GDScript.new()
+	broken.source_code = "extends \"res://scripts/save_game.gd\"\nvar stuck := false\nfunc _rename(a: String, b: String) -> Error:\n\treturn ERR_CANT_CREATE if stuck else super(a, b)\n"
+	check(broken.reload() == OK, "the stand-in compiles")
+	var s: Node = broken.new()
+	s.path = "user://test_swap.json"
+	check(s.write({"hp": 70}), "first save")
+	s.set("stuck", true)
+	check(not s.write({"hp": 60}), "a save that can't be put in place says so")
+	check(int(s.read().get("hp", -1)) == 70, "and the last good one is still there (%s)" % s.read().get("hp", "gone"))
+	s.clear()
+	s.free()
+
+
+## Vig's play of build 137: a brief T-pose on CONTINUE. It was the falling pose, arms out: the hero hadn't touched
+## the floor yet on his first tick, so every scene opened with him in the air for a moment.
+func test_hero_starts_on_his_feet() -> void:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_first_frames.json"
+	for where: String in ["lair", "pews"]:
+		save.write({"where": where})
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		root.add_child(g)
+		var hero: Node = g.arena.hero
+		var sk: Skeleton3D = hero.skeleton
+		var l := sk.find_bone("hand_l")
+		var r := sk.find_bone("hand_r")
+		var spans: Array[float] = []
+		var aired := 0
+		for i in 40:
+			spans.append(sk.get_bone_global_pose(l).origin.distance_to(sk.get_bone_global_pose(r).origin))
+			await physics_frame
+			aired += 1 if hero.mode == "air" else 0
+		var idle := spans[-1]
+		check(aired == 0, "%s: never in the air (%d ticks)" % [where, aired])
+		check(spans.max() < idle * 1.2, "%s: arms down from the first frame (standing %.2f, widest %.2f)" % [where, idle, spans.max()])
+		g.free()
+		save.clear()
+	save.path = "user://run.json"
+	# Off a real ledge he still falls: the benefit of the doubt is only COYOTE long.
+	var c: Node = C3DScript.new()
+	c.position.y = 30.0
+	root.add_child(c)
+	for i in 30:
+		await physics_frame
+	check(c.mode == "air", "nothing under him: he falls (%s)" % c.mode)
+	c.queue_free()
+	await process_frame

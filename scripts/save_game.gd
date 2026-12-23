@@ -38,9 +38,11 @@ func write(state: Dictionary) -> bool:
 	f.close()
 	var abs_tmp := ProjectSettings.globalize_path(tmp)
 	var abs_path := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(abs_path)
-	return DirAccess.rename_absolute(abs_tmp, abs_path) == OK
+	return _rename(abs_tmp, abs_path) == OK     # it takes the old one's place in one step: never a moment with neither
+
+
+func _rename(from: String, to: String) -> Error:
+	return DirAccess.rename_absolute(from, to)
 
 
 ## The saved state, or {} if there's none (or it's unreadable).
