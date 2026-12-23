@@ -12,7 +12,10 @@ extends Node
 ## 4 = Hunter M3 (Nov 23): "where" ("pews" or "lair") says which scene CONTINUE opens; the rewards
 ##     (cash, heat, parts, corruption, inventory, trophies, voices, BRUTAL slots) moved out of the run
 ##     into Profile (user://profile.json), which NEW GAME and GAME OVER never clear.
-const VERSION := 5
+## 5 = M5 (Nov 27): the Casino as a location, Casino encounter fields.
+## 6 = M6 (Dec 16): the encounter blob is under "realm" for every realm (it was "pews" even in
+##     the Casino and the lair).
+const VERSION := 6
 ## The reward keys a v3 run kept inside "pews"; v4 hands them to Profile once.
 const CARRY := ["cash", "heat", "parts", "corruption", "inventory", "trophies", "unlocked_voices", "extra_special_slots"]
 var path := "user://run.json"
@@ -90,4 +93,9 @@ func _migrate(d: Dictionary) -> Dictionary:
 		d["_version"] = 4
 	if int(d.get("_version", 1)) < 5:
 		d["_version"] = 5
+	if int(d.get("_version", 1)) < 6:
+		if d.has("pews"):
+			d["realm"] = d["pews"]
+			d.erase("pews")
+		d["_version"] = 6
 	return d

@@ -33,9 +33,56 @@
         "max_hp": 15
       },
       "utility": {
-        "what": "Heat falls 5 more per night",
-        "heat_per_night": 5
+        "what": "Heat falls 3 more per night, weapons last 1 hit longer",
+        "heat_per_night": 3,
+        "weapon_durability": 1
+      }
+    },
+    "rook": {
+      "name": "ROOK'S IRON MASK",
+      "offence": {
+        "what": "Weapons last 2 hits longer",
+        "weapon_durability": 2
+      },
+      "defence": {
+        "what": "+30 max HP",
+        "max_hp": 30
+      },
+      "utility": {
+        "what": "Heat falls 4 more per night",
+        "heat_per_night": 4
+      }
+    },
+    "ines": {
+      "name": "INES'S BROKEN RAPIER",
+      "offence": {
+        "what": "+25% special damage",
+        "special_damage": 0.25
+      },
+      "defence": {
+        "what": "+10 max HP",
+        "max_hp": 10
+      },
+      "utility": {
+        "what": "DODGE comes back 25% faster",
+        "dodge_cooldown": 0.25
+      }
+    },
+    "hollis": {
+      "name": "HOLLIS'S RATTLE",
+      "offence": {
+        "what": "+12% special damage",
+        "special_damage": 0.12
+      },
+      "defence": {
+        "what": "Each minion you drop heals 4 HP",
+        "kill_heal": 4
+      },
+      "utility": {
+        "what": "Heat falls 8 more per night",
+        "heat_per_night": 8
       }
     }
-  }
+  },
+  "_why_m9": "M9 (Dec 16, 2026): trophies differ in kind, not only in size. Perk keys the rules know (lair_rules.gd perks): special_damage, max_hp, heat_per_night, weapon_durability (extra hits before an improvised weapon breaks), dodge_cooldown (share of DODGE's cooldown removed), kill_heal (HP back for each minion you drop)."
 }
