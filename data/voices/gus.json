@@ -67,7 +67,7 @@
   "grudge": {
     "_why": "M6 (Dec 16): the grudge is data, so every later voice locks and unlocks the same way (it was `if id == \"gus\"` in four places).",
     "flag": "gus_debt_paid",
-    "locked": "🔒 GUS LOCKED — ROB VAULT",
+    "locked": "GUS LOCKED — ROB VAULT",
     "todo": "Gus debt: return to the Casino and rob its vault.",
     "done": "Gus: debt settled. Equip him to use his powers.",
     "moves": "Slot swipe: Double or Nothing • Toward: Loaded Dice • Away: House Edge"

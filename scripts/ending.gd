@@ -42,25 +42,25 @@ func _ready() -> void:
 	add_child(bg)
 	text = UI.label("", 30)
 	text.set_anchors_preset(Control.PRESET_CENTER)
-	text.custom_minimum_size = Vector2(440, 0)
+	text.custom_minimum_size = Vector2(700, 0)
 	text.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	text.grow_vertical = Control.GROW_DIRECTION_BOTH
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(text)
 	sub = UI.label("", 18, UI.DIM)
 	sub.set_anchors_preset(Control.PRESET_CENTER)
-	sub.custom_minimum_size = Vector2(440, 0)
+	sub.custom_minimum_size = Vector2(700, 0)
 	sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	sub.offset_top = 110
-	sub.offset_bottom = 170
+	sub.offset_top = 90
+	sub.offset_bottom = 150
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sub)
 	dots = UI.label("", 18, UI.DIM)
 	dots.anchor_top = 1.0
 	dots.anchor_bottom = 1.0
 	dots.anchor_right = 1.0
-	dots.offset_top = -120
-	dots.offset_bottom = -70
+	dots.offset_top = -76
+	dots.offset_bottom = -26
 	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dots)
 	skip = UI.button("SKIP", skip_ahead)
@@ -116,16 +116,16 @@ func start_credits() -> void:
 	roll.add_theme_constant_override("separation", 6)
 	roll.anchor_left = 0.5
 	roll.anchor_right = 0.5
-	roll.offset_left = -230
-	roll.offset_right = 230
+	roll.offset_left = -300
+	roll.offset_right = 300
 	roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for line: Array in GameData.load_json("endings").get("credits", []):
 		var head := UI.label(str(line[0]), 26 if str(line[1]).is_empty() else 18, UI.ACCENT if str(line[1]).is_empty() else UI.DIM)
-		head.custom_minimum_size = Vector2(460, 0)
+		head.custom_minimum_size = Vector2(600, 0)
 		roll.add_child(head)
 		if not str(line[1]).is_empty():
 			var body := UI.label(str(line[1]), 22)
-			body.custom_minimum_size = Vector2(460, 0)
+			body.custom_minimum_size = Vector2(600, 0)
 			roll.add_child(body)
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, 46)

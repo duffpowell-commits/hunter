@@ -1,5 +1,59 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-22: The Devil You Owe goes widescreen (Claude)
+
+**Duff's words, Dec 22 2026:** "Also unless specified our games will be made widescreen as a standard", and,
+asked which upright games to turn, "The Devil You Owe" (then "Not rush wait wildmade"). Everything below
+that isn't in those words is the builder's pick.
+
+- **Base:** stacked on `claude/hunter-full` (PR #48, the full game), not on main. That branch holds every
+  screen the game has (six realms, the ending, the credits) and rewrites the same files a widescreen
+  change has to touch, so a main-based version would have missed screens and collided with it.
+- **Settings:** 1280x720 with the same `stretch/scale` 1.3333, so the UI canvas is 960x540 (1170x540 on
+  Duff's phone) and the 72-unit touch rule still means the same size on glass. Orientation 4, sensor
+  landscape: opens sideways either way round, also with auto-rotate off.
+- **Each thumb has a bottom corner.** Strike side: the ring in the corner, DODGE beside it, COUNTER over
+  DODGE, the context button over the ring, HEAL in the top corner, combo and weapon between them. Stick
+  side: the stick in the corner, SIGHT, SNEAK and PAUSE in a column over it. LEFT-HANDED mirrors it all.
+  `SwipePad.home()` and `VirtualStick.home()` say where the thumbs rest; the whole half still takes
+  touches, as before.
+- **HP and the profile line sit beside PAUSE,** not top centre. Bosses come at you from the top of the
+  screen, and their health bar and "!" were printed over (Vesper, Gus).
+- **COUNTER's cue** is "COUNTER" with "> ! <" under it (was "> COUNTER <" on one line, which only fit a
+  small button in small letters). HUD buttons shrink their words to fit (`UI.set_fitted`).
+- **Voice lines are not also captioned.** The voice box is the line in words; upright, the same words ran
+  along the bottom too. There isn't the height to print them twice. Over an open sheet the box speaks
+  from the bottom, off the sheet's heading.
+- **Sheets:** `UI.sheet` scrolls when it's taller than the screen (from the starter's widescreen change,
+  godot-game-starter PR #47). Lair stations keep CLOSE beside the heading and lay buttons side by side.
+  The trophy wall is a column per kind (offence, defence, utility); which slot is which did not change.
+- **Camera:** same height, angle and lens as before. A Godot camera keeps its up-and-down view, so the
+  wide screen shows the same distance ahead and behind and about four times as much to the sides.
+  Distance and angle stay on TUNE sliders.
+- **Browser build:** an iPhone held upright gets the game turned sideways to fill the screen
+  (`web/portrait_rotate.js`, copied from Chaos). Played by touch in Chromium at iPhone size, upright and
+  sideways. Not yet on a real iPhone.
+- **From Vig's play of build 133 (same day):** the controls list for keys and pads sits in the stick's corner
+  (it covered SNEAK and SIGHT) and a finger puts it away; TAP SNEAK goes once SNEAK does, steps aside
+  while a minion is on you, and no fight prompt shows after the boss falls; names over stations and props hide while the HUD covers their spot;
+  a small DejaVu symbol font ships (`scripts/fonts.gd`, from Chaos), because a browser drew the search dots
+  and the shapes over a boss's head as empty boxes. The lock emoji is gone: no font we ship has it.
+- **From Vig's play and review of build 134 (same day):** a fight prompt goes when there's nobody left to try
+  it on (STRIKE stayed up and kept SNEAK from coming back). A minion you outran no longer counts as hunting you
+  once it's past `chase_max`, though it stays angry. Names in the world are now checked last in each
+  frame, after the camera and buttons have moved; they were a frame late, which let CAGE and TROPHIES slide
+  under buttons. A name slides sideways to stay clear of the HUD, the thumb rings and other names, and hides
+  only when half its width isn't enough. The STUDY line goes once Vesper sees you. A prompt hides while
+  anyone's "!" is on it. Lair names draw over walls, and keep off the hit and weapon counts too. Changing hand or text size
+  mid-game rebuilds the HUD; the old one gives up its names first, or the checks go on watching for nodes that are gone. DejaVu's full LICENSE ships inside both builds (`assets/fonts/*.txt` in the export
+  filters). NEW GAME keeping parts and corruption is on purpose: see 2026-11-24, it clears only the run save.
+- **Tests:** `test_wide_screens_fit` (every screen in `tests/wide_screens.gd`, two shapes, two text sizes,
+  both hands), `test_each_thumb_has_a_corner`, `test_web_build_turns_sideways_when_upright`; autoplay's
+  WIDE, THUMB SCROLL, PLACE, SHEET TOUCH and SHEET SCROLL lines. `tools/render_wide.gd` draws every screen.
+- **Still to do, in its own PR (rule file, needs Duff's OK):** AGENTS.md's "Base canvas 720x1280" lines.
+  Nothing in CI reads the finished APK's launch screen yet: that takes a `build.yml` step, which is
+  protected. It was checked by hand with the starter's `tools/check_orientation.py --apk`.
+
 ## 2026-12-16: Milestones 7 and 8, the thin run to credits (Claude)
 
 **What was built.** The Quarry (Rook), the Ballroom (Ines), the Nursery (Hollis) and Price &

@@ -32,8 +32,8 @@ static func teach(parent: Node, hint_id: String, text: String, check: Callable) 
 	c.name = "Coach_" + hint_id
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c.anchor_right = 1.0
-	c.anchor_top = 0.42
-	c.anchor_bottom = 0.42
+	c.anchor_top = 0.25               # over the hero's head on a wide screen, not across him
+	c.anchor_bottom = 0.25
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_theme_font_size_override("font_size", 34)
 	c.add_theme_color_override("font_color", Color("e8a33d"))
@@ -44,7 +44,10 @@ static func teach(parent: Node, hint_id: String, text: String, check: Callable) 
 
 
 func _process(_dt: float) -> void:
-	modulate.a = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.006)
+	# The strip over the hero's head is shared: a voice line or an explainer goes first, for its few seconds.
+	var ex := get_parent().get_node_or_null("Explainer") as CanvasItem
+	var busy := get_parent().has_node("VoiceBox") or (ex != null and ex.visible)
+	modulate.a = 0.0 if busy else 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.006)
 	if not learned and done_when.is_valid() and done_when.call():
 		learned = true
 		var cfg := ConfigFile.new()

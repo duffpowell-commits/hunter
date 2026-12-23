@@ -8,7 +8,7 @@ This document refines `docs/style-guide.md`. The established 3D comic-ink look, 
 - **Neon Occult:** vivid supernatural magenta/violet/crimson ONLY when a ritual, boss power, voice ability, or realm breach activates. Avoid persistent neon ambient lighting.
 
 ## Lighting states
-1. **Exploration:** cold blue-gray ambient, charcoal shadows, sparse candle-gold pools. Occult emission normally OFF. Keep enemies readable at 720x1280.
+1. **Exploration:** cold blue-gray ambient, charcoal shadows, sparse candle-gold pools. Occult emission normally OFF. Keep enemies readable at 1280x720.
 2. **Combat:** same restrained world palette, stronger silhouettes, ink-like impact streaks and existing white hit flash; blood red for physical danger, orange for hero's established demonic accents.
 3. **Occult event:** short, unmistakable magenta/violet glow at the source, optional nearby purple tint, then fade back to normal. Never make all ordinary church candles pink.
 

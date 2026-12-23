@@ -31,25 +31,25 @@ func _ready() -> void:
 	add_child(bg)
 	text = UI.label("", 30)
 	text.set_anchors_preset(Control.PRESET_CENTER)
-	text.custom_minimum_size = Vector2(440, 0)
+	text.custom_minimum_size = Vector2(700, 0)
 	text.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	text.grow_vertical = Control.GROW_DIRECTION_BOTH
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(text)
 	sub = UI.label("", 18, UI.DIM)
 	sub.set_anchors_preset(Control.PRESET_CENTER)
-	sub.custom_minimum_size = Vector2(440, 0)
+	sub.custom_minimum_size = Vector2(700, 0)
 	sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	sub.offset_top = 110
-	sub.offset_bottom = 170
+	sub.offset_top = 90
+	sub.offset_bottom = 150
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sub)
 	dots = UI.label("", 18, UI.DIM)
 	dots.anchor_top = 1.0
 	dots.anchor_bottom = 1.0
 	dots.anchor_right = 1.0
-	dots.offset_top = -120
-	dots.offset_bottom = -70
+	dots.offset_top = -76
+	dots.offset_bottom = -26
 	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dots)
 	var skip := UI.button("SKIP", done)

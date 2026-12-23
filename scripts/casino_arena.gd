@@ -131,6 +131,7 @@ func _prop_label(text: String, at: Vector3) -> void:
 	label.outline_size = 12
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = at
+	label.add_to_group("place_name")
 	add_child(label)
 
 func _windup_cue(kind: String) -> String:
