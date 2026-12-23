@@ -26,7 +26,9 @@ References (docs/art/ink-3d/):
 - The Casino keeps the crimson neon he approved on Nov 27.
 
 ## Characters
-- One shared skeleton, so the shared animation library drives everyone. About 8,000 to 12,000 triangles in play and 25,000 to 35,000 for close-ups (studio amendment, Dec 17).
+- One shared skeleton, so the shared animation library drives everyone.
+- Triangles, hero (studio Amendment 1, Dec 17): 25,000 to 35,000 for close-ups, 8,000 to 12,000 in play, 1,500 to 3,000 far away. The approved Price and Vesper models use the same close-up and in-play sizes. No far-away version of either is built yet.
+- Triangles, everyone else: under ~5k each, as in `docs/BUILD_SPEC.md`.
 - Silhouette first: each boss reads at phone size from its shape alone (Vesper's candle ring once his fight turns, Gus's round belly and coin, Rook's iron mask and bulk, Ines's rapier and gown, Hollis's hunch and insect cloud).
 - Cain: tall, lean and tired, with messy dark brown curls, a grey T-shirt with a ragged hem, loose dark jeans and worn canvas shoes. Over it, a dark, worn leather jacket with a wide notched collar and big lapels, cut at the thigh. No hoodie, and no horns or glowing veins while he passes as human.
 - What changes Cain: stress breaks his disguise for a moment, and the story wears it down for good. Corruption does not change how he looks. His horns show first in his shadow and in reflections.

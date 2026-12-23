@@ -21,9 +21,9 @@ lawyer who owns your soul.
 - The caged immortal demon is Furfur Kemp.
 - Bosses and voices: Vesper, Gus, Rook, Ines, Hollis.
 - Realms and order: Pews -> Casino -> Quarry and Ballroom (either order) -> Nursery -> Price & Partners.
-- Art: hand-painted, on real-time 3D, with big solid black shadows and no outlines, per
-  `docs/style-guide.md` (Duff, Dec 21; it replaces ink and blood). Motion comes from the shared
-  animation library, never from code.
+- Art: hand-painted, on real-time 3D, with big solid black shadows, per `docs/style-guide.md`
+  (Duff, Dec 21; it replaces ink and blood). No outlines (Claude's reading: he picked none of the
+  outline options). Motion comes from the shared animation library, never from code.
 - CUT and staying cut: the combo meter feeding corruption.
 - Also already locked in the repo, so not reopened here: the hero's **name is Cain Vantre** (Duff,
   Nov 26), the title, the fox pet Vig, Godot 4.8, GDScript only, Compatibility renderer, one keystone.
