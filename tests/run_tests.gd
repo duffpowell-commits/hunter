@@ -3546,13 +3546,19 @@ func test_no_name_under_a_button_on_any_frame() -> void:
 	var prof := _fresh_profile("test_walk_profile")
 	for left: bool in [true, false]:
 		s.reset_for_tests()
-		s.set_value("text_size", 3)
-		s.set_value("left_handed", left)
+		s.set_value("left_handed", not left)
 		var v := SubViewport.new()
 		v.size = Vector2i(1170, 540)
 		root.add_child(v)
 		var g := Screens.game(v, "lair")
 		await process_frame
+		# Picked in SETTINGS mid-game, as a player does: the HUD is rebuilt under the running game, and the new
+		# one has to be the one that's watched (Vig's play of build 139: only the hand picked second failed).
+		s.set_value("text_size", 3)
+		s.set_value("left_handed", left)
+		await process_frame
+		for part: String in ["Readout", "Tally", "Legend"]:
+			check(g.has_node(part) and not g.get_node(part).is_queued_for_deletion(), "the rebuilt HUD's %s keeps its name" % part)
 		var cam: Camera3D = g.arena.rig.cam
 		g.arena.combat.weapon = "pipe"             # its count is on the HUD too: MAP ROOM ran through PIPE 8/8
 		g.arena.combat.durability = 8
@@ -3576,6 +3582,9 @@ func test_no_name_under_a_button_on_any_frame() -> void:
 						shown[l.text] = true
 				check(g.weapon_label.is_visible_in_tree() or i == 0, "the pipe's count is up")
 				for a: String in rects:
+					for l: Label in [g.hud, g.profile_label]:
+						if rects[a].intersects(g._ink(l).grow(-4.0)):
+							hits["%s through %s" % [a, l.name]] = true
 					if g.weapon_label.is_visible_in_tree() and rects[a].intersects(g._ink(g.weapon_label)):
 						hits["%s through the weapon count" % a] = true
 					for ring: Control in [g.stick, g.pad]:

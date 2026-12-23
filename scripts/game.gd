@@ -178,6 +178,7 @@ func _on_setting(key: String) -> void:
 func _build() -> void:
 	for c in get_children():
 		if not c.is_in_group("sheet") and not c.is_in_group("keep"):
+			c.name = "Old"             # it lingers until the frame ends, and the new HUD needs its name
 			c.queue_free()
 	theme = UI.theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
