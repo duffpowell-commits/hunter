@@ -34,7 +34,8 @@ const TUNE := {"enemy_attack_every": [0.5, 8.0], "enemy_telegraph": [0.2, 1.5], 
 	"counter_range": [1.0, 8.0], "counter_damage": [0.0, 60.0], "counter_iframes": [0.0, 1.0],
 	"counter_whiff_lock": [0.0, 2.0], "takedown_at": [2.0, 15.0, 1.0], "finisher_at": [3.0, 25.0, 1.0],
 	"takedown_damage": [0.0, 150.0], "finisher_damage": [0.0, 150.0], "finisher_radius": [1.0, 8.0],
-	"lunge_max_time": [0.1, 1.5], "counter_power": [0.0, 1.5], "silent_range": [0.5, 4.0]}
+	"lunge_max_time": [0.1, 1.5], "counter_power": [0.0, 1.5], "silent_range": [0.5, 4.0],
+	"guard_range": [0.0, 15.0]}
 
 var enemy_attack_every := 2.5
 var enemy_telegraph := 0.6
@@ -67,6 +68,7 @@ var finisher_radius := 3.2
 var lunge_max_time := 0.5
 var counter_power := 0.8
 var silent_range := 1.8
+var guard_range := 7.0                 # fists up while an enemy who has noticed him is this close (looks only)
 
 var moves: Dictionary
 var enemy: Dictionary
@@ -326,6 +328,7 @@ func _process(dt: float) -> void:
 	hero.move_input = v.limit_length(1.0) if not hero.dead else Vector2.ZERO
 	can_pick_up = _pickup != null and not hero.dead and combat.weapon == "" \
 		and hero.global_position.distance_to(_pickup.global_position) < float(moves.arena.pickup_radius)
+	hero.guard = _fight_near()
 	_move_age += dt * hero.time_scale        # hero time: hit-stop pauses the swing's clock too
 	if not _lunge.is_empty():
 		_update_lunge()
@@ -343,6 +346,14 @@ func _process(dt: float) -> void:
 	var near := not dummy.dead and hero.global_position.distance_to(dummy.global_position) < 5.0
 	get_node("/root/Audio").set_intensity(1.0 if near else 0.0)
 	_update_sight()
+
+
+## Cain puts his fists up while anyone who has noticed him is this close (looks only).
+func _fight_near() -> bool:
+	for t in _targets():
+		if is_instance_valid(t) and not t.dead and _flat_dist(t) <= guard_range and alertness(t) != "unaware":
+			return true
+	return false
 
 
 ## A swing lands once, while it plays, if the dummy is within reach and in front (or all
@@ -445,6 +456,7 @@ func _enemy(dt: float) -> void:
 	var d := hero.global_position.distance_to(dummy.global_position)
 	if telegraphing:
 		_tele_t -= dt
+		dummy.lead_in("enemy_swing", _tele_t)
 		if _tele_t <= 0.0:
 			_swing(d)
 		return
@@ -563,7 +575,7 @@ func _input_move(q: Dictionary) -> void:
 			_iframes = 0.0                    # cancelling the roll gives up its i-frames
 		for a in hero.actions:
 			if a != m.action and not a in STAGGER and hero.is_acting(a):
-				hero.tree.set("parameters/shot_%s/request" % a, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+				hero.stop_act(a)
 		combat.commit(m)
 	elif m.kind == "light":
 		_last_light_landed = false
@@ -682,7 +694,7 @@ func _begin(m: Dictionary) -> void:
 	_move = m
 	_landed = false
 	_move_age = 0.0
-	hero.act(m.action)
+	hero.act(m.action, float(m.get("hit_at", -1.0)))
 
 
 func _face(to: Vector3) -> void:
@@ -753,7 +765,7 @@ func _flat_dist(t: Node3D) -> float:
 func _abort_actions() -> void:
 	for a in hero.actions:
 		if not a in STAGGER and a != "dodge" and hero.is_acting(a):
-			hero.tree.set("parameters/shot_%s/request" % a, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+			hero.stop_act(a)
 
 
 # ---------------------------------------------------------------- COUNTER (Nov 26)
@@ -768,6 +780,7 @@ func _counter_threat() -> Character3D:
 ## The countered attack never lands.
 func _cancel_threat(t: Character3D) -> void:
 	if t == dummy:
+		dummy.stop_act("enemy_swing")
 		telegraphing = false
 		_warn.visible = false
 		_enemy_t = enemy_attack_every

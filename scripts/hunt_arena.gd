@@ -323,6 +323,7 @@ func _foe_ai(dt: float) -> void:
 			actor.move_input = Vector2.ZERO
 		if foe.windup > 0.0:
 			foe.windup -= dt
+			actor.lead_in("enemy_swing", foe.windup)
 			if foe.windup <= 0.0:
 				actor.act("enemy_swing")
 				foe.warn.visible = false
@@ -432,6 +433,7 @@ func _cancel_threat(t: Character3D) -> void:
 		super._cancel_threat(t)
 		return
 	var foe: Dictionary = _foes[i]
+	foe.actor.stop_act("enemy_swing")
 	foe.windup = 0.0
 	foe.warn.visible = false
 	foe.attack_cd = float(foe_rules().get("attack_cooldown", 2.0))

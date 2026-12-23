@@ -1,5 +1,30 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-22: smoother combat moves (Claude; Duff on the combat film: "Fix all seven")
+
+**Rules did not change.** Every hit time, damage, reach, stun, i-frame, roll and lunge number is as it
+was. Moves are fitted to those numbers, not the other way round.
+
+1. *Hits land when the fist does.* `Character3D.act(what, hit_in)` starts a clip late and plays its
+   wind-up at 0.6x to 1.9x so the blow is out on the tick the rules land it (`CONTACT` holds each
+   clip's moment). Enemies start their swing up to 0.4 s before their damage (`lead_in`), inside the
+   warning they already had, so the arm arrives with the damage.
+2. *One move at a time.* Actions were a fixed stack, so a mashed fourth strike was hidden under an
+   older one. Starting a move now stops the others, and `PoseBlend` (new, `scripts/pose_blend.gd`)
+   fades the leftover pose out in `move_blend` seconds (TUNE). `is_acting()` now answers from a clock
+   with the old clip lengths, so the rules see exactly what they saw.
+3. *Fighting stance* while an enemy who has noticed him is within `guard_range` (TUNE, 7 m).
+4. *Hook, knockdown, get-up, lunge, roll*: new baked clips, docs/ANIMATION_RECEIPTS.md set 4. The
+   get-up is looks only: he can move, dodge or strike the moment the stun ends, as before.
+5. *Kick and block* are remade but still have no button. Wiring them in is Duff's call.
+6. *One behaviour change to know about:* striking out of a roll now ends the roll's slide. Before, he
+   punched while still gliding along the floor.
+7. *Sparks* drew in the middle of the room in Godot 4.8 (a burst already emitting when it's added).
+
+**Proof it's as hard as before.** The same scripted inputs in the old and new code: 18 cases, every hit
+and hurt on the same frame for the same damage, positions equal to 1 cm. The full-run bot
+(seeds 1-6, title to credits) took 44 damage a run on average before and after, no deaths, 4.5 minutes.
+
 ## 2026-12-16: Milestones 7 and 8, the thin run to credits (Claude)
 
 **What was built.** The Quarry (Rook), the Ballroom (Ines), the Nursery (Hollis) and Price &

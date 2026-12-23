@@ -7,7 +7,7 @@ extends CharacterBody3D
 ##   c.aim_at(target)                  # strafe: chest faces the target, legs walk any way (8-way)
 ##   c.jump()                          # jump / climb a ledge / vault a low wall (context)
 ##   c.set_crouch(true)                # crouch walk
-##   c.act("punch")                    # punch, cross, hook, dodge, slide (see ACTIONS)
+##   c.act("punch", 0.12)              # punch, cross, hook, dodge... (see ACTIONS); the fist is out in 0.12 s
 ##   c.hit(from_pos, power)            # hit reaction: flinch, or knockback when power >= 0.5
 ##   c.die(impulse) / c.revive()       # physics ragdoll (or the death clip on low graphics)
 ## Systems a game switches on or off: can_climb, can_vault, can_swim, use_foot_ik, use_ragdoll,
@@ -24,12 +24,13 @@ const MODEL_DEFAULT := "res://assets/models/ual1_standard.glb"
 ## `kaykit/` = KayKit Character Animations retargeted onto this rig by tools/retarget_kaykit.gd
 ## (Dec 17, 2026 animation pass: block, kick, directional dodges, sneak, spellcast).
 const EXTRA_CLIPS := {"ual2": "res://assets/models/ual2_standard.glb",
-	"kaykit": "res://assets/anim/kaykit_ual.res"}
+	"kaykit": "res://assets/anim/kaykit_ual.res", "cain": "res://assets/anim/cain_moves.res"}
 const TOON = preload("res://shaders/toon.gdshader")
 const OUTLINE = preload("res://shaders/outline.gdshader")
 const FootIK = preload("res://scripts/foot_ik.gd")
 const AimTwist = preload("res://scripts/aim_twist.gd")
 const Ragdoll = preload("res://scripts/ragdoll.gd")
+const PoseBlend = preload("res://scripts/pose_blend.gd")
 
 ## Locomotion by ground speed (m/s). Same names in every UAL model.
 const LOCO := [["Idle", 0.0], ["Walk", 1.6], ["Jog_Fwd", 3.6], ["Sprint", 6.0]]
@@ -37,10 +38,28 @@ const CROUCH := [["Crouch_Idle", 0.0], ["Crouch_Fwd", 1.6]]
 const SWIM := [["Swim_Idle", 0.0], ["Swim_Fwd", 2.5]]
 ## One-shot actions over any mode: name -> clip.
 const ACTIONS := {
-	"punch": "Punch_Jab", "cross": "Punch_Cross", "hook": "ual2/Melee_Hook", "dodge": "Roll",
+	"punch": "Punch_Jab", "cross": "Punch_Cross", "hook": "cain/Hook", "dodge": "Roll",
 	"slide": "ual2/Slide_Start", "hit_chest": "Hit_Chest", "hit_head": "Hit_Head",
-	"knockback": "ual2/Hit_Knockback",
+	"knockback": "cain/Knockdown", "getup": "cain/GetUp",
 }
+## Things that happen to you, not moves you make: they show over whatever you were doing.
+const REACTIONS := ["knockback", "getup", "hit_chest", "hit_head"]
+## How long an action counts as "acting" when that isn't its clip's length. The rules (hit window,
+## stun, the roll's travel) were tuned on these, so a longer or trimmed clip changes only the look.
+const RULE_TIME := {"hook": 0.4667, "getup": 0.0, "dodge": 1.4833}
+## Seconds into a clip when the blow is fully out. act(what, hit_in) starts the clip late and plays
+## its wind-up faster or slower so that moment falls exactly when the rules land the hit.
+## Why (Dec 22, 2026, Duff's combat film): hits landed up to 0.2 s before the fist got there.
+const CONTACT := {
+	"Punch_Jab": 0.2, "Punch_Cross": 0.3, "cain/Hook": 0.31, "Sword_Attack": 0.46, "cain/Kick": 0.43,
+	"ual2/Shield_Dash": 0.17, "ual2/Sword_Regular_Combo": 0.25, "ual2/OverhandThrow": 0.4,
+	"ual2/Sword_Regular_A": 0.25, "ual2/Sword_Regular_B": 0.25, "ual2/Sword_Regular_C": 0.25,
+	"ual2/Zombie_Scratch": 0.62,
+}
+const WIND_UP := [0.6, 1.9]             # slowest and fastest a wind-up may play
+const LEAD := 0.4                       # an enemy's swing starts this long before its hit (s)
+const ROLL_SHOWN := 0.95                # the roll clip hands over to running once he's on his feet (s)
+const GET_UP_MOVE := 0.3                # speed (m/s) at which walking off replaces the get-up
 ## Actions whose clip carries the body (root motion), and how much of it to use.
 const ROOT_MOTION := {"knockback": 0.5, "slide": 0.6}
 const DEATH := "Death01"
@@ -49,7 +68,8 @@ const BUFFER := 0.15                    # a press this early still counts (s)
 const COYOTE := 0.12                    # a jump this late off an edge still counts (s)
 ## Live sliders in DEV MENU -> TUNE (scripts/tune_panel.gd).
 const TUNE := {"max_speed": [1.0, 12.0], "accel": [4.0, 40.0], "air_control": [0.0, 1.0],
-	"turn_speed": [2.0, 30.0], "jump_speed": [2.0, 10.0], "gravity": [5.0, 30.0], "crouch_speed": [0.5, 4.0]}
+	"turn_speed": [2.0, 30.0], "jump_speed": [2.0, 10.0], "gravity": [5.0, 30.0], "crouch_speed": [0.5, 4.0],
+	"move_blend": [0.0, 0.4]}
 
 @export var model_path := MODEL_DEFAULT
 @export var max_speed := 6.0
@@ -60,6 +80,7 @@ const TUNE := {"max_speed": [1.0, 12.0], "accel": [4.0, 40.0], "air_control": [0
 @export var turn_speed := 10.0          # radians/s the legs turn toward where they walk
 @export var jump_speed := 5.2
 @export var gravity := 14.0
+@export var move_blend := 0.09          # seconds one move takes to run into the next (looks only)
 @export var tint := Color(1, 1, 1)      # multiplies the model colours (recolour one model per character)
 @export var rim := 0.0                  # rim light strength (hero glow); 0 = none
 @export var outline_px := 3.0
@@ -111,6 +132,14 @@ var _climb := {}
 var _buffer := {}                       # action -> seconds it stays queued
 var dash_velocity := Vector3.ZERO       # a short scripted dash (Hunter's free-flow lunge, Nov 26)
 var dash_t := 0.0                       # seconds of dash left; it wins over the stick and root motion
+var guard := false                      # true = fists up when standing still (the arena sets it in a fight)
+var pose_blend: PoseBlend
+var _acting := {}                       # action -> seconds it still counts (RULE_TIME or its clip's length)
+var _swing := {}                        # {"what", "t", "contact"} while a timed wind-up plays
+var _led := ""                          # an enemy swing already started by lead_in()
+var _blend_req := 0.0
+var _guard_w := 0.0
+var _dashing := false
 var steps := {}                         # surface -> footsteps heard (tests read this)
 var _foot_up := [false, false]
 
@@ -265,21 +294,49 @@ func _build_tree() -> void:
 		modes.add_input(m)
 	modes.xfade_time = 0.18
 	bt.add_node("mode", modes, Vector2(350, 200))
-	bt.connect_node("mode", 0, "loco_dir")
+	# Standing in a fight: fists up. Lunging: one long leap, both feet off the floor.
+	bt.add_node("guard_clip", _clip("cain/Guard"), Vector2(150, -150))
+	bt.add_node("stance", AnimationNodeBlend2.new(), Vector2(250, -100))
+	bt.connect_node("stance", 0, "loco_dir")
+	bt.connect_node("stance", 1, "guard_clip")
+	bt.add_node("dash_clip", _clip("cain/Dash"), Vector2(250, -250))
+	bt.add_node("dash", AnimationNodeBlend2.new(), Vector2(320, -100))
+	bt.connect_node("dash", 0, "stance")
+	bt.connect_node("dash", 1, "dash_clip")
+	bt.connect_node("mode", 0, "dash")
 	bt.connect_node("mode", 1, "crouch")
 	bt.connect_node("mode", 2, "air")
 	bt.connect_node("mode", 3, "swim")
 	bt.connect_node("mode", 4, "climb_speed")
 	var prev := "mode"
 	var x := 550
-	for act_name in actions:
+	# Moves first, reactions on top. Only one move plays at a time (_fire stops the others) and
+	# PoseBlend joins them, so a shot starts at full strength: no fade-in to weaken the blow.
+	var order := actions.keys().filter(func(a): return not a in REACTIONS)
+	order.append_array(REACTIONS.filter(func(a): return actions.has(a)))
+	for act_name in order:
 		var shot := AnimationNodeOneShot.new()
-		shot.fadein_time = 0.08
-		shot.fadeout_time = 0.15
-		bt.add_node("clip_" + act_name, _clip(actions[act_name]), Vector2(x, 200))
+		shot.fadein_time = 0.0
+		shot.fadeout_time = 0.2
+		var clip := _clip(actions[act_name])
+		if anim.has_animation(clip.animation):
+			clip.use_custom_timeline = true
+			clip.stretch_time_scale = false        # a shorter window trims the clip, it doesn't speed it up
+			clip.timeline_length = anim.get_animation(clip.animation).length
+			if act_name == "dodge":
+				clip.timeline_length = minf(clip.timeline_length, ROLL_SHOWN)
+				shot.fadeout_time = 0.2
+			elif act_name == "knockback":
+				shot.fadeout_time = 0.0            # he's still on the floor: getup takes over
+			elif ROOT_MOTION.has(act_name):
+				shot.fadein_time = 0.08            # these fades scale the clip's travel too: keep them
+				shot.fadeout_time = 0.15
+		bt.add_node("clip_" + act_name, clip, Vector2(x, 200))
+		bt.add_node("rate_" + act_name, AnimationNodeTimeScale.new(), Vector2(x, 100))
+		bt.connect_node("rate_" + act_name, 0, "clip_" + act_name)
 		bt.add_node("shot_" + act_name, shot, Vector2(x, 0))
 		bt.connect_node("shot_" + act_name, 0, prev)
-		bt.connect_node("shot_" + act_name, 1, "clip_" + act_name)
+		bt.connect_node("shot_" + act_name, 1, "rate_" + act_name)
 		prev = "shot_" + act_name
 		x += 200
 	var alive := AnimationNodeTransition.new()
@@ -300,6 +357,10 @@ func _build_tree() -> void:
 
 
 func _build_modifiers() -> void:
+	pose_blend = PoseBlend.new()
+	pose_blend.name = "PoseBlend"
+	skeleton.add_child(pose_blend)
+	skeleton.move_child(pose_blend, 0)     # before aim, look and feet
 	twist = AimTwist.new()
 	twist.name = "AimTwist"
 	skeleton.add_child(twist)
@@ -342,7 +403,12 @@ func _physics_process(dt: float) -> void:
 		_buffer[a] -= dt
 		if _buffer[a] <= 0.0:
 			_buffer.erase(a)
+	_tick_actions(sdt)
 	tree.advance(sdt)
+	pose_blend.step(sdt)
+	if _blend_req > 0.0:                   # after the tick that shows the new move's first pose
+		pose_blend.start(_blend_req)
+		_blend_req = 0.0
 	var rm := tree.get_root_motion_position()
 	_check_water()
 	match mode:
@@ -372,7 +438,7 @@ func _do_walk(dt: float, rm: Vector3) -> void:
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, k * dt)
 	if rm_act != "" and on_floor and dt > 0.0:
 		# The clip moves the body: the hips' real travel, scaled, turned to where the model faces.
-		var step := model.global_transform.basis * rm * float(ROOT_MOTION[rm_act])
+		var step := model.global_transform.basis * rm * float(ROOT_MOTION[rm_act]) * _root_ease(rm_act)
 		flat = Vector3(step.x, 0, step.z) / dt
 	if dash_t > 0.0:
 		dash_t -= dt
@@ -432,6 +498,8 @@ func _do_walk(dt: float, rm: Vector3) -> void:
 	else:
 		tree.set("parameters/loco/blend_position", blend)
 	tree.set("parameters/loco_dir/scale", -1.0 if backpedal else 1.0)
+	_guard_w = move_toward(_guard_w, 1.0 if guard and not crouching else 0.0, dt * 5.0)
+	tree.set("parameters/stance/blend_amount", _guard_w * (1.0 - smoothstep(0.2, 1.4, blend)))
 	if mode == "air":
 		_set_mode("air")
 	else:
@@ -607,20 +675,96 @@ func _do_swim(dt: float) -> void:
 
 # ---------------------------------------------------------------- actions, hits, death
 
-func act(what: String) -> void:
+## Start an action. `hit_in` = seconds until the rules land its hit (a move's hit_at): the clip is
+## timed so the blow is fully out right then. Leave it out for actions that don't hit.
+func act(what: String, hit_in := -1.0) -> void:
 	if dead or not actions.has(what):
+		return
+	if what == _led:                           # lead_in() started this swing already
+		_led = ""
 		return
 	if mode == "climb" or (_stunned() and what != "dodge"):
 		_buffer[what] = BUFFER                 # queued: fires the moment you're free
 		return
-	if what == "dodge":
-		# Every action cancels into a dodge: stop whatever is playing, roll now.
-		for a in actions:
-			if a != "dodge" and is_acting(a):
-				tree.set("parameters/shot_%s/request" % a, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
-		if crouching:
-			set_crouch(false)
+	if what == "dodge" and crouching:
+		set_crouch(false)
+	_fire(what, hit_in)
+
+
+## An enemy about to swing calls this every tick with the seconds left before its hit counts. The
+## swing starts LEAD early, so the arm arrives when the damage does; act() then lets it play on.
+func lead_in(what: String, left: float) -> void:
+	if _led != "" or left > LEAD or left <= 0.0 or dead or _stunned() or mode == "climb" or not actions.has(what):
+		return
+	_fire(what, left)
+	_led = what
+
+
+## Stop one action now; the body eases out of it.
+func stop_act(what: String, ease_out := -1.0) -> void:
+	if what == _led:
+		_led = ""
+	_acting.erase(what)
+	if _swing.get("what", "") == what:
+		_swing = {}
+	if not _shot_on(what):
+		return
+	tree.set("parameters/shot_%s/request" % what, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	_blend_req = maxf(_blend_req, move_blend if ease_out < 0.0 else ease_out)
+
+
+func _shot_on(what: String) -> bool:
+	return tree != null and actions.has(what) and bool(tree.get("parameters/shot_%s/active" % what))
+
+
+func _fire(what: String, hit_in := -1.0) -> void:
+	# One move at a time. A reaction shows over the move under it and leaves the rules' clock on
+	# that move alone (a swing you're hit out of still counts as it always did).
+	for a in actions:
+		if a == what or a in ["knockback", "hit_chest", "hit_head"]:
+			continue
+		if not what in REACTIONS or a == "getup" or (a == "dodge" and what == "knockback"):
+			stop_act(a)
+	var clip: String = actions[what]
+	var length := anim.get_animation(clip).length if anim.has_animation(clip) else 0.0
+	_acting[what] = _action_length(what)
+	var from := 0.0
+	var rate := 1.0
+	_swing = {} if not what in REACTIONS else _swing
+	if hit_in > 0.0 and CONTACT.has(clip) and not ROOT_MOTION.has(what):
+		var contact := float(CONTACT[clip])
+		from = maxf(0.0, contact - float(WIND_UP[1]) * hit_in)
+		rate = clampf((contact - from) / hit_in, float(WIND_UP[0]), float(WIND_UP[1]))
+		_swing = {"what": what, "t": 0.0, "contact": hit_in}
+	var node := (tree.tree_root as AnimationNodeBlendTree).get_node("clip_" + what) as AnimationNodeAnimation
+	if node.use_custom_timeline and what != "dodge":
+		node.start_offset = from
+		node.timeline_length = length - from
+	tree.set("parameters/rate_%s/scale" % what, rate)
 	tree.set("parameters/shot_%s/request" % what, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	_blend_req = maxf(_blend_req, move_blend)
+
+
+## Runs the clocks before the tree moves on: how long actions count, wind-ups, the get-up, the lunge.
+func _tick_actions(dt: float) -> void:
+	for a in _acting.keys():
+		_acting[a] -= dt
+		if _acting[a] <= 0.0001:
+			_acting.erase(a)
+			if a == "knockback" and mode != "climb":
+				_fire("getup")                 # looks only: he can act, dodge and move right away
+	if not _swing.is_empty():
+		_swing.t += dt
+		if _swing.t > float(_swing.contact) + 0.0001:
+			tree.set("parameters/rate_%s/scale" % _swing.what, 1.0)
+			_swing = {}
+	if _shot_on("getup") and (move_input.length() > GET_UP_MOVE or mode != "ground"):
+		stop_act("getup", 0.25)
+	var dash := dash_t > 0.0 and mode == "ground"
+	if dash != _dashing:
+		_dashing = dash
+		tree.set("parameters/dash/blend_amount", 1.0 if dash else 0.0)
+		_blend_req = maxf(_blend_req, 0.06)
 
 
 ## Knocked back: can't act (except dodge) until the clip ends. Presses made now are buffered.
@@ -642,7 +786,22 @@ func _flush_buffer() -> void:
 
 
 func is_acting(what: String) -> bool:
-	return bool(tree.get("parameters/shot_%s/active" % what)) if tree != null and actions.has(what) else false
+	return _acting.has(what)
+
+
+## A knockback's shot no longer cross-fades, and the fades used to scale its travel (0.08 s in,
+## 0.15 s out). Do the same here, so it still throws you exactly as far.
+func _root_ease(a: String) -> float:
+	if a != "knockback":
+		return 1.0                             # its own shot still fades
+	var left := float(_acting.get(a, 0.0))
+	var since := _action_length(a) - left - get_physics_process_delta_time()   # the first tick shows time 0
+	return clampf(since / 0.08, 0.0, 1.0) * clampf(left / 0.15, 0.0, 1.0)
+
+
+func _action_length(a: String) -> float:
+	var clip: String = actions[a]
+	return float(RULE_TIME.get(a, anim.get_animation(clip).length if anim.has_animation(clip) else 0.0))
 
 
 func _root_motion_action() -> String:
@@ -681,6 +840,7 @@ func die(impulse := Vector3.ZERO) -> void:
 	if dead:
 		return
 	dead = true
+	_led = ""
 	died.emit()
 	_col.disabled = true
 	velocity = Vector3.ZERO
@@ -690,6 +850,7 @@ func die(impulse := Vector3.ZERO) -> void:
 			ragdoll = Ragdoll.build(skeleton)
 		foot_ik.active = false
 		twist.active = false
+		pose_blend.active = false
 		if look != null:
 			look.active = false
 		tree.active = false
@@ -713,6 +874,8 @@ func revive() -> void:
 	tree.active = true
 	foot_ik.active = true
 	twist.active = true
+	pose_blend.active = true
+	pose_blend.reset()
 	if look != null:
 		look.active = true
 	tree.set("parameters/state/transition_request", "alive")

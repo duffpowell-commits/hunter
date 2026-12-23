@@ -356,6 +356,7 @@ func _enemy(dt: float) -> void:
 	if _boss_telegraph > 0.0:
 		dummy.move_input = Vector2.ZERO
 		_boss_telegraph -= dt
+		dummy.lead_in("enemy_swing", _boss_telegraph)
 		if _boss_telegraph <= 0.0:
 			_execute_boss_move()
 		return
@@ -524,6 +525,7 @@ func debug_defeat() -> void:
 
 
 func _cancel_boss_attack() -> void:
+	dummy.stop_act("enemy_swing")
 	if _boss_telegraph > 0.0:
 		_boss_cd = _cooldown_of(rules.config.boss.moves[_boss_move])
 	_boss_telegraph = 0.0

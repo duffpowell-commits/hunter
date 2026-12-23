@@ -13,5 +13,6 @@ KayKit sources (not shipped, `kaykit_src/` has `.gdignore`):
 |---|---|---|
 | `kaykit_src/Rig_Medium_{CombatMelee,CombatRanged,General,MovementAdvanced,MovementBasic}.glb` | Kay Lousberg, KayKit Character Animations 1.1 (free tier), kaylousberg.itch.io/kaykit-character-animations; fetched from the mirror github.com/series-ai/jam-ready-assets @ b1537f1 (hashes in docs/ANIMATION_RECEIPTS.md) | CC0 (`kaykit_src/License.txt`) |
 | `../anim/kaykit_ual.res` | The 76 clips above, retargeted Rig_Medium -> this skeleton by `tools/retarget_kaykit.gd`; loaded as clip library `kaykit/` | CC0 |
+| `../anim/cain_moves.res` | Nine clips baked from the packs above by `tools/bake_cain_moves.gd` (guard, hook, knockdown, get-up, dash, block x3, kick); library `cain/` | CC0 sources |
 
 List every new model or clip pack here.

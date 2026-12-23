@@ -595,6 +595,245 @@ func test_combat_set_plays_on_cain() -> void:
 	await process_frame
 
 
+## Dec 22, 2026 (Duff on the combat film: "Fix all seven"). Real ticks, not render frames.
+func _ticks(k: int) -> void:
+	for i in k:
+		await physics_frame
+
+
+## A hero on a floor, ticked by the engine, for the move tests below.
+func _fighter() -> Character3D:
+	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = 1 | 2
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(60, 1, 60)
+	shape.shape = box
+	shape.position.y = -0.5
+	floor_body.add_child(shape)
+	root.add_child(floor_body)
+	var c := Character3D.new()
+	var clips: Dictionary = GameData.load_json("moves").clips.duplicate()
+	clips.erase("_why")
+	clips.merge({"kick": "cain/Kick", "block": "cain/Block"})
+	c.extra_actions = clips
+	root.add_child(c)
+	c.set_meta("floor", floor_body)
+	return c
+
+
+func _free_fighter(c: Character3D) -> void:
+	c.get_meta("floor").queue_free()
+	c.queue_free()
+	await process_frame
+
+
+## A bone of the pose the tree made, from where the body stands, turned so +z is where it faces.
+func _bone(c: Character3D, bone: String) -> Vector3:
+	var sk := c.skeleton
+	return c.model.global_transform.affine_inverse() * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone))).origin
+
+
+## Fix 1: on the tick a hit counts, the fist (or claw) is out, for every strike in moves.json and for
+## an enemy's swing. It used to be still in the guard, up to 0.2 s early.
+func test_blow_is_out_when_the_hit_counts() -> void:
+	var moves: Dictionary = GameData.load_json("moves")
+	var c := _fighter()
+	await _ticks(10)
+	for m in [[moves.light[0], "hand_l"], [moves.light[1], "hand_r"], [moves.light[2], "hand_r"], [moves.heavy, "hand_r"]]:
+		var hit_at := float(m[0].hit_at)
+		c.act(m[0].action, hit_at)
+		var n_hit := int(ceil(hit_at * 60.0 - 0.001))
+		var at_hit := 0.0
+		var best := -1.0
+		for i in 40:
+			await physics_frame
+			var z := _bone(c, m[1]).z
+			best = maxf(best, z)
+			if i + 1 == n_hit or i == n_hit:
+				at_hit = maxf(at_hit, z)
+		check(at_hit > best * 0.85, "%s: fist out %.2f of %.2f m when it hits" % [m[0].id, at_hit, best])
+		c.stop_act(m[0].action)
+		await _ticks(30)
+	var left := 0.6
+	var reach := 0.0
+	var claw := -1.0
+	while left > 0.0:
+		c.lead_in("enemy_swing", left)
+		await physics_frame
+		left -= 1.0 / 60.0
+	reach = _bone(c, "hand_r").z
+	c.act("enemy_swing")
+	for i in 30:
+		claw = maxf(claw, _bone(c, "hand_r").z)
+		await physics_frame
+	check(reach > claw * 0.8, "enemy swing: arm out %.2f of %.2f m when its damage lands" % [reach, claw])
+	await _free_fighter(c)
+
+
+## Fix 2: a mashed fourth strike shows. The jab used to be hidden under the cross still playing.
+func test_mashed_jab_shows() -> void:
+	var c := _fighter()
+	await _ticks(10)
+	c.act("punch", 0.12)
+	await _ticks(18)
+	c.act("cross", 0.15)
+	await _ticks(20)
+	c.act("hook", 0.22)
+	await _ticks(27)
+	c.act("punch", 0.12)
+	var best := -1.0
+	for i in 14:
+		await physics_frame
+		best = maxf(best, _bone(c, "hand_l").z)
+	check(best > 0.5, "the second jab reaches out (%.2f m)" % best)
+	await _free_fighter(c)
+
+
+## Fix 3: fists up when an enemy who has noticed him is near, hands down when nobody is.
+func test_fighting_stance() -> void:
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -3)
+	await _ticks(40)
+	check(a.hero.guard and _bone(a.hero, "hand_l").y > 1.25 and _bone(a.hero, "hand_r").y > 1.2, "fists up near an enemy")
+	a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -a.guard_range - 2.0)
+	await _ticks(60)
+	check(not a.hero.guard and _bone(a.hero, "hand_l").y < 1.1, "hands down with nobody near")
+	a.queue_free()
+	await process_frame
+
+
+## Fixes 4 and 5: the hook doesn't squat, and nobody springs up off the floor. Hips never rise
+## faster than a person can stand (they used to go from lying to standing in 0.15 s).
+func test_hook_and_get_up_are_smooth() -> void:
+	var c := _fighter()
+	c.guard = true
+	await _ticks(40)
+	c.act("hook", 0.22)
+	var low := 9.0
+	for i in 70:
+		await physics_frame
+		low = minf(low, _bone(c, "pelvis").y)
+	check(low > 0.6, "hook: hips stay up (%.2f m)" % low)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	var down := 9.0
+	var last := _bone(c, "pelvis").y
+	var fastest := 0.0
+	var stun := 0
+	for i in 120:
+		await physics_frame
+		var y := _bone(c, "pelvis").y
+		down = minf(down, y)
+		if i > 25:
+			fastest = maxf(fastest, (y - last) * 60.0)
+		last = y
+		stun += 1 if c.is_acting("knockback") else 0
+	check(down < 0.2, "a big hit still floors him (%.2f m)" % down)
+	check(fastest < 2.6, "he gets up, he doesn't pop up (%.1f m/s)" % fastest)
+	check(absi(stun - 52) <= 1, "the stun is as long as it was, hit-stop included (%d ticks)" % stun)
+	await _free_fighter(c)
+
+
+## Fix 6: in the lunge both feet are off the floor, and out of the roll the legs run. The roll still
+## counts for its full length: it carries him as far as ever.
+func test_dash_and_roll_feet() -> void:
+	var c := _fighter()
+	await _ticks(10)
+	c.dash_velocity = Vector3(0, 0, 14)
+	c.dash_t = 0.25
+	await _ticks(3)
+	var feet := 9.0
+	for i in 10:
+		await physics_frame
+		feet = minf(feet, minf(_bone(c, "foot_l").y, _bone(c, "foot_r").y))
+	check(feet > 0.2, "lunge: both feet stay off the floor (%.2f m)" % feet)
+	c.dash_t = 0.0
+	await _ticks(60)
+	var from := c.global_position
+	c.act("dodge")
+	var stride := 0.0
+	for i in 120:
+		await physics_frame
+		if i > 62 and i < 85:
+			stride = maxf(stride, absf(_bone(c, "foot_l").z - _bone(c, "foot_r").z))
+	check(stride > 0.6, "roll: he runs out of it (%.2f m stride)" % stride)
+	check(absf(c.global_position.distance_to(from) - 6.6) < 0.15, "roll: same distance (%.2f m)" % c.global_position.distance_to(from))
+	await _free_fighter(c)
+
+
+## Fix 7: closed fists and no flailing: both hands stay up through the kick and the block.
+func test_kick_and_block_keep_the_guard() -> void:
+	var c := _fighter()
+	c.guard = true
+	await _ticks(40)
+	c.act("kick", 0.42)
+	var low := 9.0
+	var foot := 0.0
+	for i in 50:
+		await physics_frame
+		low = minf(low, minf(_bone(c, "hand_l").y, _bone(c, "hand_r").y))
+		foot = maxf(foot, _bone(c, "foot_r").y)
+	check(low > 1.1, "kick: hands stay up (%.2f m)" % low)
+	check(foot > 0.9, "kick: belt height (%.2f m)" % foot)
+	c.act("block")
+	await _ticks(14)
+	var head := _bone(c, "Head")
+	for h in ["hand_l", "hand_r"]:
+		var p := _bone(c, h)
+		check(p.y > head.y - 0.1 and p.z > head.z + 0.1, "block: %s is in front of his face" % h)
+	var sk := c.skeleton
+	check(sk.get_bone_pose_rotation(sk.find_bone("index_02_r")).angle_to(sk.get_bone_rest(sk.find_bone("index_02_r")).basis.get_rotation_quaternion()) > 0.6,
+		"block: the fist is closed")
+	await _free_fighter(c)
+
+
+## The fixes are looks: a cut between any two moves never jumps a hand across the screen in a frame.
+func test_moves_run_into_each_other() -> void:
+	var c := _fighter()
+	c.guard = true
+	await _ticks(40)
+	for pair in [["heavy", "dodge"], ["cross", "punch"], ["hook", "hit_chest"], ["dodge", "heavy"]]:
+		c.act(pair[0], 0.2)
+		await _ticks(16)
+		var before := _shown_head(c)
+		c.act(pair[1], 0.2)
+		await _ticks(1)
+		await process_frame
+		check(_shown_head(c).distance_to(before) < 0.2, "%s into %s: no jump (%.2f m)" % [pair[0], pair[1], _shown_head(c).distance_to(before)])
+		await _ticks(100)
+	await _free_fighter(c)
+
+
+var _shown := {}
+
+
+## The head as drawn (after the skeleton's modifiers), in the hero's own space.
+func _shown_head(c: Character3D) -> Vector3:
+	if not c.has_meta("watched"):
+		c.set_meta("watched", true)
+		c.skeleton.skeleton_updated.connect(func(): _shown[c] = c.skeleton.get_bone_global_pose(c.skeleton.find_bone("Head")).origin)
+		c.skeleton.force_update_all_bone_transforms()
+	return _shown.get(c, c.skeleton.get_bone_global_pose(c.skeleton.find_bone("Head")).origin)
+
+
+## A hit's sparks start switched off and are only lit once they're in place (Godot 4.8 draws a burst
+## that is already emitting when it's added at the world origin).
+func test_sparks_start_at_the_hit() -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var lit_early := []
+	holder.child_entered_tree.connect(func(n_): lit_early.append((n_ as CPUParticles3D).emitting))
+	var p: CPUParticles3D = root.get_node("Feel").burst(Vector3(5, 2, 0), 0.6, holder)
+	check(lit_early == [false], "off while it's being placed")
+	check(p.emitting and p.global_position.is_equal_approx(Vector3(5, 2, 0)), "lit at the hit")
+	holder.queue_free()
+	await process_frame
+
+
 ## Review of 95847e0: every number you feel in a fight is a live TUNE slider and acts at once.
 func test_arena_tune_live() -> void:
 	var a := Arena.new()
@@ -666,7 +905,7 @@ func test_special_rules_in_arena() -> void:
 	check(a._iframes > 0.0, "the roll gives i-frames")
 	a.special("toward")
 	check(a._iframes == 0.0 and a.last_special.get("id", "") != "", "a special out of a roll drops the i-frames")
-	a.hero.tree.set("parameters/shot_lunge/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	a.hero.stop_act("lunge")
 	a.combat.cooldowns.clear()
 	a._move = {}
 	a.hero.act("knockback")

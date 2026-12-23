@@ -987,6 +987,7 @@ func _tick_powers(dt: float) -> void:
 	_armor_time = maxf(0.0, _armor_time - dt)
 	if not _flurry.is_empty():
 		_flurry.t = float(_flurry.t) - dt
+		dummy.lead_in("enemy_swing", float(_flurry.t))
 		if _flurry.t <= 0.0:
 			dummy.act("enemy_swing")
 			_burst(_flurry.data)

@@ -31,6 +31,14 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   All predate Godot 4.8 and need main merged in plus a fresh-eyes pass. What each needs is in
   docs/FULL_GAME_SCOPE.md section 3.
 
+## Smoother combat moves (2026-12-22, Claude, on top of PR #51)
+- Duff watched Cain chain his moves and said "Fix all seven". What and why: docs/DECISIONS.md,
+  2026-12-22. New files: `scripts/pose_blend.gd`, `tools/bake_cain_moves.gd`, `assets/anim/cain_moves.res`.
+- New strike: give it an entry in `CONTACT` (character3d.gd) and pass `hit_at` to `act()`. New enemy
+  attack: call `lead_in("enemy_swing", seconds_left)` every tick of its wind-up, `stop_act` if cancelled.
+- Never abort shots on the tree directly: `stop_act()` keeps the rules' clock and the blend right.
+- `cain/Kick` and `cain/Block*` are ready for `moves.json` "clips"; no button uses them yet.
+
 ## Animation pass, Workstream B (2026-12-18, Claude)
 - Cain's combat set is in `data/anim_combat_set.json` (idle, locomotion, strike combos, heavy
   finisher, block, sneak, dodge/roll, hit reaction, death, spellcast): UAL 1 + UAL 2 clips (native,
