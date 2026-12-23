@@ -625,6 +625,7 @@ func context_action() -> void:
 				LairRules.add_voice(prof.data, str(result.voice_id))
 			_profile_gain({"corruption": int(result.get("corruption", 0))})
 			portal_ready = true
+			show_demon()
 			voice_unlocked.emit()
 	elif portal_ready:
 		portal_opened.emit()

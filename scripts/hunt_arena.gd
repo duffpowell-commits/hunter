@@ -76,7 +76,6 @@ func apply_profile() -> void:
 		return
 	_apply_loadout()
 	hp = max_hp
-	apply_corruption(int(prof.data.corruption))
 
 
 ## Voices on the swipes, trophy perks, workshop durability. Re-run twice a second from push_tune so
@@ -113,16 +112,29 @@ func _apply_loadout() -> void:
 	dodge_perk = float(perk.dodge_cooldown)
 
 
-## Cain's form follows the corruption band (lair.json "form"): himself, horns showing, the demon.
-func apply_corruption(corruption: int) -> void:
-	var lair := GameData.load_json("lair")
-	var band := LairRules.corruption_band(corruption, lair)
-	hero_body.wear(hero_form(str(lair.corruption.looks[band].form)))
+var _moment_t := 0.0                   # seconds left of the body he's showing; 0 = he's himself
 
 
-## A place can overrule his form (the last fight: he is human again; Duff, Dec 21).
-func hero_form(by_band: String) -> String:
-	return by_band
+## A big moment: the disguise breaks and the demon shows, then the horns, then he's Cain again (Duff, Dec 23
+## 2026: "Big moments only"). Looks only: same reach, speed and damage.
+func show_demon() -> void:
+	hero_body.wear("demon")
+	_moment_t = float(GameData.load_json("people").big_moment.demon)
+	get_node("/root/Feel").burst(hero.global_position + Vector3(0, 1.1, 0), 1.0, self)
+
+
+func _tick_big_moment(dt: float) -> void:
+	if _moment_t <= 0.0:
+		return
+	_moment_t -= dt
+	if _moment_t > 0.0:
+		return
+	if hero_body.form == "demon":
+		hero_body.wear("horns")
+		_moment_t = float(GameData.load_json("people").big_moment.horns)
+	else:
+		hero_body.wear("human")
+		_moment_t = 0.0
 
 
 var _loadout_t := 0.0
@@ -139,6 +151,8 @@ func push_tune() -> void:
 
 func _process(dt: float) -> void:
 	super._process(dt)
+	if get_tree().get_nodes_in_group("sheet").is_empty():
+		_tick_big_moment(dt)           # it waits behind an open sheet, so he sees it when the sheet closes
 	if not low_hp_said and hp > 0 and float(hp) <= float(max_hp) * low_hp_at:
 		low_hp_said = true
 		voice_moment.emit("low_hp")

@@ -119,7 +119,7 @@
     "revive_hp_fraction": 0.5,
     "revive_delay": 1.2
   },
-  "_why_corruption": "BUILD_SPEC: three lair looks, 0-33, 34-66, 67-100. band_at holds the lowest value of looks 2 and 3. Each look: room light, and which painted pieces show (data/rooms/lair.json); form = which of Cain's bodies he wears (data/people.json).",
+  "_why_corruption": "BUILD_SPEC: three lair looks, 0-33, 34-66, 67-100. band_at holds the lowest value of looks 2 and 3. Each look: room light, and which painted pieces show (data/rooms/lair.json). Cain's body never follows it (Duff, Dec 23 2026: the demon in big moments only; data/people.json, big_moment).",
   "corruption": {
     "band_at": [
       34,
@@ -129,20 +129,17 @@
       {
         "name": "HOME",
         "ambient": "5d6470",
-        "light": "a9b6d2",
-        "form": "human"
+        "light": "a9b6d2"
       },
       {
         "name": "STAINED",
         "ambient": "5a5f6e",
-        "light": "96a5c2",
-        "form": "horns"
+        "light": "96a5c2"
       },
       {
         "name": "HOLLOW",
         "ambient": "4c5a72",
-        "light": "7c92bd",
-        "form": "demon"
+        "light": "7c92bd"
       }
     ]
   },

@@ -2396,12 +2396,32 @@ func test_cain_wears_his_own_body() -> void:
 	await physics_frame
 	check(float(a.hero_body.mesh.material_override.get_shader_parameter("flash")) > 0.0, "he still flashes when hit")
 	a.free()
-	var bands: Array = GameData.load_json("lair").corruption.looks.map(func(l): return l.form)
-	check(bands == ["human", "horns", "demon"], "a form for each corruption look (%s)" % [bands])
-	var last = preload("res://scripts/realm_arena.gd").new()
-	last.realm_id = "price"
-	check(last.hero_form("demon") == "human", "the last fight: he is human again")
-	last.free()
+
+
+## Duff, Dec 23 2026: "Big moments only". Corruption never changes Cain's body; eating a boss does, for a
+## few seconds, and the horns are the last of it to go.
+func test_the_demon_shows_in_big_moments_only() -> void:
+	for look in GameData.load_json("lair").corruption.looks:
+		check(not look.has("form"), "%s doesn't pick a body for him" % look.name)
+	var prof := _fresh_profile("test_prof_demon")
+	prof.data.corruption = 100
+	var a = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(a)
+	await process_frame
+	check(a.hero_body.form == "human", "at full corruption he is still himself")
+	a.boss_defeated = true
+	a.rules.boss_defeated = true
+	a.rules.finisher = "clean"
+	a.can_pick_up = false
+	a.context_action()
+	check(a.rules.eaten and a.hero_body.form == "demon", "eating the boss brings the demon out")
+	var secs: Dictionary = GameData.load_json("people").big_moment
+	a._tick_big_moment(float(secs.demon) + 0.01)
+	check(a.hero_body.form == "horns", "the horns go last")
+	a._tick_big_moment(float(secs.horns) + 0.01)
+	check(a.hero_body.form == "human", "and he is himself again")
+	a.free()
+	_restore_profile(prof)
 
 
 ## The painted church stands exactly where the unseen solids are: nothing invisible to bump into, and

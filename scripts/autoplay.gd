@@ -454,6 +454,7 @@ func _pews_checks() -> void:
 	await _click("EAT")
 	_check(arena.rules.eaten and arena.portal_ready and _has_label("BROTHER VESPER LYLE"),
 		"PEWS EAT PASS (EAT opens the voice sheet)")
+	_check(arena.hero_body.form == "demon", "PEWS DEMON PASS (eating Vesper brings the demon out for a moment)")
 	await _click("CLOSE")
 	# CONTINUE mid-hunt keeps the boss, the loot and where the hero stood (M2 review: the door).
 	var stood: Vector3 = arena.hero.position
@@ -797,8 +798,8 @@ func _brutal_and_raid_checks() -> void:
 	await _frames(10)
 	arena.rig.cam.make_current()
 	_check(bool(prof.raid_pending) and _find("FIGHT") != null, "LAIR RAID WARNING PASS (heat %d brought a raid home)" % int(prof.heat))
-	_check(arena.band == 1 and arena.hero_body.form == "horns" and arena.hero_body.mesh.visible,
-		"CORRUPTION PASS (corruption %d: the lair turns STAINED, Cain's horns show)" % int(prof.corruption))
+	_check(arena.band == 1 and arena.hero_body.form == "human",
+		"CORRUPTION PASS (corruption %d: the lair turns STAINED, Cain stays himself)" % int(prof.corruption))
 	var heat0 := int(prof.heat)
 	await _click("FIGHT")
 	await _frames(5)
@@ -889,7 +890,6 @@ func _brutal_and_raid_checks() -> void:
 	# The third look, staged for the render only.
 	prof.corruption = 80
 	arena.refresh()
-	arena.apply_corruption(80)
 	await _frames(5)
 	arena.rig.distance = 17.0
 	_place(arena.hero, Vector3(0, 0.05, -1.5), PI)

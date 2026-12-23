@@ -869,7 +869,6 @@ func chain_furfur() -> void:
 		return
 	prof.save()
 	arena.call("chain_furfur")
-	arena.call("apply_corruption", int(prof.data.corruption))
 	checkpoint()
 	get_node("/root/Subs").cue("[chains lock: Furfur is caged]")
 	furfur_says("chained")

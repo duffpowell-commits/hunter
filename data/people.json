@@ -1,5 +1,7 @@
 {
  "_why": "Dec 23 2026: painted people in place of the mannequin. people.<who>.<form> = a painted mesh on the shared 65-bone skeleton and how it's lit; bones = the bone lengths they were all sculpted on (Cain's), put back after every pose because the shared clips carry the mannequin's; relax = open fingers when nobody's making a fist. Looks only: nothing here reaches the rules. Anyone not listed, or whose model file isn't in the repo yet, stays a mannequin.",
+ "_why_big_moment": "Duff, Dec 23 2026: the demon in big moments only. Seconds he shows after eating a boss, then the horns alone, then he's himself. Another moment calls hunt_arena.gd show_demon().",
+ "big_moment": {"demon": 3.5, "horns": 1.4},
  "people": {
   "cain": {
    "human": {

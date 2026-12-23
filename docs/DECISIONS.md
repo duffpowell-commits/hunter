@@ -22,8 +22,11 @@ Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour
 7. *Autoplay* checks the lair's voice line before it waits for the fox: the line is up for three seconds and a
    software renderer can spend them all watching the fox run.
 
-**Open for Duff:** corruption still turns Cain into the demon (`data/lair.json`, `form`). The Dec 21 direction
-says corruption shouldn't change his look. One word per look changes it.
+8. *Cain stays himself* (Duff, Dec 23: "Big moments only"). Corruption changes the lair, never his body. The demon
+   shows when he eats a boss: 3.5 s, then the horns for 1.4 s, then he's Cain. Seconds in `data/people.json`,
+   `big_moment`; another moment calls `show_demon()` in `scripts/hunt_arena.gd`. Eating a boss is Claude's pick
+   for the first moment.
+
 **Still plain:** ending cards, item pictures, buttons, the training dummy, warning rings.
 
 ## 2026-12-22: smoother combat moves (Claude; Duff on the combat film: "Fix all seven")

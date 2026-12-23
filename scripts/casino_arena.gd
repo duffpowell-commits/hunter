@@ -282,6 +282,7 @@ func context_action() -> void:
 		if LairRules.add_voice(prof.data, "gus"):
 			_profile_gain({"corruption": int(result.get("corruption",0))})
 		portal_ready = true
+		show_demon()
 		voice_unlocked.emit()
 	elif action in ["TAKEDOWN", "FINISHER"]:
 		combo_action()

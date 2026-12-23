@@ -2,7 +2,6 @@
   "_why": "M8 (Dec 16, 2026), thin: Price & Partners and Samael Price. DESIGN.md: a high-rise law office in hell; clerks, paralegals, security; 'fine print' floors that void specials in zones; no loot, you're there to collect. Price voids your specials ('objection'); you counter with a loophole you dug up earlier (a contract clause read in Furfur's cage). Three phases (BUILD_SPEC). The finale: no FINISH or EAT; COLLECT ends the run. Placeholder art in the style guide's cold white.",
   "id": "price",
   "finale": true,
-  "hero_form": "human", "_why_hero_form": "Duff, Dec 21 2026: Cain is human again for the last fight.",
   "world": {"size": 9.0, "background": "0f1216", "ambient": "7c8894", "floor": "2c3138", "wall": "181c22", "accent": "dce6f0", "cracks": 0,
     "boxes": [
       {"name": "Desk", "a": [-1.8, 0, -8.2], "b": [1.8, 0.9, -7.2], "color": "3a3028"},
