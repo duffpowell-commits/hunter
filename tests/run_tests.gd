@@ -2419,6 +2419,15 @@ func test_painted_lair_matches_its_solids() -> void:
 	a.free()
 
 
+func test_painted_realms_match_their_solids() -> void:
+	var casino = preload("res://scripts/casino_arena.gd").new()
+	await _painted_matches_solids(casino, 20)
+	for id in ["quarry", "ballroom", "nursery", "price"]:
+		var a = preload("res://scripts/realm_arena.gd").new()
+		a.realm_id = id
+		await _painted_matches_solids(a, 18)
+
+
 func _painted_matches_solids(a: Node, pieces: int, done := true) -> void:
 	root.add_child(a)
 	await process_frame

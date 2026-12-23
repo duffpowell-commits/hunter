@@ -123,7 +123,8 @@ func _light(l: Dictionary, low: bool) -> Light3D:
 
 
 ## One painted model on its own (a pickup, a weapon), lit like the room it's in.
+## `mesh` may name its own kit: "quarry/sledge".
 static func piece(mesh: String, look: Dictionary = {}, kit := "pews") -> MeshInstance3D:
-	var mi := Paint.mesh_of(MODELS + kit + "/" + mesh + ".glb")
+	var mi := Paint.mesh_of(MODELS + (mesh if "/" in mesh else kit + "/" + mesh) + ".glb")
 	mi.material_override = Paint.material(mi.mesh, look)
 	return mi

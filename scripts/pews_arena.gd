@@ -22,6 +22,7 @@ var _boss_move := ""
 var _flock_time := 0.0
 var _flock_cd := 0.0
 var _occult_halo: Node3D
+var boss_body: PaintedBody             # the painted boss, once he has a model (looks only)
 var _flock_node: Node3D
 var _nearest_plate: Node3D
 var _nearest_loot: Node3D
@@ -54,17 +55,23 @@ func _build_world() -> void:
 			_box(Vector3(x - 1.25, 0.0, z), Vector3(x + 1.25, 0.45, z + 0.28), Color.BLACK)          # pew seat
 			_box(Vector3(x - 1.25, 0.45, z + 0.22), Vector3(x + 1.25, 1.05, z + 0.48), Color.BLACK)  # pew back
 	unseen = false
-	var church := PaintedRoom.new()
-	add_child(church)
-	church.build("pews", get_node("/root/Settings").get_value("low_graphics"))
+	_paint_place("pews")
+
+
+## Builds data/rooms/<id>.json around the solids and hands the room's air and light over to it.
+func _paint_place(id: String) -> PaintedRoom:
+	var place := PaintedRoom.new()
+	add_child(place)
+	place.build(id, get_node("/root/Settings").get_value("low_graphics"))
 	for child in get_children():
 		if child is WorldEnvironment:
 			var e: Environment = child.environment
-			e.background_color = Color(str(church.cfg.background))
-			e.ambient_light_color = Color(str(church.cfg.ambient))
+			e.background_color = Color(str(place.cfg.background))
+			e.ambient_light_color = Color(str(place.cfg.ambient))
 		elif child is DirectionalLight3D:
 			remove_child(child)            # the painted room brings its own light
 			child.queue_free()
+	return place
 
 
 func _ready() -> void:
@@ -77,7 +84,8 @@ func _ready() -> void:
 	# Why re-apply (Nov 23 review): Character3D reads `tint` only while it sets up, so setting it on
 	# a dummy already in the tree left Vesper the training dummy's orange.
 	dummy.tint = boss_tint()
-	if PaintedBody.dress(dummy, boss_short().to_lower()) == null:
+	boss_body = PaintedBody.dress(dummy, boss_short().to_lower())
+	if boss_body == null:
 		dummy._mats = Character3D.apply_toon(dummy.model, dummy.tint, dummy.rim, dummy.outline_px)
 	_boss_cd = float(rules.config.boss.first_cooldown)
 	dummy.position = _v3(rules.config.boss.spawn)
@@ -153,6 +161,8 @@ func _spawn_realm_props() -> void:
 
 
 func push_tune() -> void:
+	if boss_body != null and boss_body.turned != (rules.boss_phase >= 2):
+		boss_body.turned = rules.boss_phase >= 2      # he passes as human until the fight turns
 	dummy_max_hp = float(rules.config.boss.phase_hp[clampi(rules.boss_phase - 1, 0, rules.config.boss.phase_hp.size() - 1)])
 	super.push_tune()
 	rules.boss_hp = minf(rules.boss_hp, dummy_max_hp)

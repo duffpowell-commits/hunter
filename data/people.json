@@ -67,7 +67,7 @@
     }
    }
   },
-  "_why_vesper": "His model waits on Duff's OK for this public repo. Drop vesper.glb in assets/models/people/ and he wears it.",
+  "_why_extras": "Pieces worn on top. turned = only once his fight turns (boss phase 2 on): he passes as human until then. shadow = before that it shows in his shadow alone (art direction, Dec 21). Vesper and Price: Duff's yes for this repo, Dec 23 2026.",
   "vesper": {
    "human": {
     "mesh": "res://assets/models/people/vesper.glb",
@@ -79,7 +79,27 @@
      "rim": 0.7,
      "rim_color": "b9c2d6"
     }
-   }
+   },
+   "extras": [
+    {"mesh": "res://assets/models/people/vesper_ring.glb", "turned": true, "paint": {"amb": 0.7, "amb_up": "d8c8a8", "amb_dn": "4a3a28", "emit": 2.0}}
+   ]
+  },
+  "price": {
+   "human": {
+    "mesh": "res://assets/models/people/price.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.34,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 0.7,
+     "rim_color": "b9c2d6"
+    }
+   },
+   "extras": [
+    {"mesh": "res://assets/models/people/price_case.glb", "paint": {"amb": 0.4, "amb_up": "b8b2ac", "amb_dn": "2a221e"}},
+    {"mesh": "res://assets/models/people/price_horns.glb", "turned": true, "shadow": true, "paint": {"amb": 0.5, "amb_up": "b8b2ac", "amb_dn": "2a221e", "rim": 0.8, "rim_color": "b9c2d6"}}
+   ]
   }
  },
  "bones": {

@@ -25,6 +25,8 @@ var _relax: Array = []                 # [bone id, rotation]
 var _pelvis := -1
 var _pelvis_shift := Vector3.ZERO
 var _scale := 1.0
+var turned := false: set = _set_turned  # a boss whose fight has turned: nothing hidden any more
+var _extras: Array = []                # [config, MeshInstance3D]
 var _worn := {}                        # form -> MeshInstance3D, built the first time it's worn
 
 
@@ -62,6 +64,25 @@ func _setup(character: Node3D, config: Dictionary, person: String) -> void:
 		var q: Array = cfg.relax[k]
 		_relax.append([sk.find_bone(k), Quaternion(q[0], q[1], q[2], q[3]).normalized()])
 	hero.died.connect(_before_ragdoll)
+	for x: Dictionary in forms.get("extras", []):
+		var mi := Paint.mesh_of(str(x.mesh))
+		mi.name = str(x.mesh).get_file().get_basename()
+		sk.add_child(mi)
+		mi.skeleton = NodePath("..")
+		mi.transform = Transform3D()
+		mi.material_override = Paint.material(mi.mesh, x.paint)
+		mi.extra_cull_margin = 0.6
+		mi.layers = 1 | 2
+		_extras.append([x, mi])
+	_set_turned(false)
+
+
+func _set_turned(on: bool) -> void:
+	turned = on
+	for e in _extras:
+		var hidden: bool = e[0].get("turned", false) and not on
+		e[1].visible = not hidden or e[0].get("shadow", false)
+		e[1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hidden else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 ## Change form. The hit flash follows the mesh they wear.
