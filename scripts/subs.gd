@@ -14,6 +14,7 @@ var _label: Label
 var _bg: PanelContainer
 var _left := 0.0
 var _shown := 0.0
+var _fitted_for: Node                 # the scene that asked for its own caption width
 var _spoken := false                  # the line up is dialogue: it runs its full time, cues wait
 const MIN_SHOW := 0.45
 
@@ -22,10 +23,13 @@ func _ready() -> void:
 	layer = 110
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_bg = PanelContainer.new()
-	_bg.anchor_left = 0.05
-	_bg.anchor_right = 0.95
-	_bg.anchor_top = 0.78
-	_bg.anchor_bottom = 0.78
+	# Bottom centre, between the thumbs: the corners belong to the buttons (wide, Dec 22 2026).
+	_bg.anchor_top = 1.0
+	_bg.anchor_bottom = 1.0
+	_bg.offset_bottom = -16
+	_bg.offset_top = -16
+	_bg.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_middle()
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0, 0, 0, 0.75)
@@ -42,7 +46,28 @@ func _ready() -> void:
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bg.add_child(_label)
 	_bg.visible = false
-	get_tree().scene_changed.connect(clear)
+	get_tree().scene_changed.connect(func():
+		clear()
+		if _fitted_for != get_tree().current_scene:
+			_middle())
+
+
+## The middle half of the screen: every screen but the fight.
+func _middle() -> void:
+	_bg.anchor_left = 0.25
+	_bg.anchor_right = 0.75
+	_bg.offset_left = 0
+	_bg.offset_right = 0
+
+
+## Keep captions this far from the left and right edges while `for_scene` is up (the game calls it with
+## what its buttons take).
+func between(left: float, right: float, for_scene: Node) -> void:
+	_fitted_for = for_scene
+	_bg.anchor_left = 0.0
+	_bg.anchor_right = 1.0
+	_bg.offset_left = left
+	_bg.offset_right = -right
 
 
 func say(line: String) -> void:

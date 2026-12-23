@@ -1,11 +1,12 @@
 ; Engine configuration file.
 ; Hunter, made from godot-game-starter (Milestone 0, Nov 21, 2026). Package ID, APK filename and
 ; updater URL are filled in by CI from the GitHub repo name.
-; Why 720x1280 (docs/BUILD_SPEC.md hard rules): Hunter's base canvas is 720x1280, not the starter's
-; 540x960. stretch/scale 1.3333 keeps every starter screen and button the same size on the phone
-; (the starter's UI and touch rule, 72 units >= 48 dp, were tuned for a 540-wide canvas); without
-; it, all UI would shrink to 75% and buttons would drop under 48 dp. 3D renders at full window
-; resolution either way. See docs/DECISIONS.md (Nov 21).
+; Widescreen (Duff, Dec 22 2026: "unless specified our games will be made widescreen as a standard",
+; then "The Devil You Owe" as the game to turn). Base canvas 1280x720; it was 720x1280 until then.
+; stretch/scale 1.3333 makes the UI canvas 960x540 (about 1170x540 on Duff's phone), so the starter's
+; touch rule (72 units >= 48 dp, short side 540) still holds. 3D renders at full window resolution.
+; orientation 4 = sensor landscape: sideways either way round, also with auto-rotate off.
+; See docs/DECISIONS.md (Dec 22; Nov 21 for the scale).
 
 config_version=5
 
@@ -26,6 +27,7 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 
 [autoload]
 
+Fonts="*res://scripts/fonts.gd"
 Controls="*res://scripts/controls.gd"
 Settings="*res://scripts/settings.gd"
 Save="*res://scripts/save_game.gd"
@@ -43,14 +45,14 @@ Fullrun="*res://scripts/fullrun.gd"
 
 [display]
 
-window/size/viewport_width=720
-window/size/viewport_height=1280
-window/size/window_width_override=405
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/stretch/scale=1.3333
-window/handheld/orientation=1
+window/handheld/orientation=4
 
 [input_devices]
 

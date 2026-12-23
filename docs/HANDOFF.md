@@ -10,9 +10,15 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   other game gets a rare cameo). Art B approved and the pet built Nov 26 (`scripts/fox_pet.gd`,
   `data/fox.json`). Details: `docs/MASCOT.md`. Its name is **Vig** (Duff, Nov 26).
 
+## Widescreen (Dec 22 2026)
+- The game is held sideways now: 1280x720 base, UI canvas 960x540 and wider. Why and how:
+  docs/DECISIONS.md, 2026-12-22. Layout numbers: the constants under `_drop` in `scripts/game.gd`.
+- A new screen goes in `tests/wide_screens.gd`; the fit test and `tools/render_wide.gd` pick it up.
+- Play it at the shape of Duff's phone with `SIZE=1560x720 tools/autoplay.sh`.
+
 ## Current state (updated 2026-12-16)
 - Game: **The Devil You Owe**, hero **Cain Vantre**. Godot 4.8 (PR #45, Dec 15), GDScript,
-  Compatibility renderer, portrait 720x1280. Repo duffpowell-commits/hunter.
+  Compatibility renderer, widescreen 1280x720 since Dec 22 2026 (portrait before). Repo duffpowell-commits/hunter.
 - **The plan is `docs/FULL_GAME_SCOPE.md`** (Duff approved it Dec 16 with all its defaults):
   milestones M6-M13 from here to credits, wide first. Work it in order on branch
   `claude/hunter-full`. Decisions and judgment calls: docs/DECISIONS.md, 2026-12-16.

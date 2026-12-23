@@ -9,7 +9,7 @@ References (docs/art/ink-3d/):
 
 ## Rendering rules
 - Toon shading: 2 or 3 hard light bands, no smooth gradients, no PBR shine. One key light from upper left, plus ambient.
-- Outlines: thick black, constant width on screen (about 3 px at 720x1280). Inverted hull pushed in clip space, or a screen-space edge pass.
+- Outlines: thick black, constant width on screen (about 3 px at 1280x720). Inverted hull pushed in clip space, or a screen-space edge pass.
 - Flat colours. Big solid-black shadow shapes are fine; no textures with fine noise.
 - Hero rim light: orange (#FF6A1A) on the side away from the key light, so the black-clad hero never sinks into dark floors.
 - Hits: the victim flashes pure white for 3 frames, then yellow spark lines, 60 ms hit-stop, small screen shake.

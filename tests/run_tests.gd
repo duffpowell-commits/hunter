@@ -117,16 +117,18 @@ func test_config_paths() -> void:
 	check(Config.release_url().begins_with("https://github.com/") and Config.release_url().ends_with("/releases/download/dev/"), "release url")
 
 
-## Hunter M0 (docs/BUILD_SPEC.md hard rules): named Hunter, portrait 720x1280, canvas_items stretch,
+## Hunter M0 (docs/BUILD_SPEC.md hard rules): named Hunter, wide 1280x720 (Dec 22 2026; upright before), canvas_items stretch,
 ## expand aspect, Compatibility renderer, engine 4.6. Why (Nov 21): these were the copy's only
 ## edits to the starter's settings, so a later copy or merge must not undo them silently.
 func test_hunter_project_settings() -> void:
 	var g := func(k: String): return ProjectSettings.get_setting(k)
 	check(g.call("application/config/name") == "Hunter", "config/name is Hunter")
-	check(int(g.call("display/window/size/viewport_width")) == 720 and int(g.call("display/window/size/viewport_height")) == 1280, "base canvas 720x1280")
+	check(int(g.call("display/window/size/viewport_width")) == 1280 and int(g.call("display/window/size/viewport_height")) == 720, "base canvas 1280x720")
+	check(int(g.call("display/window/handheld/orientation")) == DisplayServer.SCREEN_SENSOR_LANDSCAPE,
+		"sensor landscape: sideways with auto-rotate off, both ways round")
 	check(g.call("display/window/stretch/mode") == "canvas_items", "canvas_items stretch")
 	check(g.call("display/window/stretch/aspect") == "expand", "expand aspect")
-	check(is_equal_approx(float(g.call("display/window/stretch/scale")), 1.3333), "UI scale keeps the 540-wide UI canvas (touch rule)")
+	check(is_equal_approx(float(g.call("display/window/stretch/scale")), 1.3333), "UI scale keeps the UI canvas's short side at 540 (touch rule)")
 	check(g.call("rendering/renderer/rendering_method") == "gl_compatibility" and g.call("rendering/renderer/rendering_method.mobile") == "gl_compatibility", "Compatibility renderer")
 	check("4.8" in PackedStringArray(g.call("application/config/features")), "engine 4.8")
 	check(Config.FALLBACK_REPO == "duffpowell-commits/hunter", "updater points at the hunter repo")
@@ -2241,7 +2243,7 @@ func test_freeflow_hud() -> void:
 	await process_frame
 	await process_frame
 	var pad_r: Rect2 = g.pad.get_global_rect()
-	var ring := pad_r.position + pad_r.size * Vector2(0.5, 0.62)
+	var ring: Vector2 = pad_r.position + g.pad.home()
 	for b in [g.counter_btn, g.dodge_btn]:
 		var r: Rect2 = b.get_global_rect()
 		check(pad_r.encloses(r.grow(-1)) and not r.grow(70).has_point(ring), "%s on the pad side, clear of the ring" % b.name)
@@ -3248,7 +3250,7 @@ func test_ending_scene_reaches_credits_and_title() -> void:
 		EndingRules.pending = id
 		var scene: Control = (load("res://scenes/ending.tscn") as PackedScene).instantiate()
 		var vp := SubViewport.new()
-		vp.size = Vector2i(540, 960)
+		vp.size = Vector2i(960, 540)
 		root.add_child(vp)
 		vp.add_child(scene)
 		await process_frame
@@ -3538,15 +3540,15 @@ func test_bag_grid() -> void:
 	var cells := LairRules.bag_cells(p, stack)
 	check(cells.size() == 3 and cells.size() == LairRules.slots_used(p, stack), "one cell per stack, and it agrees with the slot count (%d)" % cells.size())
 	check(int(cells[0].count) == stack and int(cells[1].count) == 2 and str(cells[2].id) == "rebar", "a kind with more than a stack spills into the next cell")
-	# The cold room draws 24 cells at phone width, each a full touch target.
+	# The cold room draws 24 cells across a wide phone, each a full touch target.
 	var prof := _fresh_profile("test_prof_bag")
 	prof.data.inventory = p.inventory.duplicate()
 	var vp := SubViewport.new()
-	vp.size = Vector2i(540, 960)
+	vp.size = Vector2i(960, 540)
 	root.add_child(vp)
 	var host := Control.new()
 	host.set_anchors_preset(Control.PRESET_FULL_RECT)
-	host.size = Vector2(540, 960)
+	host.size = Vector2(960, 540)
 	vp.add_child(host)
 	var sh: VBoxContainer = preload("res://scripts/lair_sheets.gd").open(host, "cold_room")
 	await process_frame
@@ -3555,23 +3557,23 @@ func test_bag_grid() -> void:
 	check(bag != null and bag.get_child_count() == 24, "the cold room shows all 24 slots")
 	var first: Button = bag.get_child(0)
 	check(first.text.begins_with("%d" % stack) and not first.disabled and (bag.get_child(5) as Button).disabled, "filled slots show a count; empty ones are blank")
-	check(first.size.y >= UI.MIN_TOUCH - 0.5 and bag.size.x <= 500.0, "slots are touch-sized and the grid fits a phone's width (%.0f wide)" % bag.size.x)
+	check(first.size.y >= UI.MIN_TOUCH - 0.5 and bag.size.x <= 860.0, "slots are touch-sized and the grid fits a phone's width (%.0f wide)" % bag.size.x)
 	first.pressed.emit()
 	check((sh.find_child("Picked", true, false) as Label).text == "CANDLE x%d" % (stack + 2), "tapping a slot names what is in it")
 	vp.queue_free()
 	await process_frame
 	# The workshop list scrolls and keeps CLOSE on screen.
 	var vp2 := SubViewport.new()
-	vp2.size = Vector2i(540, 960)
+	vp2.size = Vector2i(960, 540)
 	root.add_child(vp2)
 	var host2 := Control.new()
-	host2.size = Vector2(540, 960)
+	host2.size = Vector2(960, 540)
 	vp2.add_child(host2)
 	var ws: VBoxContainer = preload("res://scripts/lair_sheets.gd").open(host2, "workshop")
 	await process_frame
 	await process_frame
-	var close: Button = ws.get_child(ws.get_child_count() - 1)
-	check(ws.find_child("Recipes", true, false) is ScrollContainer and close.text == "CLOSE" and close.get_global_rect().end.y <= 960.0, "the workshop's recipe list scrolls and CLOSE stays on screen (bottom at %.0f)" % close.get_global_rect().end.y)
+	var close: Button = ws.find_child("Close", true, false)
+	check(ws.find_child("Recipes", true, false) is ScrollContainer and close.text == "CLOSE" and close.get_global_rect().end.y <= 540.0, "the workshop's recipe list scrolls and CLOSE stays on screen (bottom at %.0f)" % close.get_global_rect().end.y)
 	check(ws.find_child("Craft_needle_tonic", true, false) != null, "the last recipe is in the list")
 	vp2.queue_free()
 	await process_frame
@@ -3704,3 +3706,534 @@ func test_mirror_copies() -> void:
 	arena.queue_free()
 	await process_frame
 	_restore_profile(prof)
+
+
+## An iPhone held upright (rotation lock, Messenger's browser) never turns the page, so the web build turns
+## the game itself. The preset's head include must carry web/portrait_rotate.js unchanged.
+func test_web_build_turns_sideways_when_upright() -> void:
+	var cfg := ConfigFile.new()
+	check(cfg.load("res://export_presets.cfg") == OK, "export presets load")
+	var head: String = cfg.get_value("preset.1.options", "html/head_include", "")
+	var js := FileAccess.get_file_as_string("res://web/portrait_rotate.js")
+	check(js.length() > 500, "the rotate script exists")
+	check(head.contains(js), "the Web preset's head include is web/portrait_rotate.js, unchanged")
+	check(cfg.get_value("preset.1.options", "html/canvas_resize_policy", -1) == 2, "canvas follows the window (the script swaps its size)")
+
+
+## Widescreen (Duff, Dec 22 2026: "unless specified our games will be made widescreen as a standard", then
+## "The Devil You Owe"). Every screen in tests/wide_screens.gd fits a wide phone: each button is
+## thumb-sized, on screen or whole after scrolling to it, and no two overlap. Checked at 16:9 and at
+## 19.5:9 (Duff's phone, iPhone 11), with normal and with the biggest text, for both hands.
+func test_wide_screens_fit() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_wide.json"
+	var prof := _fresh_profile("test_wide_profile")
+	var screens := Screens.all()
+	# 16:9 is the tightest, so it gets both hands at the biggest text; Duff's shape gets the everyday look.
+	var mixes := [[Vector2i(960, 540), 1, false], [Vector2i(960, 540), 3, false], [Vector2i(960, 540), 3, true],
+		[Vector2i(1170, 540), 1, true]]
+	for m: Array in mixes:
+		s.values["text_size"] = m[1]
+		s.values["left_handed"] = m[2]
+		for name: String in screens:
+			save.clear()
+			prof.reset()
+			Screens.rich_profile()
+			var v := SubViewport.new()
+			v.size = m[0]
+			root.add_child(v)
+			screens[name].call(v)
+			await process_frame
+			await process_frame
+			Screens.settle(v, name)
+			for i in 3:
+				await process_frame
+			await _check_fits(v, "%s at %dx%d, text %d%s" % [name, m[0].x, m[0].y, m[1], ", left-handed" if m[2] else ""])
+			v.free()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+	_restore_profile(prof)
+	root.get_node("Subs").clear()
+
+
+func _check_fits(v: SubViewport, where: String) -> void:
+	var screen := Rect2(Vector2.ZERO, v.size)
+	var sheets := v.find_children("*", "Control", true, false).filter(func(c): return c.is_in_group("sheet"))
+	var top: Node = sheets[-1] if sheets.size() > 0 else v      # a sheet covers what's under it
+	var seen: Array = []
+	for b: Button in top.find_children("*", "Button", true, false):
+		if not b.is_visible_in_tree():
+			continue
+		check(b.size.y >= UI.MIN_TOUCH, "%s: %s is thumb-sized (%d tall)" % [where, b.text, b.size.y])
+		# Reachable: scroll every list that holds it, inside out, then it's whole and on screen.
+		var lists: Array = []
+		var p := b.get_parent()
+		while p != null and p != v:
+			if p is ScrollContainer:
+				lists.append(p)
+			p = p.get_parent()
+		for l: ScrollContainer in lists:
+			l.ensure_control_visible(b)
+			await process_frame                # a list inside a list: the inner one settles first
+		var r := b.get_global_rect()
+		check(screen.encloses(r), "%s: %s can be brought on screen %s" % [where, b.text, r])
+		for l: ScrollContainer in lists:
+			check(screen.encloses(l.get_global_rect()), "%s: the list holding %s is on screen %s" % [where, b.text, l.get_global_rect()])
+			check(l.get_global_rect().grow(1).encloses(r), "%s: %s isn't cut off by its list %s" % [where, b.text, r])
+		# Overlaps, measured where scrolling can't fool it: against the innermost list's own content.
+		var home: Vector2 = (lists[0] as Control).get_child(0).global_position if lists.size() > 0 else Vector2.ZERO
+		var at := Rect2(r.position - home, r.size)
+		for o: Array in seen:
+			if o[2] == (lists[0] if lists.size() > 0 else null):
+				check(not at.grow(-1).intersects(o[1]), "%s: %s and %s don't overlap" % [where, b.text, o[0]])
+		seen.append([b.text, at, lists[0] if lists.size() > 0 else null])
+	check(seen.size() > 0, where + " has buttons")
+
+
+## Each thumb has its own corner: the strike ring and its buttons in one bottom corner, the stick in the
+## other, nothing of the pad's within reach of the stick's thumb, and captions, voice lines and explainers
+## between the two. Both hands, narrowest and widest phone, normal and biggest text.
+func test_each_thumb_has_a_corner() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	const Voice = preload("res://scripts/voice_box.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_thumbs.json"
+	var subs: Node = root.get_node("Subs")
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1200, 540)]:
+		for text: int in [1, 3]:
+			for left: bool in [false, true]:
+				s.values["text_size"] = text
+				s.values["left_handed"] = left
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var g := Screens.crowded(v)
+				await process_frame
+				var where := "%d wide, text %d, %s" % [size.x, text, "left-handed" if left else "right-handed"]
+				var ring: Vector2 = g.pad.global_position + g.pad.home()
+				var stick: Vector2 = g.stick.global_position + g.stick.home()
+				check((ring.x < 160.0) == left and (ring.x > size.x - 160.0) == not left and ring.y > 360.0, "%s: STRIKE in its bottom corner %s" % [where, ring])
+				check((stick.x > size.x - 160.0) == left and (stick.x < 160.0) == not left and stick.y > 360.0, "%s: the stick in the other %s" % [where, stick])
+				for b: Button in [g.counter_btn, g.dodge_btn, g.pick_btn]:
+					var r := b.get_global_rect()
+					check(r.get_center().distance_to(ring) < 260.0, "%s: %s in reach of the strike thumb (%.0f)" % [where, b.name, r.get_center().distance_to(ring)])
+					check(not r.grow(8).has_point(ring) and _circle_clear(r, ring, 70.0), "%s: %s off the ring" % [where, b.name])
+				for b: Button in [g.sneak_btn, g.sight_btn]:
+					check(b.get_global_rect().get_center().distance_to(stick) < 260.0, "%s: %s in reach of the stick thumb" % [where, b.name])
+					check(_circle_clear(b.get_global_rect(), stick, 60.0), "%s: %s off the stick" % [where, b.name])
+				# What talks to you stays off what you press.
+				var box := Voice.make("vesper", "Kneel, little ledger. Let the congregation see what the Devil keeps on his payroll.")
+				g.add_child(box)
+				subs.say("[Vesper prepares the laying of hands]")
+				subs._process(1.0)
+				await process_frame
+				await process_frame
+				for b: Button in g.find_children("*", "Button", true, false):
+					if b.is_visible_in_tree():
+						check(not b.get_global_rect().intersects(box.get_global_rect()), "%s: the voice line isn't over %s" % [where, b.name])
+				# Captions live on the real screen (a CanvasLayer), so compare the room they were given.
+				var room := Vector2(subs._bg.offset_left, size.x + subs._bg.offset_right)
+				check(room.y - room.x >= 330.0 and (room.x > g.dodge_btn.get_global_rect().end.x if left else room.y < g.dodge_btn.get_global_rect().position.x), "%s: captions fit between the thumbs %s" % [where, room])
+				v.free()
+				subs.clear()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+	subs._middle()
+
+
+## Vig's review of build 133: with a keyboard or a pad the controls list came up over SNEAK and SIGHT. It
+## keeps off every button, the ring, a voice line and the captions; both hands, normal and biggest text,
+## narrowest and widest phone; and a finger on the glass puts it away.
+func test_controls_list_keeps_off_everything() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_legend.json"
+	var subs: Node = root.get_node("Subs")
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1200, 540)]:
+		for text: int in [1, 3]:
+			for left: bool in [false, true]:
+				s.values["text_size"] = text
+				s.values["left_handed"] = left
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var g := Screens.crowded(v)
+				var legend: PanelContainer = g.get_node("Legend")
+				check(not legend.visible, "no controls list while thumbs play")
+				Screens.press_key(g, left)              # keyboard one way round, gamepad the other
+				var box: Control = preload("res://scripts/voice_box.gd").make("vesper", "Kneel, little ledger. Let the congregation see what the Devil keeps on his payroll.")
+				g.add_child(box)
+				for i in 3:
+					await process_frame
+				g._fit_captions()
+				var where := "%d wide, text %d, %s" % [size.x, text, "left-handed, pad" if left else "right-handed, keyboard"]
+				var r := legend.get_global_rect()
+				check(legend.visible and Rect2(Vector2.ZERO, size).encloses(r), "%s: the list is up and on screen %s" % [where, r])
+				for b: Button in g.find_children("*", "Button", true, false):
+					if b.is_visible_in_tree():
+						check(not r.intersects(b.get_global_rect()), "%s: the list is off %s" % [where, b.name])
+				check(not r.intersects(box.get_global_rect()), "%s: the list is off a voice line" % where)
+				check(_circle_clear(r, g.pad.global_position + g.pad.home(), 70.0), "%s: the list is off the ring" % where)
+				var room := Vector2(subs._bg.offset_left, size.x + subs._bg.offset_right)
+				check(room.y - room.x > 220.0 and (r.position.x >= room.y if left else r.end.x <= room.x), "%s: captions start past the list %s" % [where, room])
+				check(g.stick.quiet, "%s: the stick's idle hint is under nothing" % where)
+				var touch := InputEventScreenTouch.new()
+				touch.pressed = true
+				legend._input(touch)
+				g._fit_captions()
+				check(not legend.visible and not g.stick.quiet, "%s: a finger puts the list away" % where)
+				v.free()
+				subs.clear()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+	subs._middle()
+
+
+## Vig's play of build 133: TAP SNEAK TO CROUCH stayed up through both of Vesper's phases and after his
+## death, with no SNEAK button on screen. A prompt goes when what it asks for goes.
+func test_prompts_go_when_the_button_goes() -> void:
+	const Coach = preload("res://scripts/coach.gd")
+	Coach.forget_all()
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_prompts.json"
+	save.clear()
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	var t: Node = g.tutor
+	t._learn("hunt_move")
+	for c in g.get_children():
+		if c is Coach:
+			c.free()
+	t._process(0.0)
+	check(t.current_id() == "hunt_sneak_btn", "the sneak prompt is up while you can sneak (%s)" % t.current_id())
+	# A minion on you: not the moment for a sneaking lesson. It steps aside for the fight's prompts, unlearned.
+	# The minion's own AI makes up its mind here: the test only moves people. In play a minion you outran keeps
+	# its grudge (Vig's review of 3970c71), which a hand-set flag had hidden.
+	var hero: Node3D = g.arena.hero
+	var home := hero.global_position
+	for i in g.arena._foes.size():
+		g.arena._foes[i].actor.global_position = home + Vector3(3.0 * i, 0, -20)
+	g.arena._foes[0].actor.global_position = home + Vector3(0, 0, -2)
+	g.arena._foe_ai(0.016)
+	check(g.arena._foes[0].aggro == true and not g.arena.encounter_started, "it turns on you by itself, Vesper unaware")
+	t._process(0.0)
+	t._process(0.0)
+	check(t.current_id() == "hunt_light", "a minion hunting you: the strike prompt, not the sneak one (%s)" % t.current_id())
+	# Vig's review of 51c5d26: the strike prompt outlived its target, and SNEAK never came back.
+	hero.global_position = home + Vector3(0, 0, 5)
+	g.arena._foe_ai(0.016)
+	check(g.arena._foes[0].aggro == true and g.arena._foes[0].actor.move_input == Vector2.ZERO, "outrun: it stops, still angry")
+	t._process(0.0)
+	t._process(0.0)
+	check(t.current_id() == "hunt_sneak_btn" and not t._learned.has("hunt_light"), "outrun: SNEAK is back, STRIKE isn't learned (%s)" % t.current_id())
+	hero.global_position = home + Vector3(0, 0, 2.7)
+	g.arena._foe_ai(0.016)
+	check(g.arena._foes[0].actor.move_input != Vector2.ZERO, "back in its reach: it comes for you")
+	t._process(0.0)
+	check(t.current_id() != "hunt_sneak_btn", "and SNEAK steps aside again (%s)" % t.current_id())
+	hero.global_position = home
+	t._process(0.0)
+	t._process(0.0)
+	check(t.current_id() == "hunt_light", "it's back on you: STRIKE again (%s)" % t.current_id())
+	hero.global_position = home + Vector3(0, 0, 3)
+	t._process(0.0)
+	check(t.current_id() == "hunt_light", "a step out of reach doesn't blink it (%s)" % t.current_id())
+	for foe in g.arena._foes:
+		foe.dead = true
+	t._process(0.0)
+	t._process(0.0)
+	check(t.current_id() == "hunt_sneak_btn", "minions down, Vesper unaware: the sneak prompt is back (%s)" % t.current_id())
+	g.arena.encounter_started = true
+	t._process(0.0)
+	await process_frame
+	check(not g.has_node("Coach_hunt_sneak_btn"), "spotted: the sneak prompt goes")
+	t._process(0.0)
+	check(t.current_id() == "hunt_light" and t._current.visible, "and the fight's own prompt takes over (%s)" % t.current_id())
+	g.arena.rules.boss_defeated = true
+	t._process(0.0)
+	check(not t._current.visible, "Vesper down: no fight prompt over the reward")
+	g.queue_free()
+	await process_frame
+	Coach.forget_all()
+	save.clear()
+	save.path = "user://run.json"
+
+
+## Vig's play of build 133: station names ran through the money line and the NEXT HUNT prompt. A name steps
+## aside while something on the HUD covers its spot, and comes back when the camera moves on.
+func test_place_names_step_aside_for_the_hud() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_names.json"
+	var prof := _fresh_profile("test_names_profile")
+	for where: String in ["lair", "casino", "price"]:
+		var v := SubViewport.new()
+		v.size = Vector2i(1170, 540)
+		root.add_child(v)
+		var g := Screens.game(v, where)
+		for i in 3:
+			await process_frame
+		var cam: Camera3D = g.arena.rig.cam
+		var names := get_nodes_in_group("place_name").filter(func(l): return g.is_ancestor_of(l))
+		check(names.size() >= 2, "%s has names on things (%d)" % [where, names.size()])
+		var l: Label3D = names[0]
+		var hud: Rect2 = g._ink(g.profile_label)
+		l.global_position = cam.project_position(hud.get_center(), 9.0)
+		g._clear_names()
+		check(not l.visible, "%s: %s hides behind the money line" % [where, l.text])
+		l.global_position = cam.project_position(Vector2(585, 330), 9.0)
+		g._clear_names()
+		check(l.visible, "%s: %s shows again in the open" % [where, l.text])
+		# The frame "3 HITS" comes up it pushes the weapon count down a row, and a name on that row goes with it.
+		# GitHub's run of 7d9a183 caught CAGE under a count that had moved after the check.
+		g.arena.combat.weapon = "pipe"
+		g.arena.combat.durability = 8
+		_combo(g, 3)
+		await process_frame
+		await process_frame
+		var low: Rect2 = g._ink(g.weapon_label)
+		_combo(g, 0)
+		await process_frame
+		await process_frame
+		check(g._ink(g.weapon_label).position.y < low.position.y - 10.0, "%s: the count sits a row higher without a combo" % where)
+		l.top_level = true
+		l.global_position = cam.project_position(low.end - Vector2(low.size.x / 2.0, 2.0), 9.0)
+		await process_frame
+		check(l.visible, "%s: %s shows below the count" % [where, l.text])
+		_combo(g, 3)
+		await process_frame
+		check(not l.visible or not _drawn(cam, l).intersects(g._ink(g.weapon_label)), "%s: %s is off the count on the very frame it moves" % [where, l.text])
+		check(not g.arena._warn.is_in_group("place_name"), "%s: a boss's warning never hides" % where)
+		v.free()
+	save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+	root.get_node("Subs").clear()
+
+
+func _combo(g: Control, hits: int) -> void:
+	g.arena.combat.combo = hits
+	g.arena.combat._combo_t = 9.0
+
+
+## Vig's play of build 134: at huge text CAGE ran over NEXT HUNT and TROPHIES slid under the Trophy Wall
+## button. The names were checked before the camera and the buttons had moved, so each was a frame late.
+## This walks past every station and looks at each frame as it's drawn, in both hands.
+func test_no_name_under_a_button_on_any_frame() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_walk.json"
+	var prof := _fresh_profile("test_walk_profile")
+	for left: bool in [true, false]:
+		s.reset_for_tests()
+		s.set_value("left_handed", not left)
+		var v := SubViewport.new()
+		v.size = Vector2i(1170, 540)
+		root.add_child(v)
+		var g := Screens.game(v, "lair")
+		await process_frame
+		# Picked in SETTINGS mid-game, as a player does: the HUD is rebuilt under the running game, and the new
+		# one has to be the one that's watched (Vig's play of build 139: only the hand picked second failed).
+		s.set_value("text_size", 3)
+		s.set_value("left_handed", left)
+		await process_frame
+		for part: String in ["Readout", "Tally", "Legend"]:
+			check(g.has_node(part) and not g.get_node(part).is_queued_for_deletion(), "the rebuilt HUD's %s keeps its name" % part)
+		var cam: Camera3D = g.arena.rig.cam
+		g.arena.combat.weapon = "pipe"             # its count is on the HUD too: MAP ROOM ran through PIPE 8/8
+		g.arena.combat.durability = 8
+		var hits := {}
+		var shown := {}
+		var stops: Array = g.arena.cfg.layout.stations.values().map(func(st): return GameData.vec3(st))
+		for stop: Vector3 in stops:
+			g.arena.hero.global_position = Vector3(stop.x, 0.0, stop.z).lerp(Vector3.ZERO, 0.15)
+			for i in 14:
+				if i == 12:
+					for k in 30:
+						g.arena.rig._process(0.1)      # and where the camera comes to rest, however fast this machine is
+				await process_frame          # emitted before anything moves: what's here is what was drawn
+				var rects := {}
+				var arrow: Node3D = g.arena.next_marker.get_child(1)
+				if arrow.is_visible_in_tree() and Rect2(cam.unproject_position(arrow.global_position), Vector2.ONE).intersects(g._ink(g.profile_label)):
+					hits["the arrow on the money line"] = true
+				for l: Label3D in get_nodes_in_group("place_name").filter(func(n): return g.is_ancestor_of(n) and n.visible):
+					if not cam.is_position_behind(l.global_position):
+						rects[l.text] = _drawn(cam, l)
+						shown[l.text] = true
+				check(g.weapon_label.is_visible_in_tree() or i == 0, "the pipe's count is up")
+				for a: String in rects:
+					for l: Label in [g.hud, g.profile_label]:
+						if rects[a].intersects(g._ink(l).grow(-4.0)):
+							hits["%s through %s" % [a, l.name]] = true
+					if g.weapon_label.is_visible_in_tree() and rects[a].intersects(g._ink(g.weapon_label)):
+						hits["%s through the weapon count" % a] = true
+					for ring: Control in [g.stick, g.pad]:
+						if rects[a].grow(-2.0).intersects(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(60.0)):
+							hits["%s through %s's ring" % [a, ring.name]] = true
+					for b: Button in g.get_children().filter(func(c): return c is Button and c.visible):
+						if rects[a].intersects(b.get_global_rect()):
+							hits["%s under %s" % [a, b.name]] = true
+					for b: String in rects:
+						if a < b and rects[a].intersects(rects[b]):
+							hits["%s over %s" % [a, b]] = true
+		var hand := "left-handed" if left else "right-handed"
+		check(stops.size() >= 6, "%s: walked to every station (%d)" % [hand, stops.size()])
+		check(hits.is_empty(), "%s: no name under a button or another name on any frame %s" % [hand, hits.keys()])
+		for must in ["NEXT HUNT", "CAGE", "TROPHIES", "WORKSHOP", "COLD ROOM", "VOICES", "MAP ROOM"]:
+			check(shown.has(must), "%s: %s still shows somewhere on the walk" % [hand, must])
+		v.free()
+	s.reset_for_tests()
+	save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+	root.get_node("Subs").clear()
+
+
+func _alpha(c: CanvasItem) -> float:
+	return c.modulate.a * c.self_modulate.a
+
+
+func _script(source: String) -> GDScript:
+	var gd := GDScript.new()
+	gd.source_code = source
+	gd.reload()
+	return gd
+
+
+## A name's words on screen, measured here on purpose rather than with game.gd's own sum.
+func _drawn(cam: Camera3D, l: Label3D) -> Rect2:
+	var wide := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size) * l.pixel_size
+	var at := cam.unproject_position(l.global_position)
+	var px := cam.unproject_position(l.global_position + cam.global_basis.x).distance_to(at)
+	return Rect2(at - wide * px / 2.0 + Vector2(l.offset.x * l.pixel_size * px, 0), wide * px)
+
+
+## Vig's play of build 134: the STUDY line told you to watch unseen after Vesper had seen you, and a boss's
+## "!" printed through HOLD FOR HEAVY.
+func test_hints_give_way_to_the_fight() -> void:
+	const Coach = preload("res://scripts/coach.gd")
+	const Explainer = preload("res://scripts/explainer.gd")
+	Coach.forget_all()
+	Explainer.forget_all()
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_hints.json"
+	save.clear()
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	g.arena.process_mode = Node.PROCESS_MODE_DISABLED
+	g._refresh_hud()
+	g.arena.rules.studied = 60.0
+	g._refresh_hud()
+	check(g.explainer.queue == ["study"], "studying Vesper queues the STUDY line %s" % [g.explainer.queue])
+	g.arena.encounter_started = true
+	g._refresh_hud()
+	g.explainer._process(0.0)
+	check(not g.explainer.visible and not Explainer.seen("study"), "seen first: the line never comes, and waits for another hunt")
+	g.arena.encounter_started = false
+	g.arena.rules.studied = 120.0
+	g._refresh_hud()
+	g.explainer._process(0.0)
+	check(g.explainer.visible, "unseen: the STUDY line shows")
+	# One real frame, in the engine's own order: Vesper spots you in the arena's turn, after the HUD's.
+	var spot := Node.new()
+	spot.set_script(_script("extends Node\nvar a\nfunc _process(_d):\n\ta.encounter_started = true\n"))
+	spot.a = g.arena
+	spot.process_priority = 500
+	g.set_process(true)
+	g.add_child(spot)
+	await process_frame
+	check(g.arena.encounter_started and not g.explainer.visible, "seen while it's up: gone before that frame is drawn")
+	spot.free()
+	g.set_process(false)
+	for c in g.get_children():
+		if c is Coach:
+			c.free()
+	var c := Coach.teach(g, "hunt_heavy", "HOLD FOR HEAVY", func(): return false)
+	await process_frame
+	var cam: Camera3D = g.arena.rig.cam
+	g.arena._warn.top_level = true
+	g.arena._warn.visible = true
+	g.arena._warn.global_position = cam.project_position(g._ink(c).get_center(), 9.0)
+	c._process(0.0)
+	g._clear_names()
+	check(_alpha(c) == 0.0, "a boss's ! on the prompt: the prompt gives way")
+	g.arena._warn.visible = false
+	c._process(0.0)
+	g._clear_names()
+	check(_alpha(c) > 0.0, "the warning's gone: the prompt is back")
+	# Vig's play of build 135: DODGE learned, then the !. The prompt's goodbye fade ran after the check.
+	c.done_when = func(): return true
+	g.set_process(true)
+	await process_frame
+	await process_frame
+	g.arena._warn.visible = true
+	for i in 4:
+		await process_frame
+		if is_instance_valid(c):
+			check(_alpha(c) == 0.0, "a learned prompt doesn't fade out through the ! (frame %d, %.2f)" % [i, _alpha(c)])
+	g.set_process(false)
+	# A minion's own ! counts too.
+	g.arena._warn.visible = false
+	var other := Coach.teach(g, "hunt_special", "SWIPE FOR SPECIAL", func(): return false)
+	await process_frame
+	var mark: Label3D = g.arena._foes[0].warn
+	mark.top_level = true
+	mark.visible = true
+	mark.global_position = cam.project_position(g._ink(other).get_center(), 9.0)
+	g._clear_names()
+	check(_alpha(other) == 0.0, "a minion's ! on the prompt: the prompt gives way")
+	g.queue_free()
+	await process_frame
+	save.clear()
+	save.path = "user://run.json"
+	Explainer.forget_all()
+	Coach.forget_all()
+
+
+## Vig's review of 51c5d26: the symbol font went out without its permission and trademark notices.
+func test_font_notices_ship() -> void:
+	var text := FileAccess.get_file_as_string("res://assets/fonts/DEJAVU_LICENSE.txt")
+	for must in ["Copyright (c) 2003 by Bitstream, Inc.", "a trademark of Bitstream, Inc.", "Permission is hereby granted, free of charge",
+			"Copyright (c) 2006 by Tavmjong Bah.", "THE FONT SOFTWARE IS PROVIDED \"AS IS\""]:
+		check(text.contains(must), "the font's notices say: %s" % must)
+	var presets := ConfigFile.new()
+	presets.load("res://export_presets.cfg")
+	for sec in ["preset.0", "preset.1"]:
+		check("assets/fonts/*.txt" in str(presets.get_value(sec, "include_filter", "")), "%s ships the notices" % presets.get_value(sec, "name"))
+
+
+## Vig's play of build 133 in a browser: the search dots were empty boxes. A browser lends no fonts, so every
+## symbol in the scripts' and data's own text has to be in the game's font or its shipped backup.
+func test_every_symbol_has_a_glyph() -> void:
+	var own: Font = ThemeDB.fallback_font
+	var backup: Font = load("res://assets/fonts/symbols_dejavu.ttf")
+	check(own.fallbacks.has(backup), "the symbol font backs up the game's own")
+	var missing := {}
+	for dir: String in ["res://scripts", "res://data", "res://data/realms", "res://data/voices", "res://branding"]:
+		for f in DirAccess.get_files_at(dir):
+			if not (f.ends_with(".gd") or f.ends_with(".json")):
+				continue
+			for line in FileAccess.get_file_as_string(dir.path_join(f)).split("\n"):
+				if line.strip_edges().begins_with("#") or line.strip_edges().begins_with("\"_why\""):
+					continue
+				for i in line.length():
+					var c := line.unicode_at(i)
+					if c > 126 and not own.has_char(c) and not backup.has_char(c):
+						missing[String.chr(c)] = f
+	check(missing.is_empty(), "symbols no shipped font can draw: %s" % [missing])
+
+
+func _circle_clear(r: Rect2, c: Vector2, radius: float) -> bool:
+	return c.clamp(r.position, r.end).distance_to(c) >= radius

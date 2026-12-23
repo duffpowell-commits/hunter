@@ -72,11 +72,15 @@ func _check(id: String) -> bool:
 	return true
 
 
-func _has_target() -> bool:
+const REACH := 4.5            # metres: a foe this close is one to practise on
+const LET_GO := 6.0           # a prompt already up holds on a little further, so it doesn't blink
+
+
+func _has_target(within: float = REACH) -> bool:
 	if arena.get("encounter_started") == true:
 		return true
 	for foe in arena._foes:
-		if not foe.dead and arena.hero.global_position.distance_to(foe.actor.global_position) < 4.5:
+		if not foe.dead and arena.hero.global_position.distance_to(foe.actor.global_position) < within:
 			return true
 	return false
 
@@ -91,7 +95,25 @@ func _process(dt: float) -> void:
 	var ex := ui_parent.get_node_or_null("Explainer") as CanvasItem
 	var blocked: bool = ui_parent.get("paused") == true or ui_parent.get("over") == true \
 		or not get_tree().get_nodes_in_group("sheet").is_empty() or (ex != null and ex.visible)
+	# Nothing left to practise on once he's down, and no fight prompts over the reward.
+	if arena.get("rules") != null and arena.rules.boss_defeated:
+		blocked = true
 	if is_instance_valid(_current):
+		if current_id() == "hunt_sneak_btn" and not _can_sneak():
+			# He saw you first: SNEAK is gone, so its prompt goes too (it stayed up through both of Vesper's
+			# phases and after his death; Vig's play of build 133).
+			_learn("hunt_sneak_btn")
+			_current.queue_free()
+			_current = null
+			return
+		if current_id() == "hunt_sneak_btn" and _hunted():
+			_current.queue_free()             # not learned: it comes back once nobody is on you
+			_current = null
+			return
+		if STEPS[_step][2] == true and not _current.learned and not _has_target(LET_GO):
+			_current.queue_free()             # nobody left to try it on: it comes back with the next one
+			_current = null
+			return
 		_current.visible = not blocked
 		return
 	if blocked:
@@ -99,10 +121,10 @@ func _process(dt: float) -> void:
 	# The first step not yet learned. Starting from 0 (not _step + 1) means a prompt freed by a
 	# HUD rebuild (text size, contrast, left-handed) comes back instead of being skipped.
 	var next := 0
-	while next < STEPS.size() and _learned.has(STEPS[next][0]):
+	while next < STEPS.size() and (_learned.has(STEPS[next][0]) or (STEPS[next][0] == "hunt_sneak_btn" and _hunted())):
 		next += 1
 	if next >= STEPS.size():
-		set_process(false)
+		set_process(not _learned.has("hunt_sneak_btn"))
 		return
 	var step: Array = STEPS[next]
 	if step[2] == true and not _has_target():
@@ -111,7 +133,7 @@ func _process(dt: float) -> void:
 	if step[0] == "hunt_counter" and not arena.counter_ready():
 		return
 	# Sneaking only makes sense before he's seen you; skip it once the fight is on.
-	if step[0] == "hunt_sneak_btn" and arena.get("encounter_started") == true:
+	if step[0] == "hunt_sneak_btn" and not _can_sneak():
 		_learn(step[0])
 		return
 	if next != _step:
@@ -128,11 +150,21 @@ func _process(dt: float) -> void:
 		if done:
 			_learned[id] = true
 		return done)
-	if _current != null:              # above the hero, not across him
-		_current.anchor_top = 0.3
-		_current.anchor_bottom = 0.3
-	else:
+	if _current == null:
 		_learned[id] = true
+
+
+## A minion has seen you and is coming. One you outran stops where it is but keeps its grudge, so the flag
+## alone isn't enough: it only gives chase within chase_max (hunt_arena.gd, _foe_ai).
+func _hunted() -> bool:
+	var chase := float(arena.foe_rules().get("chase_max", LET_GO))
+	return arena._foes.any(func(foe): return not foe.dead and foe.aggro \
+		and arena.hero.global_position.distance_to(foe.actor.global_position) < chase)
+
+
+## Is the SNEAK button there to tap?
+func _can_sneak() -> bool:
+	return arena.has_method("stealth_allowed") and arena.call("stealth_allowed") == true
 
 
 func _learn(id: String) -> void:
