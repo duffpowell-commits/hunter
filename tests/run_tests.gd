@@ -885,6 +885,22 @@ func test_actions_end_cleanly() -> void:
 	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
 	check(c.is_acting("heavy"), "his own swing still counts in the rules, as it always did")
 	await _ticks(100)
+	# A press queued while he's knocked back fires the moment he's free. Called off, it never does.
+	for off: bool in [false, true]:
+		c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+		check(c._stunned(), "knocked back, so a press waits")
+		for i in 200:
+			if not c._stunned():
+				break
+			c.act("punch")
+			if off:
+				c.stop_act("punch")
+				check(c._buffer.is_empty(), "stop_act() takes the queued press back")
+			await _ticks(1)
+		await _ticks(3)
+		check(c.is_acting("punch") != off, "free again: the queued punch %s" % ("stays off" if off else "comes out"))
+		c.stop_act("punch")
+		await _ticks(30)
 	for rag in [false, true]:
 		c.use_ragdoll = rag
 		c.act("heavy", 0.35)
@@ -922,6 +938,7 @@ func test_damage_and_blow_together() -> void:
 		var before: int = a.hits_landed
 		a.light()
 		await _until(func(): return a.hits_landed > before, 60)
+		check(a.hits_landed > before, "the %s's damage counted" % id)      # _until gives up quietly
 		check(a.last_hit.get("kind", "") == "light" and a._move.get("id", "") == id, "the %s landed" % id)
 		check(_bone(a.hero, hands[id]).z > full[id] * 0.7, "%s: fist out %.2f m on the frame its damage counts" % [id, _bone(a.hero, hands[id]).z])
 	await _ticks(100)
@@ -3844,6 +3861,59 @@ func test_each_thumb_has_a_corner() -> void:
 	save.path = "user://run.json"
 	s.reset_for_tests()
 	subs._middle()
+
+
+## Vig's play of build 142, still upright: TAP SNEAK TO CROUCH ran through the fight's buttons. On the wide
+## screen every prompt keeps off every button, both thumbs' rings, HP and the combo: each hand, every text
+## size, 16:9 to 20:9 and a 4:3 tablet.
+func test_prompts_keep_off_the_buttons() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	const Coach = preload("res://scripts/coach.gd")
+	const Hunt = preload("res://scripts/first_hunt.gd")
+	Coach.forget_all()
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_prompt_room.json"
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540), Vector2i(1200, 540), Vector2i(960, 720)]:
+		for text in s.TEXT_SCALES.size():
+			for left: bool in [false, true]:
+				s.values["text_size"] = text
+				s.values["left_handed"] = left
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var g := Screens.crowded(v)
+				g.tutor.set_process(false)
+				UI.set_fitted(g.pick_btn, "TAKEDOWN")
+				g.weapon_label.add_theme_font_size_override("font_size", UI.fit_size(g.weapon_label.text, UI.font_size(20), Vector2(g.CONTEXT_W, 60)))
+				for c in g.get_children():
+					if c is Coach:
+						c.free()
+				await process_frame
+				await process_frame
+				var words := {"lair_map": "MAP ROOM: NEXT HUNT"}
+				for st: Array in Hunt.STEPS:
+					words[st[0]] = str(st[1]).replace("{stick}", "RIGHT" if left else "LEFT").replace("{pad}", "LEFT" if left else "RIGHT")
+				for id: String in words:
+					var c := Coach.teach(g, id, words[id], func(): return false)
+					var r: Rect2 = g._ink(c)
+					var where := "%s at %dx%d, text %d, %s" % [words[id], size.x, size.y, text, "left-handed" if left else "right-handed"]
+					check(Rect2(Vector2.ZERO, size).encloses(r), "%s: on screen %s" % [where, r])
+					var buttons := 0
+					for b: Button in g.find_children("*", "Button", true, false):
+						if b.is_visible_in_tree():
+							buttons += 1
+							check(not r.intersects(b.get_global_rect()), "%s: off %s" % [where, b.text.get_slice("\n", 0)])
+					check(buttons == 7, "%s: checked against every button (%d)" % [where, buttons])
+					check(_circle_clear(r, g.pad.global_position + g.pad.home(), 70.0) and _circle_clear(r, g.stick.global_position + g.stick.home(), 60.0), "%s: off STRIKE and the stick" % where)
+					for l: Label in [g.hud, g.profile_label, g.combo_label, g.weapon_label]:
+						check(not r.grow(-4.0).intersects(g._ink(l).grow(-4.0)), "%s: off %s" % [where, l.name])
+					c.free()
+				v.free()
+	Coach.forget_all()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
 
 
 ## Vig's review of build 133: with a keyboard or a pad the controls list came up over SNEAK and SIGHT. It

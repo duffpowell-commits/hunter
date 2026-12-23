@@ -43,6 +43,8 @@ in every PR**, not only at the end: the log at the bottom is the running record.
 - New strike: give it an entry in `CONTACT` (character3d.gd) and pass `hit_at` to `act()`. New enemy
   attack: call `lead_in("enemy_swing", seconds_left)` every tick of its wind-up, `stop_act` if cancelled.
 - Never abort shots on the tree directly: `stop_act()` keeps the rules' clock and the blend right.
+- Joined with main c4accbb (widescreen, the full game). A new prompt: add it to `FirstHunt.STEPS` and
+  `test_prompts_keep_off_the_buttons` checks it against every button, hand, text size and shape.
 - `cain/Kick` and `cain/Block*` are ready for `moves.json` "clips"; no button uses them yet.
 
 ## Animation pass, Workstream B (2026-12-18, Claude)
