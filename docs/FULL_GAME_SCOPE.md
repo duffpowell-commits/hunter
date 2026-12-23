@@ -3,6 +3,8 @@
 Status: **APPROVED by Duff on 2026-12-16** ("I approve", in the build session, with every default in
 section 4). Building started the same day with M6; progress is in `docs/HANDOFF.md`. Written by Claude on 2026-12-16 from main at
 `17c9ca2`. Where this file and a locked repo decision disagree, the locked decision wins.
+Art wording updated on 2026-12-23 to Duff's Dec 21 picks ("Yes, update them"): the art line in section 2, item 1 in section 4
+and the placeholder line in section 5. Nothing else changed.
 
 ## 1. The game in one paragraph
 A top-down 3D action RPG for Android phones (widescreen since Dec 22 2026, touch) with a browser build. You are Cain
@@ -19,7 +21,8 @@ lawyer who owns your soul.
 - The caged immortal demon is Furfur Kemp.
 - Bosses and voices: Vesper, Gus, Rook, Ines, Hollis.
 - Realms and order: Pews -> Casino -> Quarry and Ballroom (either order) -> Nursery -> Price & Partners.
-- Art: ink and blood on real-time 3D, per `docs/style-guide.md`. Motion comes from the shared
+- Art: hand-painted, on real-time 3D, with big solid black shadows and no outlines, per
+  `docs/style-guide.md` (Duff, Dec 21; it replaces ink and blood). Motion comes from the shared
   animation library, never from code.
 - CUT and staying cut: the combo meter feeding corruption.
 - Also already locked in the repo, so not reopened here: the hero's **name is Cain Vantre** (Duff,
@@ -71,9 +74,10 @@ and Furfur's lore.
 ## 4. Open design calls (Duff answers; the default is what gets built if he says "defaults")
 All names and lines below are original drafts. Writing I draft is reviewed by Torque or Blitzo.
 
-1. **Cain's look.** Default: exactly the style guide (lean, black hoodie, torn jeans, two short
-   horns, one forearm cracked with orange veins; corruption grows horns and veins). The current
-   stand-in body stays until the Cain v5 model (#43) is approved by you; this work does not touch it.
+1. **Cain's look.** Settled by Duff, Dec 21: the man in the style guide (tall, lean, dark brown curls,
+   grey T-shirt, loose dark jeans, dark leather jacket cut at the thigh). He passes as human. Stress
+   and the story change how he looks; corruption does not. The stand-in body stays until the new
+   hand-built Cain lands through the art pass. #43's Cain wears the old bomber, so it is not that model.
 2. **Cain's day life.** Default: he is a **skip tracer for a collections agency**: by day he finds
    people who owe money. It explains why he is good at stalking, it fits the debt theme, and the
    agency turns out to be a Price & Partners client, which is how targets reach him. It appears as
@@ -109,9 +113,9 @@ All names and lines below are original drafts. Writing I draft is reviewed by To
 Numbering continues the repo's (0-5 are done). Every milestone ends with: `tools/test.sh` ->
 `TESTS PASS`, `tools/autoplay.sh` -> `AUTOPLAY PASS`, the seeded full-run bot reaching the furthest
 point built, one pushed commit batch, and `docs/HANDOFF.md` updated. New tests are seen failing once
-first. Every gameplay number gets a TUNE slider. All art is placeholder: the shared CC0 humanoid rig
-with the toon and outline shaders, flat style-guide colours, one accent per realm, and a distinct
-silhouette prop per boss, all swappable by replacing a file.
+first. Every gameplay number gets a TUNE slider. Stand-in art stays until its
+hand-painted model lands: the shared CC0 humanoid rig with today's toon and outline shaders, one
+accent per realm, and a distinct silhouette prop per boss, all swappable by replacing a file.
 
 **M6. The spine (no new content).**
 Realms become data plus a small script: one base realm class, one `data/realms/<id>.json` shape,
