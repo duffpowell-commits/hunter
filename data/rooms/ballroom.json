@@ -432,13 +432,24 @@
    ]
   },
   {
-   "mesh": "chandelier",
+   "mesh": "medal",
    "at": [
     [
      0,
      0.01,
      0,
      20
+    ]
+   ]
+  },
+  {
+   "mesh": "chandelier",
+   "at": [
+    [
+     -7.7,
+     0,
+     -7.5,
+     30
     ]
    ],
    "shadow": true

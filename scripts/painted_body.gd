@@ -27,6 +27,7 @@ var _pelvis_shift := Vector3.ZERO
 var _scale := 1.0
 var turned := false: set = _set_turned  # a boss whose fight has turned: nothing hidden any more
 var _extras: Array = []                # [config, MeshInstance3D]
+var _crawler: MeshInstance3D           # set for a body that crawls instead of walking
 var _worn := {}                        # form -> MeshInstance3D, built the first time it's worn
 
 
@@ -67,9 +68,17 @@ func _setup(character: Node3D, config: Dictionary, person: String) -> void:
 	for x: Dictionary in forms.get("extras", []):
 		var mi := Paint.mesh_of(str(x.mesh))
 		mi.name = str(x.mesh).get_file().get_basename()
-		sk.add_child(mi)
-		mi.skeleton = NodePath("..")
-		mi.transform = Transform3D()
+		if x.has("bone"):                  # a stiff thing held or worn on one bone
+			var att := BoneAttachment3D.new()
+			att.bone_name = str(x.bone)
+			sk.add_child(att)
+			att.add_child(mi)
+			mi.position = Vector3(x.at[0], x.at[1], x.at[2])
+			mi.rotation_degrees = Vector3(x.turn[0], x.turn[1], x.turn[2])
+		else:
+			sk.add_child(mi)
+			mi.skeleton = NodePath("..")
+			mi.transform = Transform3D()
 		mi.material_override = Paint.material(mi.mesh, x.paint)
 		mi.extra_cull_margin = 0.6
 		mi.layers = 1 | 2
@@ -94,9 +103,13 @@ func wear(id: String) -> void:
 	if not _worn.has(id):
 		var mi := Paint.mesh_of(str(f.mesh))
 		mi.name = "%s_%s" % [who, id]
-		get_skeleton().add_child(mi)
-		mi.skeleton = NodePath("..")
-		mi.transform = Transform3D()
+		if f.get("crawls", false):         # a grub: no arms or legs to pose, so it rides on the model
+			hero.model.add_child(mi)
+			_crawler = mi
+		else:
+			get_skeleton().add_child(mi)
+			mi.skeleton = NodePath("..")
+			mi.transform = Transform3D()
 		mi.material_override = Paint.material(mi.mesh, f.paint)
 		mi.extra_cull_margin = 0.6
 		mi.layers = 1 | 2              # the hero light only touches layer 2
@@ -113,6 +126,9 @@ func _process_modification_with_delta(dt: float) -> void:
 	var sk := get_skeleton()
 	if sk == null or hero == null:
 		return
+	if _crawler != null:
+		_crawl(dt)
+		return
 	for b in _bones:
 		sk.set_bone_pose_position(b[0], b[1])
 	if not hero.is_ragdoll():
@@ -125,9 +141,22 @@ func _process_modification_with_delta(dt: float) -> void:
 			sk.set_bone_pose_rotation(r[0], sk.get_bone_pose_rotation(r[0]).slerp(r[1], 1.0 - grip))
 
 
+## A grub wriggles faster as it moves, snaps forward on its attack and rolls onto its back when it dies.
+func _crawl(dt: float) -> void:
+	var mat := _crawler.material_override as ShaderMaterial
+	mat.set_shader_parameter("wriggle", 0.0 if hero.dead else 0.05 + 0.05 * clampf(hero.speed(), 0.0, 1.5))
+	var snap: bool = not hero.dead and hero.is_acting("enemy_swing")
+	var k := 1.0 - exp(-dt * 12.0)
+	_crawler.position = _crawler.position.lerp(Vector3(0, 0.30 if hero.dead else 0.0, 0.35 if snap else 0.0), k)
+	_crawler.rotation.x = lerpf(_crawler.rotation.x, 0.5 if snap else 0.0, k)
+	_crawler.rotation.z = lerpf(_crawler.rotation.z, 2.9 if hero.dead else 0.0, 1.0 - exp(-dt * 6.0))
+
+
 ## The ragdoll's bodies start from the pose stored on the skeleton, which is the mannequin's (what a
 ## modifier does lasts one frame). Store his own, or his shoulders pull apart as he falls.
 func _before_ragdoll() -> void:
+	if _crawler != null:
+		return
 	var sk := get_skeleton()
 	for b in _bones:
 		sk.set_bone_pose_position(b[0], b[1])

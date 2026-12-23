@@ -46,10 +46,10 @@
     "mesh": "res://assets/models/people/zealot.glb",
     "scale": 1.0,
     "paint": {
-     "amb": 0.34,
+     "amb": 0.48,
      "amb_up": "b8b2ac",
      "amb_dn": "2a221e",
-     "rim": 0.7,
+     "rim": 1.4,
      "rim_color": "b9c2d6"
     }
    }
@@ -59,10 +59,10 @@
     "mesh": "res://assets/models/people/choir.glb",
     "scale": 1.0,
     "paint": {
-     "amb": 0.34,
+     "amb": 0.48,
      "amb_up": "b8b2ac",
      "amb_dn": "2a221e",
-     "rim": 0.7,
+     "rim": 1.4,
      "rim_color": "b9c2d6"
     }
    }
@@ -73,15 +73,24 @@
     "mesh": "res://assets/models/people/vesper.glb",
     "scale": 1.0,
     "paint": {
-     "amb": 0.34,
+     "amb": 0.48,
      "amb_up": "b8b2ac",
      "amb_dn": "2a221e",
-     "rim": 0.7,
+     "rim": 1.4,
      "rim_color": "b9c2d6"
     }
    },
    "extras": [
-    {"mesh": "res://assets/models/people/vesper_ring.glb", "turned": true, "paint": {"amb": 0.7, "amb_up": "d8c8a8", "amb_dn": "4a3a28", "emit": 2.0}}
+    {
+     "mesh": "res://assets/models/people/vesper_ring.glb",
+     "turned": true,
+     "paint": {
+      "amb": 0.7,
+      "amb_up": "d8c8a8",
+      "amb_dn": "4a3a28",
+      "emit": 2.0
+     }
+    }
    ]
   },
   "price": {
@@ -89,17 +98,281 @@
     "mesh": "res://assets/models/people/price.glb",
     "scale": 1.0,
     "paint": {
-     "amb": 0.34,
+     "amb": 0.48,
      "amb_up": "b8b2ac",
      "amb_dn": "2a221e",
-     "rim": 0.7,
+     "rim": 1.4,
      "rim_color": "b9c2d6"
     }
    },
    "extras": [
-    {"mesh": "res://assets/models/people/price_case.glb", "paint": {"amb": 0.4, "amb_up": "b8b2ac", "amb_dn": "2a221e"}},
-    {"mesh": "res://assets/models/people/price_horns.glb", "turned": true, "shadow": true, "paint": {"amb": 0.5, "amb_up": "b8b2ac", "amb_dn": "2a221e", "rim": 0.8, "rim_color": "b9c2d6"}}
+    {
+     "mesh": "res://assets/models/people/price_case.glb",
+     "paint": {
+      "amb": 0.4,
+      "amb_up": "b8b2ac",
+      "amb_dn": "2a221e"
+     }
+    },
+    {
+     "mesh": "res://assets/models/people/price_horns.glb",
+     "turned": true,
+     "shadow": true,
+     "paint": {
+      "amb": 0.5,
+      "amb_up": "b8b2ac",
+      "amb_dn": "2a221e",
+      "rim": 0.8,
+      "rim_color": "b9c2d6"
+     }
+    }
    ]
+  },
+  "_why_copy": "Ines's mirror copies of Cain: his own body, silvered.",
+  "copy": {
+   "human": {
+    "mesh": "res://assets/models/cain/cain_human.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.9,
+     "amb_up": "cfc8f0",
+     "amb_dn": "5a5080",
+     "rim": 2.4,
+     "rim_color": "cdbfff",
+     "gain": 0.9
+    }
+   }
+  },
+  "stone_brute": {
+   "human": {
+    "mesh": "res://assets/models/people/stone_brute.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.9,
+     "rim_color": "b9c2d6",
+     "emit": 2.0,
+     "gain": 1.4
+    }
+   }
+  },
+  "grub": {
+   "human": {
+    "mesh": "res://assets/models/people/grub.glb",
+    "scale": 1.0,
+    "crawls": true,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6"
+    }
+   }
+  },
+  "gus": {
+   "human": {
+    "mesh": "res://assets/models/people/gus.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.1
+    }
+   }
+  },
+  "rook": {
+   "human": {
+    "mesh": "res://assets/models/people/rook.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.25
+    }
+   }
+  },
+  "ines": {
+   "human": {
+    "mesh": "res://assets/models/people/ines.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.1
+    }
+   },
+   "extras": [
+    {
+     "_why": "the rapier in her right hand",
+     "mesh": "res://assets/models/ballroom/rapier.glb",
+     "bone": "hand_r",
+     "at": [
+      0.0,
+      0.0,
+      0.42
+     ],
+     "turn": [
+      90,
+      0,
+      0
+     ],
+     "paint": {
+      "amb": 0.34,
+      "amb_up": "b8b2ac",
+      "amb_dn": "2a221e",
+      "rim": 0.8,
+      "rim_color": "b9c2d6"
+     }
+    }
+   ]
+  },
+  "hollis": {
+   "human": {
+    "mesh": "res://assets/models/people/hollis.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.25
+    }
+   }
+  },
+  "loan_shark": {
+   "human": {
+    "mesh": "res://assets/models/people/loan_shark.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.2
+    }
+   }
+  },
+  "dealer": {
+   "human": {
+    "mesh": "res://assets/models/people/dealer.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.2
+    }
+   }
+  },
+  "chiseler": {
+   "human": {
+    "mesh": "res://assets/models/people/chiseler.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6"
+    }
+   }
+  },
+  "duelist": {
+   "human": {
+    "mesh": "res://assets/models/people/duelist.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6"
+    }
+   }
+  },
+  "nanny": {
+   "human": {
+    "mesh": "res://assets/models/people/nanny.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.1
+    }
+   }
+  },
+  "clerk": {
+   "human": {
+    "mesh": "res://assets/models/people/clerk.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6"
+    }
+   }
+  },
+  "security": {
+   "human": {
+    "mesh": "res://assets/models/people/security.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.4
+    }
+   }
+  },
+  "raider": {
+   "human": {
+    "mesh": "res://assets/models/people/raider.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.35
+    }
+   }
+  },
+  "furfur": {
+   "human": {
+    "mesh": "res://assets/models/people/furfur.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6"
+    }
+   }
   }
  },
  "bones": {

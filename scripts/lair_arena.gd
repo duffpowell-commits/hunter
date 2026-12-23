@@ -547,6 +547,7 @@ func _fill_cage(p: Dictionary) -> void:
 	caged_furfur.can_climb = false
 	caged_furfur.can_vault = false
 	add_child(caged_furfur)
+	PaintedBody.dress(caged_furfur, "furfur")
 	caged_furfur.heading = -PI / 2.0
 	caged_furfur.model.rotation.y = -PI / 2.0
 

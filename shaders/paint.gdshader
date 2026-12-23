@@ -21,7 +21,12 @@ uniform float edge0 = 0.02;                    // where light turns to shadow
 uniform float edge1 = 0.42;
 uniform vec3 blood : source_color = vec3(1.0, 0.58, 0.46);
 uniform float flash : hint_range(0.0, 1.0) = 0.0;   // hit flash (Character3D.hit)
+uniform float wriggle = 0.0;                   // a crawling body: metres of side to side, none at the head
 varying float skin;
+
+void vertex() {
+	VERTEX.x += sin(VERTEX.z * 5.0 + TIME * 7.0) * wriggle * (1.0 - smoothstep(0.0, 1.0, VERTEX.y * 0.8));
+}
 
 void fragment() {
 	vec3 c = texture(color_tex, UV).rgb * gain;

@@ -285,7 +285,8 @@ func spawn_realm_foes() -> void:
 		# A flat repaint, like the boss gets. Why (Dec 16 render): a tint only multiplies the shared
 		# model's orange, so a pale duelist still came out orange. Flat colour is the style guide's rule.
 		var actor: Character3D = _foes[-1].actor
-		actor._mats = Character3D.apply_toon(actor.model, actor.tint, actor.rim, actor.outline_px)
+		if not actor.skeleton.has_node("PaintedBody"):
+			actor._mats = Character3D.apply_toon(actor.model, actor.tint, actor.rim, actor.outline_px)
 		if foe.has("mark"):
 			_foes[-1].warn.text = str(foe.mark)
 
@@ -601,7 +602,8 @@ func _tick_copies(dt: float, mirror: Dictionary) -> void:
 	var out := at + Vector3(1.2 if at.x < 0.0 else -1.2, 0, 0)
 	_spawn_foe("Copy", out, Color("eeeae0"), float(rules.config.minions.copy_hp))
 	var actor: Character3D = _foes[-1].actor
-	actor._mats = Character3D.apply_toon(actor.model, actor.tint, actor.rim, actor.outline_px)
+	if not actor.skeleton.has_node("PaintedBody"):
+		actor._mats = Character3D.apply_toon(actor.model, actor.tint, actor.rim, actor.outline_px)
 	_foes[-1].warn.text = "◇"
 	_foes[-1]["mirror"] = from
 	_foes[-1].aggro = true

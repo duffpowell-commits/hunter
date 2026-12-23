@@ -142,13 +142,7 @@ func _begin_boss_move() -> void:
 	_warn.visible = true
 	_set_occult_halo(true)
 	if _boss_move == "double_or_nothing":
-		_coin = MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.22
-		mesh.bottom_radius = 0.22
-		mesh.height = 0.045
-		_coin.mesh = mesh
-		_coin.material_override = _toon(Color("ffd46c"),false)
+		_coin = PaintedRoom.piece("casino/coin", PROP_PAINT)
 		dummy.add_child(_coin)
 		_coin.position = Vector3(0,2.2,0)
 		create_tween().tween_property(_coin,"rotation:x",TAU*2,_boss_telegraph)
@@ -167,7 +161,8 @@ func _execute_boss_move() -> void:
 			_damage_hero(int(float(data.damage)*float(data.multiplier)),dummy.position)
 	elif _boss_move == "loaded_dice":
 		for offset in [-1.0, 0.0, 1.0]:
-			var die := _box(Vector3(-0.15,0,-0.15),Vector3(0.15,0.3,0.15),Color("f2d6b1"),false)
+			var die := PaintedRoom.piece("casino/die", PROP_PAINT)
+			add_child(die)
 			die.position = dummy.position + Vector3(0,0.6,0)
 			var direction := _aim.rotated(Vector3.UP,deg_to_rad(float(data.spread))*offset)
 			_dice.append({"node":die,"direction":direction,"remaining":float(data.radius),"damage":int(data.damage)})
