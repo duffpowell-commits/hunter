@@ -639,7 +639,7 @@ func _lair_checks() -> void:
 	await _click_node(game.get_node("VoiceBox"))
 	await _frames(3)
 	_check(game.get_node_or_null("VoiceBox") == null, "VOICE BOX TAP PASS (a tap dismisses the line)")
-	_check(arena.band == 0 and not arena.horns.visible, "CORRUPTION HOME PASS (corruption %d: look 1 of 3, no horns)" % int(prof.corruption))
+	_check(arena.band == 0 and arena.hero_body.form == "human", "CORRUPTION HOME PASS (corruption %d: look 1 of 3, Cain is himself)" % int(prof.corruption))
 	# The whole room from above for the contact sheet.
 	arena.rig.distance = 17.0
 	_place(arena.hero, Vector3(0, 0.05, -1.5), PI)
@@ -794,8 +794,8 @@ func _brutal_and_raid_checks() -> void:
 	await _frames(10)
 	arena.rig.cam.make_current()
 	_check(bool(prof.raid_pending) and _find("FIGHT") != null, "LAIR RAID WARNING PASS (heat %d brought a raid home)" % int(prof.heat))
-	_check(arena.band == 1 and arena.horns.visible and arena.hero.tint != Color.WHITE,
-		"CORRUPTION PASS (corruption %d: the lair turns STAINED, the hero tints and grows horns)" % int(prof.corruption))
+	_check(arena.band == 1 and arena.hero_body.form == "horns" and arena.hero_body.mesh.visible,
+		"CORRUPTION PASS (corruption %d: the lair turns STAINED, Cain's horns show)" % int(prof.corruption))
 	var heat0 := int(prof.heat)
 	await _click("FIGHT")
 	await _frames(5)

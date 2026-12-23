@@ -4,7 +4,7 @@ extends "res://scripts/arena.gd"
 ##     Moved here from pews_arena.gd so the lair raid uses the same fight code. Why steering (M2
 ##     review): minions walked straight at the hero and snagged on pews.
 ##   - The profile reaches the fight: trophy perks (special damage, max HP), workshop durability,
-##     equipped voices on the UP/DOWN swipes (BRUTAL levels add damage), corruption tint and horns.
+##     equipped voices on the UP/DOWN swipes (BRUTAL levels add damage), Cain's form by corruption.
 ##   - Voice moments (fight start, low HP, big combo, boss kill) go out as `voice_moment`;
 ##     game.gd shows the line of an equipped voice.
 ##   - tune_spec(): the training dummy's sliders are dropped here (they did nothing; M2 review).
@@ -23,7 +23,6 @@ var kill_heal := 0                       # trophy perk (M9): HP back for each mi
 var dodge_perk := 0.0                    # trophy perk (M9): share of DODGE's cooldown removed
 var low_hp_said := false
 var combo_said := false
-var horns: Node3D
 var search_hold := 1.0                   # seconds SCAVENGE must be held (BUILD_SPEC; 0 = a tap)
 var low_hp_at := 0.3                     # share of max HP that triggers the low-HP voice line
 var combo_line_at := 5.0                   # hits in a combo that trigger the big-combo voice line
@@ -114,37 +113,16 @@ func _apply_loadout() -> void:
 	dodge_perk = float(perk.dodge_cooldown)
 
 
-## The hero's tint and horns follow corruption (BUILD_SPEC: 3 looks).
+## Cain's form follows the corruption band (lair.json "form"): himself, horns showing, the demon.
 func apply_corruption(corruption: int) -> void:
 	var lair := GameData.load_json("lair")
 	var band := LairRules.corruption_band(corruption, lair)
-	var look: Dictionary = lair.corruption.looks[band]
-	hero.tint = Color(str(look.hero_tint))
-	hero._mats = Character3D.apply_toon(hero.model, hero.tint, hero.rim, hero.outline_px)
-	_set_horns(float(look.horn_scale))
+	hero_body.wear(hero_form(str(lair.corruption.looks[band].form)))
 
 
-func _set_horns(s: float) -> void:
-	if horns == null:
-		var att := BoneAttachment3D.new()
-		att.name = "Horns"
-		att.bone_name = "Head"
-		hero.skeleton.add_child(att)
-		horns = att
-		for side in [-1.0, 1.0]:
-			var horn := MeshInstance3D.new()
-			var cone := CylinderMesh.new()
-			cone.top_radius = 0.0
-			cone.bottom_radius = 0.045
-			cone.height = 0.22
-			cone.radial_segments = 8
-			horn.mesh = cone
-			horn.material_override = _toon(Color("2a1414"))
-			horn.position = Vector3(side * 0.07, 0.17, 0.02)
-			horn.rotation = Vector3(-0.35, 0, -side * 0.45)
-			att.add_child(horn)
-	horns.visible = s > 0.01
-	horns.scale = Vector3.ONE * maxf(s, 0.01)
+## A place can overrule his form (the last fight: he is human again; Duff, Dec 21).
+func hero_form(by_band: String) -> String:
+	return by_band
 
 
 var _loadout_t := 0.0

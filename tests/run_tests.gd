@@ -505,7 +505,7 @@ func test_arena_setup() -> void:
 	root.add_child(a)
 	await process_frame
 	check(is_equal_approx(a.rig.pitch_deg, 50.0), "camera 50 degrees down")
-	check(a.hero.rim > 0.0 and a.dummy.rim == 0.0, "orange rim on the hero only")
+	check(a.hero_body.mesh.is_visible_in_tree() and a.hero_body.form == "human", "Cain wears his own body")
 	var inked := 0
 	var all := 0
 	for m in a.find_children("*", "MeshInstance3D", true, false):
@@ -2329,6 +2329,7 @@ func test_fox_pet_follows_and_sees() -> void:
 	await process_frame
 	check(is_equal_approx(fox.eye_glow(), idle_glow), "SIGHT off closes it")
 	fox.yipped = true
+	fox.place_behind()                     # where a slow first frame let it wander doesn't matter here
 	var d0: float = fox.global_position.distance_to(a.hero.global_position)
 	a.hero.global_position += Vector3(5.0, 0, 0)
 	fox._process(0.1)
@@ -2354,6 +2355,49 @@ func test_fox_pet_follows_and_sees() -> void:
 	check(fox.global_position.distance_to(a.hero.global_position) < 6.0, "left far behind, it catches up at once")
 	a.queue_free()
 	await process_frame
+
+
+## Cain's own body (Dec 23, 2026) is looks only: his bone lengths show on screen in every form, the
+## stored pose the rules read stays the shared clip's, and the last fight is his human self.
+func test_cain_wears_his_own_body() -> void:
+	var a = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(a)
+	for i in 4:
+		await physics_frame
+	var sk: Skeleton3D = a.hero.skeleton
+	var arm := sk.find_bone("lowerarm_l")
+	var want: Array = a.hero_body.cfg.bones["lowerarm_l"]
+	var probe := SkeletonModifier3D.new()
+	var gd := GDScript.new()
+	gd.source_code = "extends SkeletonModifier3D\nvar at := {}\nfunc _process_modification_with_delta(_d: float) -> void:\n\tfor i in get_skeleton().get_bone_count():\n\t\tat[i] = [get_skeleton().get_bone_pose_position(i), get_skeleton().get_bone_pose_scale(i)]\n"
+	gd.reload()
+	probe.set_script(gd)
+	sk.add_child(probe)                    # last in line: sees the pose that gets drawn
+	for form in ["human", "horns", "demon"]:
+		a.hero_body.wear(form)
+		await physics_frame
+		await process_frame
+		var shown: Vector3 = probe.at[arm][0]
+		check(shown.distance_to(Vector3(want[0], want[1], want[2])) < 0.001, "%s: his own forearm (%.3f m)" % [form, shown.length()])
+		check(absf(sk.get_bone_pose_position(arm).length() - float(want[1])) > 0.03, "%s: the stored pose keeps the clip's length" % form)
+		check(is_equal_approx(probe.at[0][1].y, float(a.hero_body.cfg.forms[form].scale)), "%s: size" % form)
+		var drawn := 0
+		for m in a.hero.model.find_children("*", "MeshInstance3D", true, false):
+			if (m as MeshInstance3D).visible:
+				drawn += 1
+				check((m as MeshInstance3D).skin.get_bind_count() == 65, "%s: bound to all 65 bones" % form)
+		check(drawn == 1, "%s: one body drawn, no mannequin under it (%d)" % [form, drawn])
+	a.hero.hit(a.hero.global_position + Vector3(0, 1, 1), 0.2)
+	await physics_frame
+	await physics_frame
+	check(float(a.hero_body.mesh.material_override.get_shader_parameter("flash")) > 0.0, "he still flashes when hit")
+	a.free()
+	var bands: Array = GameData.load_json("lair").corruption.looks.map(func(l): return l.form)
+	check(bands == ["human", "horns", "demon"], "a form for each corruption look (%s)" % [bands])
+	var last = preload("res://scripts/realm_arena.gd").new()
+	last.realm_id = "price"
+	check(last.hero_form("demon") == "human", "the last fight: he is human again")
+	last.free()
 
 
 ## Once a hunt the fox yips at an unaware enemy nearby; in the lair it greets Cain at the door and

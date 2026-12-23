@@ -13,6 +13,7 @@ signal hero_died
 signal weapon_changed(id: String, durability: int)
 
 const Character3D = preload("res://scripts/character3d.gd")
+const CainBody = preload("res://scripts/cain_body.gd")
 const CameraRig = preload("res://scripts/camera_rig.gd")
 const Combat = preload("res://scripts/combat.gd")
 const GameData = preload("res://scripts/game_data.gd")
@@ -75,6 +76,7 @@ var enemy: Dictionary
 var weapon_data: Dictionary
 var combat: Combat
 var hero: Character3D
+var hero_body: CainBody                # Cain himself, on the hero's skeleton (looks only)
 var dummy: Character3D
 var rig: CameraRig
 var stick := Vector2.ZERO              # game.gd sets this from the virtual stick
@@ -154,11 +156,13 @@ func _ready() -> void:
 	clips.erase("_why")
 	hero = Character3D.new()
 	hero.name = "Hero"
-	hero.rim = 1.4                     # the orange demon rim (style guide)
 	hero.hero_light = true
 	hero.can_swim = false
 	hero.extra_actions = clips
 	add_child(hero)
+	hero_body = CainBody.new()
+	hero_body.setup(hero, GameData.load_json("cain"))
+	hero_body.wear("human")
 	dummy = Character3D.new()
 	dummy.name = "Dummy"
 	dummy.tint = GameData.color(enemy.tint)
@@ -329,6 +333,7 @@ func _process(dt: float) -> void:
 	can_pick_up = _pickup != null and not hero.dead and combat.weapon == "" \
 		and hero.global_position.distance_to(_pickup.global_position) < float(moves.arena.pickup_radius)
 	hero.guard = _fight_near()
+	hero_body.holding = _held != null
 	_move_age += dt * hero.time_scale        # hero time: hit-stop pauses the swing's clock too
 	if not _lunge.is_empty():
 		_update_lunge()

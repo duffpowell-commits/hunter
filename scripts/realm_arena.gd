@@ -136,6 +136,11 @@ func boss_short() -> String:
 	return str(realm_config().boss.get("short", "Boss"))
 
 
+## "hero_form" in the realm file overrules corruption (Price: Cain is human for the last fight).
+func hero_form(by_band: String) -> String:
+	return str(realm_config().get("hero_form", by_band))
+
+
 func boss_tint() -> Color:
 	return Color(str(realm_config().boss.tint))
 
