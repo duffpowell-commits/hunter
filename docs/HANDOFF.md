@@ -37,6 +37,16 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   All predate Godot 4.8 and need main merged in plus a fresh-eyes pass. What each needs is in
   docs/FULL_GAME_SCOPE.md section 3.
 
+## Animation pass, Workstream B (2026-12-18, Claude)
+- Cain's combat set is in `data/anim_combat_set.json` (idle, locomotion, strike combos, heavy
+  finisher, block, sneak, dodge/roll, hit reaction, death, spellcast): UAL 1 + UAL 2 clips (native,
+  zero retarget) plus 76 KayKit Character Animations clips retargeted once onto the universal rig
+  (`assets/anim/kaykit_ual.res`, library `kaykit/`, regenerate with `tools/retarget_kaykit.gd`).
+- Receipts, hashes and honest limits (wide arms, bouncy runs, open-hand punches):
+  `docs/ANIMATION_RECEIPTS.md`. Contact sheet: `docs/renders/anim_combat_set.png`.
+- Nothing in play uses a KayKit clip yet; `data/moves.json` still chooses moves. Wiring kick,
+  block, side dodges and the devil spellcast into combat is the next design call.
+
 ## Milestone 6: the spine (2026-12-16, branch `claude/hunter-full`)
 No new content; it makes the next four realms cheap and gives a way to prove the game can be finished.
 - **Realm registry**: `scripts/realms.gd` + `data/realms.json`. Add a realm = one entry there

@@ -1512,8 +1512,59 @@ func _arena_checks(game: Node) -> void:
 		await _frames(2)
 	_check(tele_seen and a.hero_hits_taken > hits_before_enemy and a.hp < hp1, "ENEMY PASS (red ! telegraph, then the swing took %d HP)" % (hp1 - a.hp))
 	await _freeflow_checks(game)
+	await _combat_set_checks(a)
 	a.enemy_attack_every = float(a.enemy.attack_every)
 	a._enemy_t = a.enemy_attack_every
+
+
+## Dec 17 animation pass: every clip in data/anim_combat_set.json (UAL 1, UAL 2, retargeted
+## KayKit) plays on the live hero's rig in the real arena, rendered frames and all, then the hero's
+## own AnimationTree takes over again.
+func _combat_set_checks(a: Node) -> void:
+	var hero: Node = a.hero
+	var ap: AnimationPlayer = hero.anim
+	var sk: Skeleton3D = hero.skeleton
+	var data := GameData.load_json("anim_combat_set")
+	data.erase("_why")
+	var played := 0
+	var missing: Array = []
+	var kaykit := 0
+	hero.tree.active = false
+	hero.set_physics_process(false)        # its tick advances the tree and steers; hold it still
+	for role in data:
+		for clip in data[role]:
+			if not ap.has_animation(clip):
+				missing.append(clip)
+				continue
+			ap.play(clip)
+			ap.seek(0.0, true)
+			await _frames(1)
+			var p0 := _pose(sk)
+			ap.seek(ap.get_animation(clip).length * 0.5, true)
+			await _frames(1)
+			var turn := 0.0
+			var p1 := _pose(sk)
+			for b in p0.size():
+				turn += p0[b].angle_to(p1[b])
+			if turn > 0.05 or role == "idle":
+				played += 1
+				kaykit += 1 if str(clip).begins_with("kaykit/") else 0
+			else:
+				missing.append(clip + " (still)")
+	ap.stop()
+	hero.set_physics_process(true)
+	hero.tree.active = true
+	await _frames(5)
+	_check(missing.is_empty() and kaykit >= 10 and data.size() == 10,
+		"ANIM COMBAT SET PASS (%d clips in %d roles on the hero, %d retargeted KayKit)%s" % [played, data.size(), kaykit,
+		"" if missing.is_empty() else " missing " + str(missing)])
+
+
+func _pose(sk: Skeleton3D) -> Array[Quaternion]:
+	var out: Array[Quaternion] = []
+	for b in sk.get_bone_count():
+		out.append(sk.get_bone_pose_rotation(b))
+	return out
 
 
 ## Nov 26 free-flow pass, with real taps: a strike lunges 4 m, COUNTER on the "!" cancels the
