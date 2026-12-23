@@ -4,8 +4,9 @@ extends Node
 ## the background (a call, a notification, the home button). Title shows CONTINUE when
 ## Save.exists(). GAME OVER calls Save.clear().
 ##
-## Writes go to a temp file first, then replace the real one, so a kill mid-write can't leave
-## a half-written save.
+## Writes go through safe_file.gd, so a kill or a full phone mid-write can't cost the last good save.
+
+const SafeFile = preload("res://scripts/safe_file.gd")
 
 ## 2 = Hunter M1 (Nov 21): {"level" = round, "score" = knockouts, "hp"}; v1 had Orb Catch "lives".
 ## 3 = Hunter M2: optional encounter checkpoint under "pews".
@@ -19,6 +20,7 @@ const VERSION := 6
 ## The reward keys a v3 run kept inside "pews"; v4 hands them to Profile once.
 const CARRY := ["cash", "heat", "parts", "corruption", "inventory", "trophies", "unlocked_voices", "extra_special_slots"]
 var path := "user://run.json"
+var file := SafeFile.new()
 
 
 func exists() -> bool:
@@ -29,20 +31,7 @@ func write(state: Dictionary) -> bool:
 	var data := state.duplicate(true)
 	data["_version"] = VERSION
 	data["_saved_at"] = Time.get_unix_time_from_system()
-	var tmp := path + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		push_warning("save failed: %s" % FileAccess.get_open_error())
-		return false
-	f.store_string(JSON.stringify(data))
-	f.close()
-	var abs_tmp := ProjectSettings.globalize_path(tmp)
-	var abs_path := ProjectSettings.globalize_path(path)
-	return _rename(abs_tmp, abs_path) == OK     # it takes the old one's place in one step: never a moment with neither
-
-
-func _rename(from: String, to: String) -> Error:
-	return DirAccess.rename_absolute(from, to)
+	return file.put(path, JSON.stringify(data))
 
 
 ## The saved state, or {} if there's none (or it's unreadable).

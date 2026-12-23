@@ -212,6 +212,9 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-23 Claude (Codex on b060e02): a phone that runs out of room mid-save no longer loses the last good save. The run and
+  the profile both write through `scripts/safe_file.gd` (temp file, read back, one rename). Checking `store_string` isn't
+  enough: with files capped at 1 KB it still answered true and both saves were lost. A test's stand-in goes in `file`.
 - 2026-12-23 Claude (Vig's play of builds 136 and 137): a hunt saves itself every 2 s and the moment you're hit
   (`game.gd _autosave`), a save replaces the old one in one step (`save_game.gd`), and every scene opens with the
   hero on his feet instead of in the falling pose (`character3d.gd _coyote`). The lair still saves at its own moments.

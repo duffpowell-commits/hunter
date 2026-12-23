@@ -10,10 +10,12 @@ extends Node
 ## them to absorb() once, so a player who updates mid-run keeps what they earned.
 
 const LairRules = preload("res://scripts/lair_rules.gd")
+const SafeFile = preload("res://scripts/safe_file.gd")
 
 ## 1 = Hunter M3 (Nov 23).
 const VERSION := 2
 var path := "user://profile.json"
+var file := SafeFile.new()
 var data: Dictionary = {}
 
 signal changed
@@ -33,20 +35,11 @@ func load_profile() -> void:
 	data = _migrate(j.data)
 
 
-## Writes through a temp file, like Save, so a kill mid-write can't corrupt the profile.
+## Writes through safe_file.gd, like Save, so a kill or a full phone mid-write can't cost the profile.
 func save() -> bool:
 	var d := data.duplicate(true)
 	d["_version"] = VERSION
-	var tmp := path + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		push_warning("profile save failed: %s" % FileAccess.get_open_error())
-		return false
-	f.store_string(JSON.stringify(d))
-	f.close()
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	var ok := DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path)) == OK
+	var ok := file.put(path, JSON.stringify(d))
 	changed.emit()
 	return ok
 

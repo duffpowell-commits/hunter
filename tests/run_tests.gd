@@ -3952,18 +3952,41 @@ func test_a_hunt_saves_itself() -> void:
 ## The save takes the old one's place in one step. With a hunt saving itself every couple of seconds, a kill between
 ## "remove the old" and "put the new" would have lost the run.
 func test_a_failed_save_keeps_the_last_one() -> void:
-	var S = load("res://scripts/save_game.gd")
+	# A stand-in for the phone's storage: "swap" can't put the new file in place, "short" runs out of room halfway
+	# and still answers true, as Godot does, "shut" can't open the file at all.
 	var broken := GDScript.new()
-	broken.source_code = "extends \"res://scripts/save_game.gd\"\nvar stuck := false\nfunc _rename(a: String, b: String) -> Error:\n\treturn ERR_CANT_CREATE if stuck else super(a, b)\n"
+	broken.source_code = "\n".join(["extends \"res://scripts/safe_file.gd\"", "var fault := \"\"",
+		"func _rename(a: String, b: String) -> Error:", "\treturn ERR_CANT_CREATE if fault == \"swap\" else super(a, b)",
+		"func _write(to: String, text: String) -> bool:", "\tif fault == \"shut\":", "\t\treturn false",
+		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)", ""])
 	check(broken.reload() == OK, "the stand-in compiles")
-	var s: Node = broken.new()
-	s.path = "user://test_swap.json"
-	check(s.write({"hp": 70}), "first save")
-	s.set("stuck", true)
-	check(not s.write({"hp": 60}), "a save that can't be put in place says so")
-	check(int(s.read().get("hp", -1)) == 70, "and the last good one is still there (%s)" % s.read().get("hp", "gone"))
-	s.clear()
-	s.free()
+	for fault: String in ["swap", "short", "shut"]:
+		var s: Node = load("res://scripts/save_game.gd").new()
+		s.path = "user://test_swap.json"
+		s.file = broken.new()
+		check(s.write({"hp": 70}), "%s: first save" % fault)
+		s.file.set("fault", fault)
+		check(not s.write({"hp": 60}), "%s: a save that failed says so" % fault)
+		check(int(s.read().get("hp", -1)) == 70, "%s: the last good one is still there (%s)" % [fault, s.read().get("hp", "gone")])
+		check(not FileAccess.file_exists(s.path + ".tmp"), "%s: no scrap left behind" % fault)
+		s.file.set("fault", "")
+		check(s.write({"hp": 50}) and int(s.read().get("hp", -1)) == 50, "%s: and the next one works" % fault)
+		s.clear()
+		s.free()
+		# Same for the profile: cash, trophies and voices must survive it too.
+		var p: Node = load("res://scripts/profile.gd").new()
+		p.path = "user://test_swap_profile.json"
+		p.file = broken.new()
+		p.load_profile()
+		p.data.cash = 70
+		check(p.save(), "%s: first profile save" % fault)
+		p.file.set("fault", fault)
+		p.data.cash = 60
+		check(not p.save(), "%s: a profile save that failed says so" % fault)
+		p.load_profile()
+		check(int(p.data.cash) == 70, "%s: the last good profile is still there (%s)" % [fault, p.data.cash])
+		p.reset()
+		p.free()
 
 
 ## Vig's play of build 137: a brief T-pose on CONTINUE. It was the falling pose, arms out: the hero hadn't touched
