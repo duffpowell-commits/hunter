@@ -3744,6 +3744,10 @@ func test_web_build_turns_sideways_when_upright() -> void:
 func test_wide_screens_fit() -> void:
 	const Screens = preload("res://tests/wide_screens.gd")
 	var s: Node = root.get_node("Settings")
+	# Nothing here is timed, so don't wait out a 60 fps cap between screens: this test alone took half of CI's
+	# two minutes for all of them.
+	var fps := Engine.max_fps
+	Engine.max_fps = 0
 	var save: Node = root.get_node("Save")
 	save.path = "user://test_wide.json"
 	var prof := _fresh_profile("test_wide_profile")
@@ -3769,6 +3773,7 @@ func test_wide_screens_fit() -> void:
 				await process_frame
 			await _check_fits(v, "%s at %dx%d, text %d%s" % [name, m[0].x, m[0].y, m[1], ", left-handed" if m[2] else ""])
 			v.free()
+	Engine.max_fps = fps
 	save.clear()
 	save.path = "user://run.json"
 	s.reset_for_tests()
