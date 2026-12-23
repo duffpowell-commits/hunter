@@ -4005,8 +4005,8 @@ func test_old_rewards_arrive_once_whatever_fails() -> void:
 	save.path = "user://test_carry.json"
 	var restart := func() -> void:      # what a closed app leaves: only the two files
 		prof.load_profile()
-		if "_owed" in save:
-			save._owed = {}
+		save._owed = {}
+		save._cleared = false
 	# which file fails, then what the player does before closing the game
 	for bad_file: String in ["none", "profile", "run", "both"]:
 		for then: String in ["close", "play on", "new game"]:
@@ -4043,6 +4043,53 @@ func test_old_rewards_arrive_once_whatever_fails() -> void:
 			save.clear()
 			check(not FileAccess.file_exists(save.path + ".owed"), what + ": nothing left over")
 	save.file = save_file
+	prof.file = prof_file
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## Codex on bc7e1c9: with the profile unsaved and the old run stuck in place, clear() used to delete the only copy.
+## A folder sitting where the old run would go makes the phone refuse the move for real.
+func test_clear_never_deletes_the_only_copy() -> void:
+	var save: Node = root.get_node("Save")
+	var prof := _fresh_profile("test_prof_stuck")
+	var broken := _faulty_storage()
+	var prof_file = prof.file
+	prof.file = broken.new()
+	save.path = "user://test_stuck.json"
+	var left: String = save.path + ".owed"
+	var old := JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"cash": 10, "parts": 8}})
+	for blocker: String in ["folder", "another old run"]:
+		prof.reset()
+		if blocker == "folder":
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(left + "/in_the_way"))
+		else:
+			var o := FileAccess.open(left, FileAccess.WRITE)
+			o.store_string(JSON.stringify({"_version": 3, "hp": 1, "pews": {"cash": 5}}))
+			o.close()
+		var f := FileAccess.open(save.path, FileAccess.WRITE)
+		f.store_string(old)
+		f.close()
+		prof.file.set("fault", "short")
+		save.read()
+		check(not save.clear(), blocker + ": clear says it couldn't")
+		check(FileAccess.get_file_as_string(save.path).contains("cash"), blocker + ": the old run is still there")
+		check(not save.exists() and save.read().is_empty(), blocker + ": but NEW GAME starts a new one")
+		if blocker == "folder":
+			check(save.write({"where": "pews", "hp": 90}) and int(save.read().get("hp", 0)) == 90, "the new run saves")
+		prof.load_profile()          # the game closes
+		save._owed = {}
+		save._cleared = false
+		prof.file.set("fault", "")
+		if blocker == "folder":
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(left + "/in_the_way"))
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+		save.read()
+		check(save.clear() and not save.exists(), blocker + ": with room again, it clears")
+		prof.load_profile()
+		var want := 10 if blocker == "folder" else 15
+		check(int(prof.data.cash) == want, "%s: every old reward is there once (cash %d)" % [blocker, int(prof.data.cash)])
+		check(not FileAccess.file_exists(left), blocker + ": nothing left over")
 	prof.file = prof_file
 	save.path = "user://run.json"
 	_restore_profile(prof)

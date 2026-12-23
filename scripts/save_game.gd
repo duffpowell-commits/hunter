@@ -25,10 +25,12 @@ var file := SafeFile.new()
 const LEFT := ".owed"
 ## {"carry", "carry_id"}: an old run's rewards the profile hasn't safely saved yet.
 var _owed := {}
+## The run is over but its file had to stay (see clear). Until the next save takes its place, there's no run.
+var _cleared := false
 
 
 func exists() -> bool:
-	return FileAccess.file_exists(path)
+	return FileAccess.file_exists(path) and not _cleared
 
 
 func write(state: Dictionary) -> bool:
@@ -37,14 +39,17 @@ func write(state: Dictionary) -> bool:
 	data.merge(_owed, true)     # not in the profile yet: the run keeps carrying them
 	data["_version"] = VERSION
 	data["_saved_at"] = Time.get_unix_time_from_system()
-	return file.put(path, JSON.stringify(data))
+	if not file.put(path, JSON.stringify(data)):
+		return false
+	_cleared = false
+	return true
 
 
 ## The saved state, or {} if there's none (or it's unreadable).
 func read() -> Dictionary:
-	_owed = {}
 	if not exists():
 		return {}
+	_owed = {}
 	var text := FileAccess.get_file_as_string(path)
 	var d := _parse(text)
 	if d.has("carry"):
@@ -53,15 +58,24 @@ func read() -> Dictionary:
 	return d
 
 
-func clear() -> void:
+## False when the file had to stay: it's the only place an old run's rewards are safe, and it can't be moved aside
+## either. The game still treats the run as over, and the next save carries the rewards on.
+func clear() -> bool:
 	_hand_over()
-	if exists():
-		var here := ProjectSettings.globalize_path(path)
-		if not _owed.is_empty() and DirAccess.rename_absolute(here, ProjectSettings.globalize_path(path + LEFT)) == OK:
-			_owed = {}     # a rename needs no room; the next write picks them up from there
-			return
-		DirAccess.remove_absolute(here)
-	_owed = {}
+	_cleared = false
+	if not FileAccess.file_exists(path):
+		return true
+	var here := ProjectSettings.globalize_path(path)
+	if _owed.is_empty():
+		_cleared = DirAccess.remove_absolute(here) != OK
+		return not _cleared
+	var left := path + LEFT
+	if FileAccess.file_exists(left) or DirAccess.rename_absolute(here, ProjectSettings.globalize_path(left)) != OK:
+		push_warning("kept %s: its old rewards aren't saved anywhere else yet" % path)
+		_cleared = true
+		return false
+	_owed = {}     # a rename needs no room; the next write picks them up from there
+	return true
 
 
 func _parse(text: String) -> Dictionary:
@@ -89,7 +103,7 @@ func _hand_over() -> void:
 	if FileAccess.file_exists(left):
 		var text := FileAccess.get_file_as_string(left)
 		var d := _parse(text)
-		if not d.has("carry") or _give(_take_carry(d, text)):
+		if d.has("carry") and _give(_take_carry(d, text)):     # unreadable right now: leave it be
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
 
 
