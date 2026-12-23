@@ -12,6 +12,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const SwipePad = preload("res://scripts/swipe_pad.gd")
 const VirtualStick = preload("res://scripts/virtual_stick.gd")
 const Arena = preload("res://scripts/arena.gd")
+const C3DScript = preload("res://scripts/character3d.gd")
 const Character3D = preload("res://scripts/character3d.gd")
 
 var n := 0
@@ -2092,6 +2093,83 @@ func test_gus_dice_minion_does_not_break_vesper_heal() -> void:
 	check(a._boss_move == "laying_of_hands" and a.heals_broken == 0, "a minion-only hit must not interrupt Vesper's prayer")
 	a.queue_free()
 	await process_frame
+
+
+## Custom clip (Duff, Dec 17): Cain's LET IT OUT transformation. Same skeleton as the rig Cain plays
+## on today (C3DScript.MODEL_DEFAULT): every bone, parent and rest pose matches. One clip of
+## 2.5-3.5 s, timing map ordered HUMAN < HORNS < DEMON inside the clip, and both feet stay planted
+## on every keyed frame (no lift, no slide). A walk clip must fail the same planted check.
+func test_let_it_out_clip() -> void:
+	var ev: Dictionary = GameData.load_json("anim_events").get("cain_let_it_out", {})
+	check(not ev.is_empty(), "anim_events.json has cain_let_it_out")
+	if ev.is_empty():
+		return
+	var scene: Node = (load(str(ev.file)) as PackedScene).instantiate()
+	var rig: Node = (load(C3DScript.MODEL_DEFAULT) as PackedScene).instantiate()
+	var sk: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+	var sk_rig: Skeleton3D = rig.find_children("*", "Skeleton3D", true, false)[0]
+	check(sk.get_bone_count() == sk_rig.get_bone_count(), "let it out: same bone count as Cain's rig")
+	var same := true
+	for i in sk_rig.get_bone_count():
+		var b := sk_rig.get_bone_name(i)
+		var j := sk.find_bone(b)
+		if j < 0:
+			check(false, "let it out: has bone " + b)
+			same = false
+			continue
+		var par := sk_rig.get_bone_parent(i)
+		var par_name := sk_rig.get_bone_name(par) if par >= 0 else ""
+		var jp := sk.get_bone_parent(j)
+		var jp_name := sk.get_bone_name(jp) if jp >= 0 else ""
+		if par_name != jp_name or not sk.get_bone_rest(j).is_equal_approx(sk_rig.get_bone_rest(i)):
+			check(false, "let it out: %s parent/rest matches Cain's rig" % b)
+			same = false
+	check(same, "let it out: skeleton hierarchy and rest pose match Cain's rig")
+	var ap: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
+	check(ap.has_animation(str(ev.clip)), "let it out: clip " + str(ev.clip))
+	if ap.has_animation(str(ev.clip)):
+		var len_s := ap.get_animation(str(ev.clip)).length
+		check(len_s >= 2.5 and len_s <= 3.5, "let it out: 2.5-3.5 s (%.2f)" % len_s)
+		check(absf(len_s - float(ev.frames) / float(ev.fps)) < 0.05, "let it out: frames/fps match the clip")
+		var fr := [int(ev.human[0]), int(ev.human[1]), int(ev.horns[0]), int(ev.horns_full), int(ev.horns[1]), int(ev.demon[0]), int(ev.demon[1])]
+		var ordered := true
+		for k in fr.size() - 1:
+			ordered = ordered and fr[k] < fr[k + 1]
+		check(ordered and fr[6] == int(ev.frames) and int(ev.ember_burst) == int(ev.demon[0]), "let it out: timing map ordered and inside the clip")
+		root.add_child(scene)
+		var drift := _feet_drift(ap, sk, str(ev.clip), float(ev.fps))
+		check(drift < 0.03, "let it out: both feet planted on every frame (max drift %.3f m)" % drift)
+		var walk := _feet_drift(ap, sk, "Walk", float(ev.fps)) if ap.has_animation("Walk") else -1.0
+		if walk < 0.0:
+			# the clip file carries only its own clip; borrow the rig's walk to prove the check bites
+			rig.free()
+			rig = (load(C3DScript.MODEL_DEFAULT) as PackedScene).instantiate()
+			root.add_child(rig)
+			walk = _feet_drift(rig.find_children("*", "AnimationPlayer", true, false)[0],
+				rig.find_children("*", "Skeleton3D", true, false)[0], "Walk", float(ev.fps))
+			root.remove_child(rig)
+		check(walk > 0.10, "planted-feet check catches a walk (drift %.3f m)" % walk)
+		root.remove_child(scene)
+	scene.free()
+	rig.free()
+
+
+## Largest distance either foot (ankle and toe) moves from where it was on frame 0, in X, Y or Z,
+## sampled on every keyed frame of the clip.
+func _feet_drift(ap: AnimationPlayer, sk: Skeleton3D, clip: String, fps: float) -> float:
+	ap.play(clip)
+	var frames := int(round(ap.get_animation(clip).length * fps))
+	var start := {}
+	var worst := 0.0
+	for f in frames + 1:
+		ap.seek(f / fps, true)
+		for b in ["foot_l", "foot_r", "ball_l", "ball_r"]:
+			var p := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))).origin
+			if f == 0:
+				start[b] = p
+			worst = maxf(worst, (p - start[b]).abs()[(p - start[b]).abs().max_axis_index()])
+	ap.stop()
+	return worst
 
 
 # ---------------------------------------------------------------- M6: the spine (Dec 16)
