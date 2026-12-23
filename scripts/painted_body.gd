@@ -141,15 +141,15 @@ func _process_modification_with_delta(dt: float) -> void:
 			sk.set_bone_pose_rotation(r[0], sk.get_bone_pose_rotation(r[0]).slerp(r[1], 1.0 - grip))
 
 
-## A grub wriggles faster as it moves, snaps forward on its attack and rolls onto its back when it dies.
+## A grub wriggles faster as it moves, snaps forward on its attack and keels over on its side when it dies.
 func _crawl(dt: float) -> void:
 	var mat := _crawler.material_override as ShaderMaterial
 	mat.set_shader_parameter("wriggle", 0.0 if hero.dead else 0.05 + 0.05 * clampf(hero.speed(), 0.0, 1.5))
 	var snap: bool = not hero.dead and hero.is_acting("enemy_swing")
 	var k := 1.0 - exp(-dt * 12.0)
-	_crawler.position = _crawler.position.lerp(Vector3(0, 0.30 if hero.dead else 0.0, 0.35 if snap else 0.0), k)
+	_crawler.position = _crawler.position.lerp(Vector3(0, 0.24 if hero.dead else 0.0, 0.35 if snap else 0.0), k)
 	_crawler.rotation.x = lerpf(_crawler.rotation.x, 0.5 if snap else 0.0, k)
-	_crawler.rotation.z = lerpf(_crawler.rotation.z, 2.9 if hero.dead else 0.0, 1.0 - exp(-dt * 6.0))
+	_crawler.rotation.z = lerpf(_crawler.rotation.z, 1.45 if hero.dead else 0.0, 1.0 - exp(-dt * 6.0))
 
 
 ## The ragdoll's bodies start from the pose stored on the skeleton, which is the mannequin's (what a

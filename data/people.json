@@ -46,10 +46,10 @@
     "mesh": "res://assets/models/people/zealot.glb",
     "scale": 1.0,
     "paint": {
-     "amb": 0.48,
+     "amb": 0.32,
      "amb_up": "b8b2ac",
      "amb_dn": "2a221e",
-     "rim": 1.4,
+     "rim": 0.8,
      "rim_color": "b9c2d6"
     }
    }
@@ -59,10 +59,10 @@
     "mesh": "res://assets/models/people/choir.glb",
     "scale": 1.0,
     "paint": {
-     "amb": 0.48,
+     "amb": 0.32,
      "amb_up": "b8b2ac",
      "amb_dn": "2a221e",
-     "rim": 1.4,
+     "rim": 0.8,
      "rim_color": "b9c2d6"
     }
    }
@@ -73,10 +73,10 @@
     "mesh": "res://assets/models/people/vesper.glb",
     "scale": 1.0,
     "paint": {
-     "amb": 0.48,
+     "amb": 0.32,
      "amb_up": "b8b2ac",
      "amb_dn": "2a221e",
-     "rim": 1.4,
+     "rim": 0.8,
      "rim_color": "b9c2d6"
     }
    },
@@ -151,10 +151,10 @@
      "amb": 0.48,
      "amb_up": "b8b2ac",
      "amb_dn": "2a221e",
-     "rim": 1.9,
+     "rim": 1.2,
      "rim_color": "b9c2d6",
-     "emit": 2.0,
-     "gain": 1.4
+     "emit": 1.3,
+     "gain": 1.2
     }
    }
   },
