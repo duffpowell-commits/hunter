@@ -892,9 +892,9 @@ func _brutal_and_raid_checks() -> void:
 	_place(arena.hero, Vector3(0, 0.05, -1.5), PI)
 	arena.rig.snap()
 	await _physics(3)
-	await _shot("lair_hellmouth")
-	_check(arena.band == 2 and arena.get_node_or_null("Vein13") != null,
-		"CORRUPTION LOOKS PASS (all three lair looks build: HOME, STAINED, HELLMOUTH)")
+	await _shot("lair_hollow")
+	_check(arena.band == 2 and arena.place.get_node("Aptb").visible,
+		"CORRUPTION LOOKS PASS (all three lair looks build: HOME, STAINED, HOLLOW)")
 	arena.rig.distance = 7.5
 	await _click("PAUSE")
 	await _click("QUIT TO TITLE")

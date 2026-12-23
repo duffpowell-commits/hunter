@@ -2407,12 +2407,24 @@ func test_cain_wears_his_own_body() -> void:
 ## The painted church stands exactly where the unseen solids are: nothing invisible to bump into, and
 ## nothing knee-high or taller that you can walk through (Dec 23, 2026).
 func test_painted_pews_match_their_solids() -> void:
-	var a = preload("res://scripts/pews_arena.gd").new()
+	await _painted_matches_solids(preload("res://scripts/pews_arena.gd").new(), 30)
+
+
+func test_painted_lair_matches_its_solids() -> void:
+	var a = preload("res://scripts/lair_arena.gd").new()
+	await _painted_matches_solids(a, 20, false)
+	for b in 3:
+		a.set_look(b)
+		check(a.place.get_node("Apt").visible == (b < 2) and a.place.get_node("Aptb").visible == (b == 2), "look %d hangs its own walls" % b)
+	a.free()
+
+
+func _painted_matches_solids(a: Node, pieces: int, done := true) -> void:
 	root.add_child(a)
 	await process_frame
 	var room: Node = a.get_node("PaintedRoom")
 	var tall: Array = room.solids.filter(func(b): return b.end.y > 0.6 and b.position.y < 0.5)
-	check(tall.size() >= 30, "%d tall painted pieces" % tall.size())
+	check(tall.size() >= pieces, "%d tall painted pieces" % tall.size())
 	for solid: AABB in a.obstacles:
 		if solid.position.y > 0.5:
 			continue                       # a pew's back, the cross: over a base already checked
@@ -2424,7 +2436,8 @@ func test_painted_pews_match_their_solids() -> void:
 	for m in a.find_children("*", "MeshInstance3D", true, false):
 		if m.is_visible_in_tree() and m.get_parent() is StaticBody3D:
 			check(false, "a blockout box still shows (%s)" % m.get_path())
-	a.free()
+	if done:
+		a.free()
 
 
 ## Once a hunt the fox yips at an unaware enemy nearby; in the lair it greets Cain at the door and

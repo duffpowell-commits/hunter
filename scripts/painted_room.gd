@@ -8,28 +8,32 @@ extends Node3D
 ##             yaw in degrees; size and mirror (-1) are optional. "chunk": 6.0 draws floor tiles in 6 m
 ##             patches, one draw a patch, so a patch is only lit by the lamps that reach it
 ##   "paint":  shader settings every piece shares (shaders/paint.gdshader); a piece's own win
+##   "kit":    the folder under assets/models the pieces come from ("pews" when left out)
+##   "bands":  on a piece or a light: the only looks of the place that show it (set_band; the lair's three)
 ##   "lights": [{"kind": "moon|spot|glow", "at": [..], "to": [..], "color", "energy", "range", "angle",
 ##             "shadow": true}]; "lamps": false on LOW graphics drops the glows and every shadow
 
 const Paint = preload("res://scripts/paint.gd")
-const KIT := "res://assets/models/pews/"
+const MODELS := "res://assets/models/"
 
 var cfg: Dictionary
+var _by_band: Array[Array] = []        # [node, [bands it shows in]]
 var solids: Array[AABB] = []           # where the painted pieces stand (tests read it)
 
 
 func build(id: String, low: bool) -> void:
 	name = "PaintedRoom"
 	cfg = JSON.parse_string(FileAccess.get_file_as_string("res://data/rooms/%s.json" % id))
+	var kit := MODELS + str(cfg.get("kit", "pews")) + "/"
 	for p: Dictionary in cfg.pieces:
 		var look: Dictionary = cfg.paint.duplicate()
 		look.merge(p.get("paint", {}), true)
 		var mat: ShaderMaterial
 		if p.has("chunk"):
-			_patches(p, look)
+			_patches(p, look, kit)
 			continue
 		for a: Array in p.at:
-			var mi := Paint.mesh_of(KIT + str(p.mesh) + ".glb")
+			var mi := Paint.mesh_of(kit + str(p.mesh) + ".glb")
 			if mat == null:
 				mat = Paint.material(mi.mesh, look)
 			mi.material_override = mat
@@ -43,14 +47,25 @@ func build(id: String, low: bool) -> void:
 			mi.name = str(p.mesh).to_pascal_case()
 			add_child(mi, true)
 			solids.append(mi.transform * mi.get_aabb())
+			if p.has("bands"):
+				_by_band.append([mi, p.bands])
 	for l: Dictionary in cfg.lights:
 		if low and l.kind == "glow":
 			continue
-		add_child(_light(l, low), true)
+		var lamp := _light(l, low)
+		add_child(lamp, true)
+		if l.has("bands"):
+			_by_band.append([lamp, l.bands])
 
 
-func _patches(p: Dictionary, look: Dictionary) -> void:
-	var src := Paint.mesh_of(KIT + str(p.mesh) + ".glb")
+## Shows the pieces and lights of one look, hides the others'.
+func set_band(b: int) -> void:
+	for pair in _by_band:
+		pair[0].visible = pair[1].any(func(k): return int(k) == b)
+
+
+func _patches(p: Dictionary, look: Dictionary, kit: String) -> void:
+	var src := Paint.mesh_of(kit + str(p.mesh) + ".glb")
 	var mat := Paint.material(src.mesh, look)
 	var size := float(p.chunk)
 	var spots := {}
@@ -108,7 +123,7 @@ func _light(l: Dictionary, low: bool) -> Light3D:
 
 
 ## One painted model on its own (a pickup, a weapon), lit like the room it's in.
-static func piece(mesh: String, look: Dictionary = {}) -> MeshInstance3D:
-	var mi := Paint.mesh_of(KIT + mesh + ".glb")
+static func piece(mesh: String, look: Dictionary = {}, kit := "pews") -> MeshInstance3D:
+	var mi := Paint.mesh_of(MODELS + kit + "/" + mesh + ".glb")
 	mi.material_override = Paint.material(mi.mesh, look)
 	return mi

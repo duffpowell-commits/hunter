@@ -1,7 +1,7 @@
 extends SceneTree
 ## Stills of a place in the real game, through the game's own camera and buttons.
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1560x720 \
-##     --fixed-fps 60 --script tools/render_place.gd -- OUT_DIR PLACE x,z[,heading];x,z;... [hud|nohud] [low]
+##     --fixed-fps 60 --script tools/render_place.gd -- OUT_DIR PLACE x,z[,heading];x,z;... [hud|nohud] [low|high] [corruption] [full]
 ## PLACE = where the run save is (pews, lair, casino, quarry...). Prints triangles and draw calls.
 
 
@@ -18,6 +18,13 @@ func _run() -> void:
 	root.get_node("Profile").reset()
 	if a.size() > 5:
 		root.get_node("Profile").data.corruption = int(a[5])
+	if a.size() > 6 and a[6] == "full":              # the lair with everything in it
+		var d: Dictionary = root.get_node("Profile").data
+		d.wall = ["vesper", "gus", "rook", "ines", "hollis", ""]
+		d.parts = 30
+		d.equipped = ["vesper", "gus"]
+		d.traps = ["glass_trap", "", "glass_trap"]
+		d.furfur = "caged"
 	root.get_node("Settings").values["low_graphics"] = a.size() > 4 and a[4] == "low"
 	preload("res://scripts/quality.gd").restore(self)
 	root.msaa_3d = Viewport.MSAA_2X
