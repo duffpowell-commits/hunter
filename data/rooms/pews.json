@@ -4,7 +4,7 @@
  "ambient": "3a4152",
  "glow": 0.45,
  "paint": {
-  "amb": 0.13,
+  "amb": 0.26,
   "amb_up": "8fa0c4",
   "amb_dn": "08080a"
  },
@@ -118,7 +118,7 @@
    "shadow": true
   },
   {
-   "mesh": "wall", "paint": {"amb": 0.45},
+   "mesh": "wall", "paint": {"amb": 1.1, "gain": 1.25},
    "at": [
     [-12, 0, 3.5, 90],
     [-12, 0, 7, 90],
@@ -129,7 +129,7 @@
    ]
   },
   {
-   "mesh": "wallb", "paint": {"amb": 0.45},
+   "mesh": "wallb", "paint": {"amb": 1.1, "gain": 1.25},
    "at": [
     [-12, 0, -10.5, 90],
     [-12, 0, -7, 90],
@@ -148,7 +148,7 @@
    ]
   },
   {
-   "mesh": "wallc", "paint": {"amb": 0.45},
+   "mesh": "wallc", "paint": {"amb": 1.1, "gain": 1.25},
    "at": [
     [0, 0, -12]
    ]
@@ -265,7 +265,7 @@
    "at": [-3.4, 7, 3.4],
    "to": [0, 0, 0],
    "color": "8ea6d8",
-   "energy": 0.55,
+   "energy": 0.75,
    "shadow": true
   },
   {
