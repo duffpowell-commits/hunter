@@ -270,7 +270,7 @@ func _pews_checks() -> void:
 		return
 	await _frames(25)
 	arena.rig.cam.make_current()
-	_check(arena.dummy.name == "Vesper" and arena.get_node_or_null("Pews/Altar") != null
+	_check(arena.dummy.name == "Vesper" and arena.get_node_or_null("PaintedRoom/Altar") != null
 		and arena._foes.size() == 2, "PEWS MAP PASS (church altar, Vesper, Zealot and Choir)")
 	# Nov 26 (8.5 pass): the first stretch is safe and the first prompt is up.
 	_check(not arena._foes[0].aggro and not arena._foes[1].aggro and arena._foes[0].actor.move_input == Vector2.ZERO

@@ -118,7 +118,7 @@
    "shadow": true
   },
   {
-   "mesh": "wall",
+   "mesh": "wall", "paint": {"amb": 0.45},
    "at": [
     [-12, 0, 3.5, 90],
     [-12, 0, 7, 90],
@@ -129,7 +129,7 @@
    ]
   },
   {
-   "mesh": "wallb",
+   "mesh": "wallb", "paint": {"amb": 0.45},
    "at": [
     [-12, 0, -10.5, 90],
     [-12, 0, -7, 90],
@@ -148,7 +148,7 @@
    ]
   },
   {
-   "mesh": "wallc",
+   "mesh": "wallc", "paint": {"amb": 0.45},
    "at": [
     [0, 0, -12]
    ]
@@ -274,9 +274,9 @@
    "at": [1.5, 6.4, 7.4],
    "to": [0, 0, 4.6],
    "color": "ffe0b8",
-   "energy": 5.0,
+   "energy": 9.0,
    "range": 11,
-   "angle": 30,
+   "angle": 40,
    "shadow": true,
    "bias": 0.12,
    "normal_bias": 3.0

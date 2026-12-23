@@ -19,6 +19,8 @@ func _run() -> void:
 	if a.size() > 5:
 		root.get_node("Profile").data.corruption = int(a[5])
 	root.get_node("Settings").values["low_graphics"] = a.size() > 4 and a[4] == "low"
+	preload("res://scripts/quality.gd").restore(self)
+	root.msaa_3d = Viewport.MSAA_2X
 	save.clear()
 	save.write({"where": a[1]})
 	var g: Control = load("res://scenes/game.tscn").instantiate()

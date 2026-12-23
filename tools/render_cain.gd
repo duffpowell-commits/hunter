@@ -12,7 +12,9 @@ const MOVES := {                       # name -> [what to do, frames to run, fra
 	"launcher": [60, [10, 24, 44]], "slash_a": [40, [8, 18, 30]], "slash_b": [40, [8, 18, 30]],
 	"slash_c": [40, [8, 18, 30]], "dodge": [60, [8, 18, 28, 44]], "jump": [50, [8, 22, 40]],
 	"hit_chest": [20, [6, 12]], "hit_head": [20, [6, 12]], "knockback": [150, [10, 26, 60, 100, 130]],
-	"guard": [40, [30]], "takedown": [80, [8, 24, 44, 70]], "finisher": [80, [8, 20, 40, 70]], "silent": [80, [8, 24, 44, 70]], "pipe": [50, [8, 20, 40]], "death": [150, [10, 30, 60, 140]], "death_low": [120, [10, 30, 60, 110]],
+	"guard": [40, [30]], "takedown": [80, [8, 24, 44, 70]], "finisher": [80, [8, 20, 40, 70]], "silent": [80, [8, 24, 44, 70]], "pipe": [50, [8, 20, 40]],
+	"foe_swing": [60, [10, 30, 44]], "foe_dies": [150, [20, 60, 140]], "choir_swing": [60, [10, 30, 44]], "choir_dies": [150, [20, 60, 140]],
+	"flock": [30, [20]], "death": [150, [10, 30, 60, 140]], "death_low": [120, [10, 30, 60, 110]],
 }
 
 
@@ -46,7 +48,7 @@ func _run() -> void:
 		paused = false
 		var ar: Node = g.arena
 		ar.hero_body.wear(form)
-		var h: Node = ar.hero
+		var h: Node3D = ar.hero
 		h.global_position = Vector3(0, 0.02, 3.4)
 		h.heading = 0.5
 		h.model.rotation.y = 0.5
@@ -87,6 +89,24 @@ func _run() -> void:
 					ar.combat._combo_t = 1.0
 					print("SPEND ", ar.combo_move())
 					ar.combo_action()
+			"foe_swing", "foe_dies", "choir_swing", "choir_dies":
+				var who: Node = ar._foes[0 if mv.begins_with("foe") else 1].actor
+				h.visible = false
+				who.global_position = h.global_position
+				who.heading = 0.4
+				who.model.rotation.y = 0.4
+				if mv.ends_with("swing"):
+					who.act("enemy_swing", 0.4)
+				else:
+					who.die(Vector3(0, 2, 5))
+				h.global_position += Vector3(0, 0, 3.5)
+				h = who
+			"flock":
+				ar._boss_move = "flock"
+				ar.encounter_started = true
+				ar._execute_boss_move()
+				h.visible = false
+				h = ar.dummy
 			"pipe":
 				ar._pickup.global_position = h.global_position
 				await process_frame
