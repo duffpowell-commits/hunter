@@ -78,9 +78,10 @@ All names and lines below are original drafts. Writing I draft is reviewed by To
 1. **Cain's look.** Settled by Duff, Dec 21: the man in the style guide (tall, lean, dark brown curls,
    grey T-shirt, loose dark jeans, dark leather jacket cut at the thigh). He passes as human.
    He looks like the demon in "Big moments only" (Duff, Dec 23): human in the hunts, demon in key
-   scenes that still have to be built. Corruption never changes how he looks. Still open: which
-   scenes. The stand-in body stays until the new hand-built Cain lands through the art pass. #43's
-   Cain wears the old bomber, so it is not that model.
+   scenes that still have to be built. In those scenes stress breaks his disguise, and the story
+   wears it down as it goes (docs/style-guide.md). Corruption never changes how he looks. Still
+   open: which scenes. The stand-in body stays until the new hand-built Cain lands through the art
+   pass. #43's Cain wears the old bomber, so it is not that model.
 2. **Cain's day life.** Default: he is a **skip tracer for a collections agency**: by day he finds
    people who owe money. It explains why he is good at stalking, it fits the debt theme, and the
    agency turns out to be a Price & Partners client, which is how targets reach him. It appears as
@@ -144,11 +145,11 @@ the seeded bot clears both in both orders; one autoplay PASS line per realm.
 
 **M8. Thin run, part two: Nursery, Price & Partners, credits.**
 Nursery and Hollis at the same thin level (lullaby hazard). Price & Partners: one floor, Price with
-three phases, "objection" voiding specials, fine-print zones, one loophole counter. One ending card
-chosen by the player's choices, then a credits roll (names no AI tools, matching the studio's other games).
+three phases, "objection" voiding specials, fine-print zones, one loophole counter. One of the
+three main ending cards, chosen by the player's choices, then a credits roll (names no AI tools, matching the studio's other games).
 Done when: `tools/fullrun.sh --seed N` goes **new game to credits** for three seeds, each
-deterministic; a test covers each ending; the web export loads to the title in headless
-Chromium; the Android export builds. **This is the first point the game is completable.**
+deterministic; a test covers each of the three main ending cards (the hidden one is M12); the web
+export loads to the title in headless Chromium; the Android export builds. **This is the first point the game is completable.**
 
 **M9. Realm depth.**
 Second enemy type per realm, full hazards, searchable props and realm loot, one weapon per realm with
@@ -172,8 +173,9 @@ that the Price fight's available loopholes match the clauses found; the bot reac
 every story flag set.
 
 **M12. Endings.**
-The three main endings with their own final scenes and marks on Cain, the hidden Furfur ending, the
-choices that lead to each one, corruption-lowering choices,
+The three main endings with their own final scenes, the hidden Furfur ending with its own, a mark on
+Cain for each of the four (still to be designed), the choices that lead to each of the four,
+corruption-lowering choices,
 ERASE EVERYTHING, second-run handling.
 Done when: the bot reaches each of the four endings from a seed plus a choice script; a test that
 no choice sequence leaves the game without an ending.
