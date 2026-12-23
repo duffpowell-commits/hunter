@@ -161,6 +161,7 @@ func _spawn_foe(label: String, at: Vector3, tint: Color, hp_value: float) -> voi
 	actor.can_climb = false
 	actor.can_vault = false
 	add_child(actor)
+	PaintedBody.dress(actor, label.to_lower())
 	var warning := Label3D.new()
 	warning.text = "!"
 	warning.font_size = 110
@@ -172,15 +173,16 @@ func _spawn_foe(label: String, at: Vector3, tint: Color, hp_value: float) -> voi
 	warning.visible = false
 	actor.add_child(warning)
 	if label == "Choir":
-		var aura := MeshInstance3D.new()
-		var ring := CylinderMesh.new()
-		ring.top_radius = 1.15
-		ring.bottom_radius = 1.15
-		ring.height = 0.025
-		ring.radial_segments = 24
+		var aura := MeshInstance3D.new()       # candlelight round the singer: stay out of it
+		var ring := QuadMesh.new()
+		ring.size = Vector2(2.7, 2.7)
+		ring.orientation = PlaneMesh.FACE_Y
 		aura.mesh = ring
-		aura.material_override = _toon(Color("74658f"), false)
-		aura.position.y = 0.04
+		var glow := ShaderMaterial.new()
+		glow.shader = preload("res://shaders/floor_glow.gdshader")
+		aura.material_override = glow
+		aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		aura.position.y = 0.05
 		actor.add_child(aura)
 	var bar := hp_bar(actor, 2.0, 0.9)
 	_foes.append({"actor": actor, "warn": warning, "hp": hp_value, "max_hp": hp_value, "bar": bar,

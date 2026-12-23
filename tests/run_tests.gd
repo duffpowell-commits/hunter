@@ -1307,8 +1307,12 @@ func test_pews_dead_minions_stay_dead_and_vesper_is_tinted() -> void:
 	var a = PewsArena.new()
 	root.add_child(a)
 	await process_frame
-	var albedo: Color = a.dummy._mats[0].get_shader_parameter("albedo")
-	check(albedo.is_equal_approx(Color("8b718f")), "Vesper's material carries his own tint")
+	var painted: Node = a.dummy.skeleton.get_node_or_null("PaintedBody")
+	if painted != null:
+		check(painted.who == "vesper", "Vesper wears his own body")
+	else:                                  # his model isn't in the repo yet: the mannequin, in his colour
+		var albedo: Color = a.dummy._mats[0].get_shader_parameter("albedo")
+		check(albedo.is_equal_approx(Color("8b718f")), "Vesper's material carries his own tint")
 	a._foes[0].dead = true
 	var state: Dictionary = a.save_state()
 	check(state.get("dead_foes", []) == ["Zealot"], "checkpoint records the dead Zealot")
@@ -1337,7 +1341,7 @@ func test_pews_arena_starts_in_the_church() -> void:
 	await process_frame
 	check(arena.dummy.name == "Vesper", "Pews arena loads Vesper instead of the training dummy")
 	check(arena.rules != null and arena.rules.boss_phase == 1, "Pews arena owns a fresh two-phase boss encounter")
-	check(arena.get_node_or_null("Pews/Altar") != null, "Pews arena builds the church altar")
+	check(arena.get_node_or_null("PaintedRoom/Altar") != null, "Pews arena builds the church altar")
 	arena.queue_free()
 	await process_frame
 
@@ -2380,7 +2384,7 @@ func test_cain_wears_his_own_body() -> void:
 		var shown: Vector3 = probe.at[arm][0]
 		check(shown.distance_to(Vector3(want[0], want[1], want[2])) < 0.001, "%s: his own forearm (%.3f m)" % [form, shown.length()])
 		check(absf(sk.get_bone_pose_position(arm).length() - float(want[1])) > 0.03, "%s: the stored pose keeps the clip's length" % form)
-		check(is_equal_approx(probe.at[0][1].y, float(a.hero_body.cfg.forms[form].scale)), "%s: size" % form)
+		check(is_equal_approx(probe.at[0][1].y, float(a.hero_body.forms[form].scale)), "%s: size" % form)
 		var drawn := 0
 		for m in a.hero.model.find_children("*", "MeshInstance3D", true, false):
 			if (m as MeshInstance3D).visible:
@@ -2398,6 +2402,29 @@ func test_cain_wears_his_own_body() -> void:
 	last.realm_id = "price"
 	check(last.hero_form("demon") == "human", "the last fight: he is human again")
 	last.free()
+
+
+## The painted church stands exactly where the unseen solids are: nothing invisible to bump into, and
+## nothing knee-high or taller that you can walk through (Dec 23, 2026).
+func test_painted_pews_match_their_solids() -> void:
+	var a = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(a)
+	await process_frame
+	var room: Node = a.get_node("PaintedRoom")
+	var tall: Array = room.solids.filter(func(b): return b.end.y > 0.6 and b.position.y < 0.5)
+	check(tall.size() >= 30, "%d tall painted pieces" % tall.size())
+	for solid: AABB in a.obstacles:
+		if solid.position.y > 0.5:
+			continue                       # a pew's back, the cross: over a base already checked
+		var c := solid.get_center()
+		check(tall.any(func(b: AABB): return b.grow(0.35).has_point(Vector3(c.x, 0.3, c.z))), "something stands on the solid at %.1f, %.1f" % [c.x, c.z])
+	for b: AABB in tall:
+		var c2 := b.get_center()
+		check(a.obstacles.any(func(o: AABB): return o.position.y < 0.5 and o.grow(0.35).intersects(b)), "the piece at %.1f, %.1f stops you" % [c2.x, c2.z])
+	for m in a.find_children("*", "MeshInstance3D", true, false):
+		if m.is_visible_in_tree() and m.get_parent() is StaticBody3D:
+			check(false, "a blockout box still shows (%s)" % m.get_path())
+	a.free()
 
 
 ## Once a hunt the fox yips at an unaware enemy nearby; in the lair it greets Cain at the door and

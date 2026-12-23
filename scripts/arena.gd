@@ -13,7 +13,10 @@ signal hero_died
 signal weapon_changed(id: String, durability: int)
 
 const Character3D = preload("res://scripts/character3d.gd")
-const CainBody = preload("res://scripts/cain_body.gd")
+const PaintedBody = preload("res://scripts/painted_body.gd")
+const PaintedRoom = preload("res://scripts/painted_room.gd")
+## Things you can pick up sit a little brighter than the room, so they read as yours to take.
+const PROP_PAINT := {"amb": 0.75, "amb_up": "d8c8a8", "amb_dn": "4a3a28", "rim": 0.9, "rim_color": "f3d9a4"}
 const CameraRig = preload("res://scripts/camera_rig.gd")
 const Combat = preload("res://scripts/combat.gd")
 const GameData = preload("res://scripts/game_data.gd")
@@ -76,7 +79,7 @@ var enemy: Dictionary
 var weapon_data: Dictionary
 var combat: Combat
 var hero: Character3D
-var hero_body: CainBody                # Cain himself, on the hero's skeleton (looks only)
+var hero_body: PaintedBody             # Cain himself, on the hero's skeleton (looks only)
 var dummy: Character3D
 var rig: CameraRig
 var stick := Vector2.ZERO              # game.gd sets this from the virtual stick
@@ -160,9 +163,7 @@ func _ready() -> void:
 	hero.can_swim = false
 	hero.extra_actions = clips
 	add_child(hero)
-	hero_body = CainBody.new()
-	hero_body.setup(hero, GameData.load_json("cain"))
-	hero_body.wear("human")
+	hero_body = PaintedBody.dress(hero, "cain")
 	dummy = Character3D.new()
 	dummy.name = "Dummy"
 	dummy.tint = GameData.color(enemy.tint)
@@ -239,6 +240,7 @@ func _build_world() -> void:
 		cm.radial_segments = 16
 		splat.mesh = cm
 		splat.material_override = _toon(Color("6e1212"), false)          # dried blood: darker than #B01818 so characters read first
+		splat.visible = not unseen
 		splat.position = b[0] + Vector3(0, 0.005, 0)
 		splat.scale = Vector3(1.0, 1.0, 0.7)
 		add_child(splat)
@@ -256,8 +258,12 @@ func _toon(c: Color, outline := true) -> ShaderMaterial:
 	return m
 
 
+var unseen := false                    # true while a painted place lays its solids: felt, not drawn
+
+
 func _box(a: Vector3, b: Vector3, c: Color, solid := true) -> Node3D:
 	var mi := MeshInstance3D.new()
+	mi.visible = not unseen
 	var bm := BoxMesh.new()
 	bm.size = (b - a).abs()
 	mi.mesh = bm
@@ -281,6 +287,8 @@ func _box(a: Vector3, b: Vector3, c: Color, solid := true) -> Node3D:
 
 func _pipe_mesh(id: String) -> MeshInstance3D:
 	var w: Dictionary = weapon_data[id]
+	if w.has("mesh"):
+		return PaintedRoom.piece(str(w.mesh), PROP_PAINT)
 	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.035

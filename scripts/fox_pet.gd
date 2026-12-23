@@ -16,6 +16,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const LairRules = preload("res://scripts/lair_rules.gd")
 const Character3D = preload("res://scripts/character3d.gd")
 const MODEL := preload("res://assets/pets/fox.glb")
+const Paint = preload("res://scripts/paint.gd")
 const INK := preload("res://assets/pets/fox_ink.png")
 const EYE_COLOR := Color(1.0, 0.45, 0.08)
 ## Forehead point in the model's own units (cm), found from a render (docs/renders/flow_fox_*.png).
@@ -53,10 +54,17 @@ func _ready() -> void:
 	model = MODEL.instantiate()
 	add_child(model)
 	model.scale = Vector3.ONE * float(cfg().scale)
-	var mats: Array[ShaderMaterial] = Character3D.apply_toon(model, Color.WHITE, float(cfg().rim), float(cfg().outline_px))
-	for m in mats:
-		m.set_shader_parameter("albedo", Color.WHITE)
-		m.set_shader_parameter("albedo_tex", INK)
+	# Painted like everyone else. His model came without normals, so the old rim light covered all of
+	# him: that is why a soot-black fox was orange in every hunt. Work them out once, here.
+	var coat := Paint.plain(INK, cfg().paint)
+	coat.set_shader_parameter("rim", float(cfg().rim))
+	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var st := SurfaceTool.new()
+		st.create_from(m.mesh, 0)
+		st.generate_normals()
+		m.mesh = st.commit()
+		m.material_override = coat
+		m.layers = 1 | 2
 	anim = model.find_children("*", "AnimationPlayer", true, false)[0]
 	for n in ["Survey", "Walk", "Run"]:
 		anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR

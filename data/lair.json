@@ -119,7 +119,7 @@
     "revive_hp_fraction": 0.5,
     "revive_delay": 1.2
   },
-  "_why_corruption": "BUILD_SPEC: three lair looks, 0-33, 34-66, 67-100. band_at holds the lowest value of looks 2 and 3. Each look: room light, floor, ink veins, blood candles; form = which of Cain's bodies he wears (data/cain.json).",
+  "_why_corruption": "BUILD_SPEC: three lair looks, 0-33, 34-66, 67-100. band_at holds the lowest value of looks 2 and 3. Each look: room light, floor, ink veins, blood candles; form = which of Cain's bodies he wears (data/people.json).",
   "corruption": {
     "band_at": [
       34,

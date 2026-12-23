@@ -3,11 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chyyifrw0j5if"
-path.s3tc="res://.godot/imported/cain_horns_color.jpg-b04d37127b328328ebd67ed983ee4146.s3tc.ctex"
-path.etc2="res://.godot/imported/cain_horns_color.jpg-b04d37127b328328ebd67ed983ee4146.etc2.ctex"
+path="res://.godot/imported/cain_horns_color.jpg-b04d37127b328328ebd67ed983ee4146.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "84bf9ceeeab07d5b5b82b598681f5105"
@@ -16,16 +14,16 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/cain/cain_horns_color.jpg"
-dest_files=["res://.godot/imported/cain_horns_color.jpg-b04d37127b328328ebd67ed983ee4146.s3tc.ctex", "res://.godot/imported/cain_horns_color.jpg-b04d37127b328328ebd67ed983ee4146.etc2.ctex"]
+dest_files=["res://.godot/imported/cain_horns_color.jpg-b04d37127b328328ebd67ed983ee4146.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=4
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
-compress/rdo_quality_loss=0.0
+compress/rdo_quality_loss=2.0
 compress/hdr_compression=1
 compress/normal_map=2
 compress/channel_pack=0

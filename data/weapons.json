@@ -1,6 +1,7 @@
 {
   "_why": "Hunter M1 (Nov 21, 2026): improvised weapons are data (docs/BUILD_SPEC.md: 3-5 durability, each hit costs 1 (Nov 26 free-flow pass: pipe raised to 8 so a weapon lasts most of a fight); at 0 the next hit breaks it for x2.5 damage and a big knockback).",
   "pipe": {
+    "mesh": "pipe",
     "name": "PIPE",
     "durability": 8,
     "damage_bonus": 4,

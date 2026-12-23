@@ -15,6 +15,8 @@ KayKit sources (not shipped, `kaykit_src/` has `.gdignore`):
 | `../anim/kaykit_ual.res` | The 76 clips above, retargeted Rig_Medium -> this skeleton by `tools/retarget_kaykit.gd`; loaded as clip library `kaykit/` | CC0 |
 | `../anim/cain_moves.res` | Nine clips baked from the packs above by `tools/bake_cain_moves.gd` (guard, hook, knockdown, get-up, dash, block x3, kick); library `cain/` | CC0 sources |
 
-| `cain/cain_{human,horns,demon}.glb` + their `_color`, `_n`, `_mask` textures | Cain, three forms, sculpted and painted by hand in code by Claude for this game from Duff's own pictures and the approved Dec 2 sheet (no image-to-3D service). On this skeleton, with his own bone lengths (`data/cain.json`). Duff OK'd him for this public repo on Dec 23, 2026 | 3 Eyed Fox Studios, not CC0 |
+| `cain/cain_{human,horns,demon}.glb` + their `_color`, `_n`, `_mask` textures | Cain, three forms, sculpted and painted by hand in code by Claude for this game from Duff's own pictures and the approved Dec 2 sheet (no image-to-3D service). On this skeleton, with his own bone lengths (`data/people.json`). Duff OK'd him for this public repo on Dec 23, 2026 | 3 Eyed Fox Studios, not CC0 |
+| `people/zealot.glb`, `people/choir.glb` + textures | The Pews' congregation, built and painted by hand in code by Claude for this game, on the same skeleton and bone lengths | 3 Eyed Fox Studios, not CC0 |
+| `pews/*.glb` + textures | The painted church: floor, walls, pews, altar, piers, candles, pickups, the pipe. Built and painted by hand in code by Claude for this game | 3 Eyed Fox Studios, not CC0 |
 
 List every new model or clip pack here.

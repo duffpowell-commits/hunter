@@ -1,17 +1,20 @@
 extends SkeletonModifier3D
-## Cain's own body on the shared skeleton (Dec 23, 2026): hides the mannequin, shows one of his
-## painted forms (data/cain.json) and, after every pose, puts his bone lengths back and opens his
-## fingers when he isn't making a fist. Why the lengths: the shared clips carry the mannequin's bone
-## positions, and his arms and neck are shorter. Looks only: the rules read positions, clocks and
-## root motion, and none of those pass through here.
+## A painted person on the shared skeleton (Dec 23, 2026): hides the mannequin, shows one of their
+## forms (data/people.json) and, after every pose, puts their bone lengths back and opens their
+## fingers when they aren't making a fist. Why the lengths: the shared clips carry the mannequin's bone
+## positions, and the painted people's arms and necks are shorter. Looks only: the rules read
+## positions, clocks and root motion, and none of those pass through here.
 ##
-##   hero.add_body(CainBody.new())     # after the hero is in the tree
+##   PaintedBody.dress(character, "cain", "human")   # after the character is in the tree
 ##   body.wear("human" / "horns" / "demon")
 
 const Paint = preload("res://scripts/paint.gd")
-const RUNNING := 2.6                   # m/s: his hands close when he runs
+const GameData = preload("res://scripts/game_data.gd")
+const RUNNING := 2.6                   # m/s: hands close at a run
 
 var hero: Node3D                       # the Character3D wearing this body
+var who := ""
+var forms: Dictionary
 var form := ""
 var mesh: MeshInstance3D
 var cfg: Dictionary
@@ -25,10 +28,23 @@ var _scale := 1.0
 var _worn := {}                        # form -> MeshInstance3D, built the first time it's worn
 
 
-func setup(character: Node3D, config: Dictionary) -> void:
-	name = "CainBody"
+## Puts `id` on a character. Null (and the mannequin stays) when they aren't painted yet.
+static func dress(character: Node3D, id: String, first_form := "human") -> Node:
+	var people: Dictionary = GameData.load_json("people")
+	if not people.people.has(id) or not ResourceLoader.exists(str(people.people[id][first_form].mesh)):
+		return null
+	var body: Node = load("res://scripts/painted_body.gd").new()
+	body._setup(character, people, id)
+	body.wear(first_form)
+	return body
+
+
+func _setup(character: Node3D, config: Dictionary, person: String) -> void:
+	name = "PaintedBody"
 	hero = character
+	who = person
 	cfg = config
+	forms = cfg.people[person]
 	var sk: Skeleton3D = hero.skeleton
 	sk.add_child(self)
 	sk.move_child(self, 0)             # before the blend, aim, look and feet, so they work on his real arms and legs
@@ -48,15 +64,15 @@ func setup(character: Node3D, config: Dictionary) -> void:
 	hero.died.connect(_before_ragdoll)
 
 
-## Change form. The hero's flash and rim follow the mesh he wears.
+## Change form. The hit flash follows the mesh they wear.
 func wear(id: String) -> void:
-	if id == form or not cfg.forms.has(id):
+	if id == form or not forms.has(id):
 		return
 	form = id
-	var f: Dictionary = cfg.forms[id]
+	var f: Dictionary = forms[id]
 	if not _worn.has(id):
 		var mi := Paint.mesh_of(str(f.mesh))
-		mi.name = "Cain_" + id
+		mi.name = "%s_%s" % [who, id]
 		get_skeleton().add_child(mi)
 		mi.skeleton = NodePath("..")
 		mi.transform = Transform3D()

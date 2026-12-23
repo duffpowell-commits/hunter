@@ -12,10 +12,33 @@ static func material(mesh: Mesh, look: Dictionary = {}) -> ShaderMaterial:
 		m.set_shader_parameter("color_tex", src.albedo_texture)
 		m.set_shader_parameter("normal_tex", src.normal_texture)
 		m.set_shader_parameter("mask_tex", src.roughness_texture if src.roughness_texture != null else src.metallic_texture)
+	paint_only(m, look)
+	return m
+
+
+## The painted look over one flat colour or a plain colour map (no normal map, no mask map).
+static func plain(tex: Texture2D, look: Dictionary = {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = PAINT
+	if tex != null:
+		m.set_shader_parameter("color_tex", tex)
+	m.set_shader_parameter("mask_tex", _dot(Color(1.0, 0.85, 0.0)))
+	m.set_shader_parameter("normal_tex", _dot(Color(0.5, 0.5, 1.0)))
+	m.set_shader_parameter("normal_strength", 0.0)
+	paint_only(m, look)
+	return m
+
+
+static func _dot(c: Color) -> ImageTexture:
+	var im := Image.create(1, 1, false, Image.FORMAT_RGB8)
+	im.set_pixel(0, 0, c)
+	return ImageTexture.create_from_image(im)
+
+
+static func paint_only(m: ShaderMaterial, look: Dictionary) -> void:
 	for k in look:
 		if not str(k).begins_with("_"):
 			m.set_shader_parameter(k, Color(str(look[k])) if look[k] is String else look[k])
-	return m
 
 
 ## A model file's first mesh and its skin. Kept once loaded: every place has Cain in it, and reading

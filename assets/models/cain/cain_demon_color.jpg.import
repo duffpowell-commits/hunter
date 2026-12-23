@@ -3,11 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxxy7p0khc8jw"
-path.s3tc="res://.godot/imported/cain_demon_color.jpg-0cbbc02c21a9063a51ab227583c8f3ca.s3tc.ctex"
-path.etc2="res://.godot/imported/cain_demon_color.jpg-0cbbc02c21a9063a51ab227583c8f3ca.etc2.ctex"
+path="res://.godot/imported/cain_demon_color.jpg-0cbbc02c21a9063a51ab227583c8f3ca.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "7fb98a8df88fc1069e8064968920a61f"
@@ -16,16 +14,16 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/cain/cain_demon_color.jpg"
-dest_files=["res://.godot/imported/cain_demon_color.jpg-0cbbc02c21a9063a51ab227583c8f3ca.s3tc.ctex", "res://.godot/imported/cain_demon_color.jpg-0cbbc02c21a9063a51ab227583c8f3ca.etc2.ctex"]
+dest_files=["res://.godot/imported/cain_demon_color.jpg-0cbbc02c21a9063a51ab227583c8f3ca.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=4
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
-compress/rdo_quality_loss=0.0
+compress/rdo_quality_loss=2.0
 compress/hdr_compression=1
 compress/normal_map=2
 compress/channel_pack=0
