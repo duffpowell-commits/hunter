@@ -622,6 +622,15 @@ func _lair_checks() -> void:
 	arena.rig.cam.make_current()
 	_check(game.where == "lair" and arena.name == "LairArena" and int(prof.nights) == 1 and int(prof.hunts) == 1,
 		"LAIR PASS (RETURN HOME opens the lair; a night passed, heat now %d)" % int(prof.heat))
+	# First, before the fox: the line is only up for three seconds, and a slow machine (a cloud
+	# session draws in software) can spend all of them on the fox and one screenshot (Dec 23).
+	_check(game.last_voice_kind == "lair" and game.get_node_or_null("VoiceBox") != null,
+		"VOICE LINE PASS (Vesper speaks in the dialogue box on a lair visit)")
+	game.get_node("VoiceBox")._left = 60.0     # hold it for the picture and the tap
+	await _shot("lair_voice_box")
+	await _click_node(game.get_node("VoiceBox"))
+	await _frames(3)
+	_check(game.get_node_or_null("VoiceBox") == null, "VOICE BOX TAP PASS (a tap dismisses the line)")
 	# The fox waits at the lair door and runs to greet Cain (Nov 26).
 	for i in 240:
 		if arena.fox.greeted:
@@ -633,12 +642,6 @@ func _lair_checks() -> void:
 	var Ex = preload("res://scripts/explainer.gd")
 	var explained: Array = Ex.LINES.keys().filter(func(id): return Ex.seen(id))
 	_check(explained.size() >= 2, "EXPLAINER PASS (first changes explained once: %s)" % [explained])
-	_check(game.last_voice_kind == "lair" and game.get_node_or_null("VoiceBox") != null,
-		"VOICE LINE PASS (Vesper speaks in the dialogue box on a lair visit)")
-	await _shot("lair_voice_box")
-	await _click_node(game.get_node("VoiceBox"))
-	await _frames(3)
-	_check(game.get_node_or_null("VoiceBox") == null, "VOICE BOX TAP PASS (a tap dismisses the line)")
 	_check(arena.band == 0 and arena.hero_body.form == "human", "CORRUPTION HOME PASS (corruption %d: look 1 of 3, Cain is himself)" % int(prof.corruption))
 	# The whole room from above for the contact sheet.
 	arena.rig.distance = 17.0

@@ -2419,6 +2419,28 @@ func test_painted_lair_matches_its_solids() -> void:
 	a.free()
 
 
+## Nobody in a hunt is a mannequin any more: every enemy and boss named in the data has a painted model.
+func test_everyone_is_painted() -> void:
+	var people: Dictionary = GameData.load_json("people").people
+	var who := ["cain", "vesper", "zealot", "choir", "gus", "loan_shark", "dealer", "raider", "furfur", "copy"]
+	for id in ["quarry", "ballroom", "nursery", "price"]:
+		var realm := GameData.load_json("realms/" + id)
+		who.append(str(realm.boss.short).to_lower())
+		for foe in realm.foes:
+			who.append(str(foe.kind).to_lower())
+	for id in who:
+		check(people.has(id) and ResourceLoader.exists(str(people[id].human.mesh)), "%s has a painted model" % id)
+	# Price and Vesper pass as human until the fight turns (Duff, Dec 21).
+	var c = preload("res://scripts/character3d.gd").new()
+	root.add_child(c)
+	var body = preload("res://scripts/painted_body.gd").dress(c, "price")
+	var horns: MeshInstance3D = c.skeleton.get_node("price_horns")
+	check(horns.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "Price's horns show in his shadow alone")
+	body.turned = true
+	check(horns.visible and horns.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "and for real once his fight turns")
+	c.free()
+
+
 func test_painted_realms_match_their_solids() -> void:
 	var casino = preload("res://scripts/casino_arena.gd").new()
 	await _painted_matches_solids(casino, 20)
