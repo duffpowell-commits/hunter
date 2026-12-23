@@ -17,7 +17,7 @@ References (docs/art/ink-3d/):
 
 ## Palette
 - Base: ink black #0D0C0C, charcoal #2B2A2E, bone white #EEEAE0, blood red #B01818.
-- Demon accent: orange #FF6A1A, for Cain's glowing cracks and eyes once his disguise slips. Human Cain has none of it.
+- Demon accent: orange #FF6A1A, for Cain's glowing cracks and eyes in the scenes where he shows as the demon. Human Cain has none of it.
 - One accent per realm, used sparingly in a dark room: Pews candle gold #D4A028, Casino red #D21E3C, Quarry ember orange #E8641E, Ballroom violet #7A3CC8, Nursery sick yellow #C8C83C, Price & Partners cold white #DCE6F0.
 - Gameplay colours still go through `UI.key()` with shape cues (colorblind rule).
 
@@ -31,8 +31,9 @@ References (docs/art/ink-3d/):
 - Triangles, everyone else: under ~5k each, as in `docs/BUILD_SPEC.md`.
 - Silhouette first: each boss reads at phone size from its shape alone (Vesper's candle ring once his fight turns, Gus's round belly and coin, Rook's iron mask and bulk, Ines's rapier and gown, Hollis's hunch and insect cloud).
 - Cain: tall, lean and tired, with messy dark brown curls, a grey T-shirt with a ragged hem, loose dark jeans and worn canvas shoes. Over it, a dark, worn leather jacket with a wide notched collar and big lapels, cut at the thigh. No hoodie, and no horns or glowing veins while he passes as human.
-- What changes Cain: stress breaks his disguise for a moment, and the story wears it down for good. Corruption does not change how he looks. His horns show first in his shadow and in reflections.
-- Cain has four forms: human, transition, true demon and emotional break.
+- When Cain looks like the demon: "Big moments only" (Duff, Dec 23). He is human in the hunts, and the demon shows in key scenes that still have to be built. That covers the lair too (Claude's reading). Corruption never changes how he looks.
+- Cain has four forms: human, transition, true demon and emotional break. The last three are for those key scenes. His horns can still show in his shadow and in reflections before then (Claude's reading).
+- Cain is human again for the last fight, and every ending leaves its own mark on him (Duff, Dec 21).
 - Bosses, Duff's picks, Dec 21: "They pass as human until the fight turns", "One small thing gives each one away", "Horns only on Cain and Price".
 - Samael Price (Duff's yes, Dec 23): warm, well dressed and easy to trust. Broad, mid 50s, silver hair with a side part, trimmed beard, camel three-piece suit, dark red tie, briefcase. His horns show only in his shadow.
 - Brother Vesper Lyle (Duff's yes, Dec 23): very old, bald and long-headed, in a bone-white robe with a red hood and stole. No horns. Candle wax runs from his eyes. A ring of real candles lights up behind his head when his fight turns.
@@ -42,4 +43,4 @@ References (docs/art/ink-3d/):
 - 2D, flat, black panels with bone-white text, using `ui.gd` helpers. Voice dialogue boxes show a 2D hand-painted portrait beside the text.
 
 ## Not in the game yet (Dec 23, 2026)
-This is the target. Until the art pass lands, the game still tints Cain and grows his horns by corruption, still draws outlines, and still shows Price's horns all the time.
+This is the target. Until the art pass lands, the game still changes how Cain looks by corruption, still draws outlines, and still shows Price's horns all the time.

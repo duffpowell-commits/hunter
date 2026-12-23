@@ -4,7 +4,8 @@ Status: **APPROVED by Duff on 2026-12-16** ("I approve", in the build session, w
 section 4). Building started the same day with M6; progress is in `docs/HANDOFF.md`. Written by Claude on 2026-12-16 from main at
 `17c9ca2`. Where this file and a locked repo decision disagree, the locked decision wins.
 Art wording updated on 2026-12-23 to Duff's Dec 21 picks ("Yes, update them"): the art line in section 2, item 1 in section 4
-and the placeholder line in section 5. Nothing else changed.
+and the placeholder line in section 5. Same day, two more of his answers: his choices pick the ending ("Yes, change it") and Cain
+looks like the demon in "Big moments only". Those changed items 1, 6 and 7 in section 4, and M8 and M12 in section 5. Nothing else changed.
 
 ## 1. The game in one paragraph
 A top-down 3D action RPG for Android phones (widescreen since Dec 22 2026, touch) with a browser build. You are Cain
@@ -75,9 +76,11 @@ and Furfur's lore.
 All names and lines below are original drafts. Writing I draft is reviewed by Torque or Blitzo.
 
 1. **Cain's look.** Settled by Duff, Dec 21: the man in the style guide (tall, lean, dark brown curls,
-   grey T-shirt, loose dark jeans, dark leather jacket cut at the thigh). He passes as human. Stress
-   and the story change how he looks; corruption does not. The stand-in body stays until the new
-   hand-built Cain lands through the art pass. #43's Cain wears the old bomber, so it is not that model.
+   grey T-shirt, loose dark jeans, dark leather jacket cut at the thigh). He passes as human.
+   He looks like the demon in "Big moments only" (Duff, Dec 23): human in the hunts, demon in key
+   scenes that still have to be built. Corruption never changes how he looks. Still open: which
+   scenes. The stand-in body stays until the new hand-built Cain lands through the art pass. #43's
+   Cain wears the old bomber, so it is not that model.
 2. **Cain's day life.** Default: he is a **skip tracer for a collections agency**: by day he finds
    people who owe money. It explains why he is good at stalking, it fits the debt theme, and the
    agency turns out to be a Price & Partners client, which is how targets reach him. It appears as
@@ -90,13 +93,15 @@ All names and lines below are original drafts. Writing I draft is reviewed by To
    Heat: after each hunt a card is added to her case board (shown in the lair), and what it says
    depends on how loud you were. She cannot be fought or killed. She confronts you once, before
    Price & Partners, with three answers (lie, confess, threaten) that feed the ending.
-6. **Endings.** Default: three bands by corruption, plus one hidden.
-   - 0-33 **PAID IN FULL**: you void the contract with the loopholes, Mom walks free, the voices go quiet.
-   - 34-66 **NEW PARTNER**: Price is gone and you take his chair. Mom is free; other people's contracts are now yours.
-   - 67-100 **THE DEVIL YOU OWE**: you cannot free her; you become her new owner.
+6. **Endings.** Settled by Duff, Dec 21 and 23: his choices pick the ending, with no meter. Cain is
+   human again for the last fight, and every ending leaves its own mark on him. The four endings
+   below stay as drafted. Still open: which choices lead to which ending, and what each mark is.
+   - **PAID IN FULL**: you void the contract with the loopholes, Mom walks free, the voices go quiet.
+   - **NEW PARTNER**: Price is gone and you take his chair. Mom is free; other people's contracts are now yours.
+   - **THE DEVIL YOU OWE**: you cannot free her; you become her new owner.
    - Hidden **KILLING THE UNKILLABLE**: kill Furfur using only what he leaked. It costs VENT and his lore.
 7. **How corruption falls.** Default: only through mercy choices at the end of each grudge quest
-   and with Wren (-5 to -10 each), so a low-corruption ending is earned, never ground out.
+   and with Wren (-5 to -10 each). Corruption no longer picks the ending (item 6).
 8. **Re-hunting and BRUTAL.** Default: re-hunts stay (cash and parts only); BRUTAL's bonus is capped
    at level 3 per voice and its label is corrected to say "voice power", not "voice slot".
 9. **Lair rooms.** Default: keep all rooms open from the start (your earlier pending call).
@@ -140,9 +145,9 @@ the seeded bot clears both in both orders; one autoplay PASS line per realm.
 **M8. Thin run, part two: Nursery, Price & Partners, credits.**
 Nursery and Hollis at the same thin level (lullaby hazard). Price & Partners: one floor, Price with
 three phases, "objection" voiding specials, fine-print zones, one loophole counter. One ending card
-chosen by corruption band, then a credits roll (names no AI tools, matching the studio's other games).
+chosen by the player's choices, then a credits roll (names no AI tools, matching the studio's other games).
 Done when: `tools/fullrun.sh --seed N` goes **new game to credits** for three seeds, each
-deterministic; a test covers each ending band; the web export loads to the title in headless
+deterministic; a test covers each ending; the web export loads to the title in headless
 Chromium; the Android export builds. **This is the first point the game is completable.**
 
 **M9. Realm depth.**
@@ -167,7 +172,8 @@ that the Price fight's available loopholes match the clauses found; the bot reac
 every story flag set.
 
 **M12. Endings.**
-The three bands with their own final scenes, the hidden Furfur ending, corruption-lowering choices,
+The three main endings with their own final scenes and marks on Cain, the hidden Furfur ending, the
+choices that lead to each one, corruption-lowering choices,
 ERASE EVERYTHING, second-run handling.
 Done when: the bot reaches each of the four endings from a seed plus a choice script; a test that
 no choice sequence leaves the game without an ending.
