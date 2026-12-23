@@ -21,6 +21,10 @@ const VERSION := 6
 const CARRY := ["cash", "heat", "parts", "corruption", "inventory", "trophies", "unlocked_voices", "extra_special_slots"]
 var path := "user://run.json"
 var file := SafeFile.new()
+## A cleared run whose old rewards the profile couldn't save yet waits here.
+const LEFT := ".owed"
+## {"carry", "carry_id"}: an old run's rewards the profile hasn't safely saved yet.
+var _owed := {}
 
 
 func exists() -> bool:
@@ -28,7 +32,9 @@ func exists() -> bool:
 
 
 func write(state: Dictionary) -> bool:
+	_hand_over()
 	var data := state.duplicate(true)
+	data.merge(_owed, true)     # not in the profile yet: the run keeps carrying them
 	data["_version"] = VERSION
 	data["_saved_at"] = Time.get_unix_time_from_system()
 	return file.put(path, JSON.stringify(data))
@@ -36,26 +42,60 @@ func write(state: Dictionary) -> bool:
 
 ## The saved state, or {} if there's none (or it's unreadable).
 func read() -> Dictionary:
+	_owed = {}
 	if not exists():
 		return {}
-	var j := JSON.new()
-	if j.parse(FileAccess.get_file_as_string(path)) != OK or typeof(j.data) != TYPE_DICTIONARY:
-		return {}
-	var d := _migrate(j.data)
+	var text := FileAccess.get_file_as_string(path)
+	var d := _parse(text)
 	if d.has("carry"):
-		# Hand an old run's rewards to the profile, then rewrite the run without them so they
-		# can't be absorbed twice.
-		var profile := get_node_or_null("/root/Profile")
-		if profile != null:
-			profile.absorb(d.carry)
-		d.erase("carry")
-		write(d)
+		_owed = _take_carry(d, text)
+		write(d)     # hands them to the profile, then rewrites the run without them
 	return d
 
 
 func clear() -> void:
+	_hand_over()
 	if exists():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		var here := ProjectSettings.globalize_path(path)
+		if not _owed.is_empty() and DirAccess.rename_absolute(here, ProjectSettings.globalize_path(path + LEFT)) == OK:
+			_owed = {}     # a rename needs no room; the next write picks them up from there
+			return
+		DirAccess.remove_absolute(here)
+	_owed = {}
+
+
+func _parse(text: String) -> Dictionary:
+	var j := JSON.new()
+	if j.parse(text) != OK or typeof(j.data) != TYPE_DICTIONARY:
+		return {}
+	return _migrate(j.data)
+
+
+## Lifts an old run's rewards out of d. The id stays the same however often the same old file is read, so the
+## profile can tell a second try from new rewards.
+func _take_carry(d: Dictionary, text: String) -> Dictionary:
+	var owed := {"carry": d.carry, "carry_id": str(d.get("carry_id", text.sha256_text()))}
+	d.erase("carry")
+	d.erase("carry_id")
+	return owed
+
+
+## Two files, so either write can fail alone (Codex, Dec 23). The run lets go of old rewards only once the profile
+## that holds them is safely on the phone, and the profile takes each id once: never lost, never twice.
+func _hand_over() -> void:
+	var left := path + LEFT
+	if not _owed.is_empty() and _give(_owed):
+		_owed = {}
+	if FileAccess.file_exists(left):
+		var text := FileAccess.get_file_as_string(left)
+		var d := _parse(text)
+		if not d.has("carry") or _give(_take_carry(d, text)):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+
+
+func _give(owed: Dictionary) -> bool:
+	var profile := get_node_or_null("/root/Profile")
+	return profile != null and profile.absorb(owed.carry, owed.carry_id)
 
 
 ## Old saves keep loading: bump VERSION and upgrade here when the save format changes.

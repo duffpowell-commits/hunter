@@ -3952,14 +3952,7 @@ func test_a_hunt_saves_itself() -> void:
 ## The save takes the old one's place in one step. With a hunt saving itself every couple of seconds, a kill between
 ## "remove the old" and "put the new" would have lost the run.
 func test_a_failed_save_keeps_the_last_one() -> void:
-	# A stand-in for the phone's storage: "swap" can't put the new file in place, "short" runs out of room halfway
-	# and still answers true, as Godot does, "shut" can't open the file at all.
-	var broken := GDScript.new()
-	broken.source_code = "\n".join(["extends \"res://scripts/safe_file.gd\"", "var fault := \"\"",
-		"func _rename(a: String, b: String) -> Error:", "\treturn ERR_CANT_CREATE if fault == \"swap\" else super(a, b)",
-		"func _write(to: String, text: String) -> bool:", "\tif fault == \"shut\":", "\t\treturn false",
-		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)", ""])
-	check(broken.reload() == OK, "the stand-in compiles")
+	var broken := _faulty_storage()
 	for fault: String in ["swap", "short", "shut"]:
 		var s: Node = load("res://scripts/save_game.gd").new()
 		s.path = "user://test_swap.json"
@@ -3987,6 +3980,72 @@ func test_a_failed_save_keeps_the_last_one() -> void:
 		check(int(p.data.cash) == 70, "%s: the last good profile is still there (%s)" % [fault, p.data.cash])
 		p.reset()
 		p.free()
+
+
+## A stand-in for the phone's storage: "swap" can't put the new file in place, "short" runs out of room halfway
+## and still answers true, as Godot does, "shut" can't open the file at all.
+func _faulty_storage() -> GDScript:
+	var broken := GDScript.new()
+	broken.source_code = "\n".join(["extends \"res://scripts/safe_file.gd\"", "var fault := \"\"",
+		"func _rename(a: String, b: String) -> Error:", "\treturn ERR_CANT_CREATE if fault == \"swap\" else super(a, b)",
+		"func _write(to: String, text: String) -> bool:", "\tif fault == \"shut\":", "\t\treturn false",
+		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)", ""])
+	check(broken.reload() == OK, "the stand-in compiles")
+	return broken
+
+
+## Codex on 6cfcaa5: an old v3 run hands its rewards to the profile, two files, so either write can fail alone.
+## Whatever fails, and whenever the game is closed, they arrive once: never lost, never twice.
+func test_old_rewards_arrive_once_whatever_fails() -> void:
+	var save: Node = root.get_node("Save")
+	var prof := _fresh_profile("test_prof_carry")
+	var broken := _faulty_storage()
+	var save_file = save.file
+	var prof_file = prof.file
+	save.path = "user://test_carry.json"
+	var restart := func() -> void:      # what a closed app leaves: only the two files
+		prof.load_profile()
+		if "_owed" in save:
+			save._owed = {}
+	# which file fails, then what the player does before closing the game
+	for bad_file: String in ["none", "profile", "run", "both"]:
+		for then: String in ["close", "play on", "new game"]:
+			var what := "%s fails, %s" % [bad_file, then]
+			save.file = broken.new()
+			prof.file = broken.new()
+			prof.reset()
+			var f := FileAccess.open(save.path, FileAccess.WRITE)
+			f.store_string(JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"phase": 2,
+				"cash": 10, "parts": 8, "inventory": {"candle": 1}, "trophies": ["vesper"], "extra_special_slots": {"vesper": 1}}}))
+			f.close()
+			if bad_file in ["profile", "both"]:
+				prof.file.fault = "short"
+			if bad_file in ["run", "both"]:
+				save.file.fault = "short"
+			var d: Dictionary = save.read()
+			check(int(d.get("hp", 0)) == 80 and not d.has("carry"), what + ": the run itself still loads")
+			if then == "play on":
+				save.write({"where": "pews", "hp": 55})
+			elif then == "new game":
+				save.clear()
+				check(not save.exists(), what + ": NEW GAME still clears the run")
+			restart.call()
+			save.file.fault = ""
+			prof.file.fault = ""
+			for i in 2:                 # room again: two more launches
+				save.read()
+				save.write({"where": "pews", "hp": 50})
+				restart.call()
+			check(int(prof.data.cash) == 10 and int(prof.data.parts) == 8 and int(prof.data.inventory.get("candle", 0)) == 1
+				and prof.data.trophies == ["vesper"] and int(prof.data.voice_levels.get("vesper", 0)) == 1,
+				"%s: the old rewards are there once (cash %d, parts %d)" % [what, int(prof.data.cash), int(prof.data.parts)])
+			check(not FileAccess.get_file_as_string(save.path).contains("carry"), what + ": and the run stops carrying them")
+			save.clear()
+			check(not FileAccess.file_exists(save.path + ".owed"), what + ": nothing left over")
+	save.file = save_file
+	prof.file = prof_file
+	save.path = "user://run.json"
+	_restore_profile(prof)
 
 
 ## Vig's play of build 137: a brief T-pose on CONTINUE. It was the falling pose, arms out: the hero hadn't touched

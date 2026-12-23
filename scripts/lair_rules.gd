@@ -25,7 +25,9 @@ static func blank() -> Dictionary:
 		"furfur": "none", "furfur_lore": 0, "furfur_talk_night": -1, "clauses_read": 0, "vent_unlocks": 0,
 		# M8 (Dec 16): how many times the credits rolled, and which endings were seen (ids from
 		# data/endings.json). NEW GAME never clears them (Duff: a second run keeps the profile).
-		"runs_finished": 0, "endings": []}
+		"runs_finished": 0, "endings": [],
+		# Dec 23: ids of the old v3 runs whose rewards are in here already (save_game.gd _hand_over).
+		"carried": []}
 
 
 static func gain(p: Dictionary, delta: Dictionary) -> void:

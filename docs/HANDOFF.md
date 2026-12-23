@@ -212,6 +212,9 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-23 Claude (Codex on 6cfcaa5): rewards in a very old run (Save v3) reach the profile once, whichever file fails to
+  save. The run keeps carrying them until the profile is saved, and the profile remembers each old run it took (`carried`).
+  Cleared too early, the old run waits as `run.json.owed`. All in `save_game.gd _hand_over` and `profile.gd absorb`.
 - 2026-12-23 Claude (Codex on b060e02): a phone that runs out of room mid-save no longer loses the last good save. The run and
   the profile both write through `scripts/safe_file.gd` (temp file, read back, one rename). Checking `store_string` isn't
   enough: with files capped at 1 KB it still answered true and both saves were lost. A test's stand-in goes in `file`.

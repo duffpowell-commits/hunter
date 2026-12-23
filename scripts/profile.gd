@@ -52,8 +52,12 @@ func reset() -> void:
 	changed.emit()
 
 
-## Rewards from an old run save (Save v3 "pews" blob). Adds, never replaces.
-func absorb(carry: Dictionary) -> void:
+## Rewards from an old run save (Save v3 "pews" blob). Adds, never replaces, and takes each id once. True only
+## when they're safely on the phone; false means ask again (they aren't added twice).
+func absorb(carry: Dictionary, carry_id: String) -> bool:
+	if carry_id in data.carried:
+		return save()
+	data.carried.append(carry_id)
 	LairRules.gain(data, {"cash": int(carry.get("cash", 0)), "heat": int(carry.get("heat", 0)),
 		"parts": int(carry.get("parts", 0)), "corruption": int(carry.get("corruption", 0))})
 	var inv: Dictionary = carry.get("inventory", {})
@@ -66,7 +70,7 @@ func absorb(carry: Dictionary) -> void:
 	var slots: Dictionary = carry.get("extra_special_slots", {})
 	for v in slots:
 		data.voice_levels[v] = int(data.voice_levels.get(v, 0)) + int(slots[v])
-	save()
+	return save()
 
 
 func _migrate(d: Dictionary) -> Dictionary:
