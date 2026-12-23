@@ -3503,12 +3503,36 @@ func test_place_names_step_aside_for_the_hud() -> void:
 		l.global_position = cam.project_position(Vector2(585, 330), 9.0)
 		g._clear_names()
 		check(l.visible, "%s: %s shows again in the open" % [where, l.text])
+		# The frame "3 HITS" comes up it pushes the weapon count down a row, and a name on that row goes with it.
+		# GitHub's run of 7d9a183 caught CAGE under a count that had moved after the check.
+		g.arena.combat.weapon = "pipe"
+		g.arena.combat.durability = 8
+		_combo(g, 3)
+		await process_frame
+		await process_frame
+		var low: Rect2 = g._ink(g.weapon_label)
+		_combo(g, 0)
+		await process_frame
+		await process_frame
+		check(g._ink(g.weapon_label).position.y < low.position.y - 10.0, "%s: the count sits a row higher without a combo" % where)
+		l.top_level = true
+		l.global_position = cam.project_position(low.end - Vector2(low.size.x / 2.0, 2.0), 9.0)
+		await process_frame
+		check(l.visible, "%s: %s shows below the count" % [where, l.text])
+		_combo(g, 3)
+		await process_frame
+		check(not l.visible or not _drawn(cam, l).intersects(g._ink(g.weapon_label)), "%s: %s is off the count on the very frame it moves" % [where, l.text])
 		check(not g.arena._warn.is_in_group("place_name"), "%s: a boss's warning never hides" % where)
 		v.free()
 	save.clear()
 	save.path = "user://run.json"
 	_restore_profile(prof)
 	root.get_node("Subs").clear()
+
+
+func _combo(g: Control, hits: int) -> void:
+	g.arena.combat.combo = hits
+	g.arena.combat._combo_t = 9.0
 
 
 ## Vig's play of build 134: at huge text CAGE ran over NEXT HUNT and TROPHIES slid under the Trophy Wall

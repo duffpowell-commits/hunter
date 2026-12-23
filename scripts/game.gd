@@ -337,6 +337,8 @@ func _clear_names() -> void:
 	var taken: Array[Rect2] = marks.duplicate()
 	for c in get_children():
 		if c.name == "Readout" or c.name == "Tally":      # HP and money; hits and the weapon count
+			if c is Container:
+				c.notification(Container.NOTIFICATION_SORT_CHILDREN)      # lay it out now, not after this frame's checks
 			for l: Label in c.get_children():
 				if l.text != "" and l.visible:
 					taken.append(_ink(l))
@@ -357,7 +359,7 @@ func _clear_names() -> void:
 		if ring != null:
 			taken.append(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(SwipePad.RING))
 	var names: Array = get_tree().get_nodes_in_group("place_name").filter(func(l: Label3D):
-		return is_ancestor_of(l) and l.get_parent_node_3d().is_visible_in_tree() and not cam.is_position_behind(l.global_position))
+		return is_ancestor_of(l) and l.get_parent().is_visible_in_tree() and not cam.is_position_behind(l.global_position))
 	# Two names on one spot: NEXT HUNT wins, then the one nearer the camera.
 	names.sort_custom(func(a: Label3D, b: Label3D):
 		return a.is_in_group("place_first") if a.is_in_group("place_first") != b.is_in_group("place_first") \
