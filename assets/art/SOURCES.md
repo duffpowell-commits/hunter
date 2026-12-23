@@ -2,4 +2,4 @@
 
 | File | Source | Note |
 |---|---|---|
-| `title_vesper.png` | `docs/art/explore-20261120/vesper-ink-0.png` (our own Nov 20 exploration render, docs/ART_LOG.md) | Green screen keyed out for the title key art (Nov 26, 8.5 pass) |
+| `title_cain.jpg` | Our own render of the full-detail Cain in the painted Pews (`tools/render_title.gd`) | Title picture (Dec 23, 2026; replaces the horned Vesper) |
