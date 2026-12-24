@@ -96,6 +96,7 @@ func _run() -> void:
 	_check(_has_label("THE DEVIL YOU OWE") and vp_w == 1280 and vp_h == 720,
 		"HUNTER PASS (title shows THE DEVIL YOU OWE, base canvas %dx%d)" % [vp_w, vp_h])
 	await _damaged_profile_check(title_scene)
+	await _first_frame_check()
 	await _click("NEW GAME")
 	# Why (Nov 24 review): Game loads in the background with the title still current; that counts as play.
 	var upd: Node = get_node("/root/Updater")
@@ -1972,6 +1973,55 @@ func _tune_checks(ct: Node) -> void:
 		"TUNE PASS (live sliders for hero, camera, feel; saved, shared, reset)")
 
 
+## CONTINUE's very first drawn frame is the settled one (Vig, build 155): the camera is on Cain where the save left him,
+## and nobody's mesh is still in its rest pose, arms out. At rest every bone the renderer holds is an identity.
+func _first_frame_check() -> void:
+	var save: Node = get_node("/root/Save")
+	var was: String = save.path
+	var trained := training_arena
+	training_arena = false
+	save.path = "user://autoplay_first.json"
+	save.write({"where": "pews", "hp": 84, "realm": {"hero_at": [0.0, 0.0, -5.4], "studied": 19.7}})
+	get_node("/root/Loader").go("res://scenes/game.tscn")
+	while get_tree().current_scene == null or get_tree().current_scene.name != "Game":
+		await RenderingServer.frame_pre_draw
+	var game: Node = get_tree().current_scene
+	var stiff := []
+	for who: Node in get_tree().get_nodes_in_group("characters") + [game.arena.fox]:
+		if _at_rest(who):
+			stiff.append(str(who.name))
+	var cam: Camera3D = game.arena.rig.cam
+	var first := cam.global_position
+	var at := cam.unproject_position(game.arena.hero.global_position) / get_viewport().get_visible_rect().size
+	var plate: bool = game.pick_btn.visible
+	await _shot("continue_first_frame")
+	await _frames(20)
+	var moved: float = cam.global_position.distance_to(first)
+	_check(stiff.is_empty() and moved < 0.5 and at.x > 0.3 and at.x < 0.7 and at.y > 0.3 and at.y < 0.8 and not plate,
+		"FIRST FRAME PASS (CONTINUE opens on Cain, everyone posed; the camera then moves %.2f m; stiff: %s)" % [moved, stiff])
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+	await _wait_scene("Title")
+	await _frames(5)
+	save.clear()
+	save.path = was
+	training_arena = trained
+	get_tree().current_scene._build()
+	await _frames(3)
+
+
+func _at_rest(who: Node) -> bool:
+	var bones := 0
+	for m: MeshInstance3D in who.find_children("*", "MeshInstance3D", true, false):
+		var ref := m.get_skin_reference()
+		if ref == null:
+			continue
+		for i in RenderingServer.skeleton_get_bone_count(ref.get_skeleton()):
+			bones += 1
+			if not RenderingServer.skeleton_bone_get_transform(ref.get_skeleton(), i).is_equal_approx(Transform3D.IDENTITY):
+				return false
+	return bones > 0
+
+
 ## A damaged profile, by real taps: LATER keeps it, PROGRESS FILE brings the card back, START FRESH twice sets it aside.
 func _damaged_profile_check(title: Node) -> void:
 	var prof: Node = get_node("/root/Profile")
@@ -1989,6 +2039,7 @@ func _damaged_profile_check(title: Node) -> void:
 	var kept: bool = not prof.save() and FileAccess.get_file_as_string(prof.path) == "{cut off"
 	await _click("PROGRESS FILE")
 	await _click("START FRESH")
+	await _shot("start_fresh_sure")
 	await _click("TAP AGAIN")
 	var aside: bool = FileAccess.get_file_as_string(prof.path + ".damaged") == "{cut off" and prof.save()
 	_check(kept and aside and _find("PROGRESS FILE") == null, "DAMAGED PROGRESS PASS (LATER leaves the file as it is, START FRESH twice sets it aside)")

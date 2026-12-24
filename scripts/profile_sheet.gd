@@ -25,7 +25,7 @@ static func open(parent: Node, on_fixed: Callable) -> VBoxContainer:
 		parent.get_node("/root/Audio").sfx("click")
 		if fresh.text != SURE:
 			fresh.text = SURE
-			status.text = "You'd start with no cash, trophies or voices. The old file is set aside, not erased."
+			status.text = "You'd start with no cash, trophies or voices. The old file is set aside, not erased. A reward still on its way from your last run will arrive."
 			return
 		if not prof.start_fresh():
 			status.text = "That didn't work, and nothing is lost. Your phone may be full. Free some space, then tap again."

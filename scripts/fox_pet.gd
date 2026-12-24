@@ -62,6 +62,8 @@ func _ready() -> void:
 		anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	_build_eye()
 	_play("Survey")
+	anim.advance(0.0)                      # posed on the first frame too (character3d.gd _build_tree)
+	(model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D).notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	var prof := get_node_or_null("/root/Profile")
 	if prof != null:
 		band = LairRules.corruption_band(int(prof.data.corruption), GameData.load_json("lair"))

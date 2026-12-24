@@ -217,6 +217,10 @@ score against 8.5. No one-fix-per-PR loops.
   plays it: `tools/web_save_check.mjs` -> `WEB SAVE PASS`. Never remove a file the game has just written in a browser.
   If emptying fails the file stays and `Save.clear()` says false (Codex on c052784); it's never removed instead. An old run's
   owed rewards are copied to `.owed` in a browser, not renamed. The check runs in its own read-only CI job, `web_save`.
+- 2026-12-23 Claude (Vig's play of build 155): CONTINUE's first drawn frame is the settled one. The camera is on Cain where
+  the save left him (`game.gd` snaps the rig after `restore_state`), and every mesh is posed: `tree.advance(0.0)` only poses
+  the bones, so `character3d.gd` and `fox_pet.gd` also tell the skeleton to update at once. Autoplay: FIRST FRAME PASS.
+  START FRESH's card also says a reward still on its way from the last run will arrive.
 - 2026-12-23 Claude (Vig's play of build 152): a profile file that won't open is never written over. `profile.gd unreadable`
   blocks saves and an old run's rewards wait; the title shows a card (`profile_sheet.gd`): TRY AGAIN, LATER, or START FRESH
   (two taps, sets the file aside as `.damaged`; the new file is written first as `.new`, so a full phone changes nothing;

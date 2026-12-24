@@ -278,7 +278,6 @@ func _spawn_realm_props() -> void:
 		prop.position = item.at
 		prop.set_meta("loot_id", item.id)
 		_loot_nodes.append(prop)
-	_nearest_plate = plate
 
 
 func push_tune() -> void:
@@ -817,6 +816,7 @@ func restore_state(state: Dictionary) -> void:
 	dummy_hp = rules.boss_hp
 	if state.has("hero_at"):
 		hero.position = _v3(state.hero_at)
+		fox.place_behind()
 	if state.has("boss_at") and not boss_defeated:
 		dummy.position = _v3(state.boss_at)
 	if boss_defeated:

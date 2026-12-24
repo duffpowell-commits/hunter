@@ -141,6 +141,7 @@ func _ready() -> void:
 		arena.connect("furfur_line", Callable(self, "furfur_says"))
 	if arena.has_method("restore_state"):
 		arena.call("restore_state", d.get("realm", {}))
+	arena.rig.snap()     # he's where the save left him now: the first frame shows him, not where he was built
 	_build()
 	checkpoint()
 	get_node("/root/Audio").music_layers("music_loop", "music_combat")
