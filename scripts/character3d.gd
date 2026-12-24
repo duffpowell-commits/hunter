@@ -297,7 +297,10 @@ func _build_tree() -> void:
 	tree.set("parameters/state/transition_request", "alive")
 	tree.set("parameters/mode/transition_request", "ground")
 	tree.set("parameters/air/transition_request", "fall")
-	tree.advance(0.0)                      # a pose before the first frame is drawn, not the rest pose
+	# A pose before the first frame is drawn, not the rest pose (arms out). The bones alone aren't enough: the mesh
+	# only follows them at the skeleton's next update, which comes after that frame (Vig, build 155).
+	tree.advance(0.0)
+	skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 
 
 func _build_modifiers() -> void:
