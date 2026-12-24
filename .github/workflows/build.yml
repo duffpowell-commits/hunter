@@ -219,3 +219,30 @@ jobs:
           git add -A
           git commit -qm "Web build ${GITHUB_SHA::7} (#${{ github.run_number }})"
           git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+
+  web_save:
+    # Plays the browser build that was just made and dies in the middle of a save (tools/web_save_check.mjs).
+    # Its own job because it installs an npm package: it can only read the repo, and it holds no secrets.
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: build/web
+      - name: Browser save check
+        run: |
+          npm i --no-save --no-audit --no-fund --ignore-scripts playwright-core@1.66.1
+          timeout 600 node tools/web_save_check.mjs build/web web_save_shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web_save_shots
+          path: web_save_shots
+          if-no-files-found: ignore

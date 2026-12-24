@@ -30,7 +30,7 @@ var _cleared := false
 
 
 func exists() -> bool:
-	return FileAccess.file_exists(path) and not _cleared
+	return SafeFile.there(path) and not _cleared
 
 
 func write(state: Dictionary) -> bool:
@@ -63,19 +63,25 @@ func read() -> Dictionary:
 func clear() -> bool:
 	_hand_over()
 	_cleared = false
-	if not FileAccess.file_exists(path):
-		return true
-	var here := ProjectSettings.globalize_path(path)
 	if _owed.is_empty():
-		_cleared = DirAccess.remove_absolute(here) != OK
+		_cleared = SafeFile.there(path) and not file.drop(path)
 		return not _cleared
+	# Rewards still owed come first, even if the run's own file is empty or gone by now (Codex on 426902a). They're written
+	# from memory, never copied from a file that might read short; put reads them back. A phone with no room for that can
+	# still rename the old file, which needs none, as long as it holds them.
 	var left := path + LEFT
-	if FileAccess.file_exists(left) or DirAccess.rename_absolute(here, ProjectSettings.globalize_path(left)) != OK:
+	var note := JSON.stringify({"_version": VERSION, "carry": _owed.carry, "carry_id": _owed.carry_id})
+	if SafeFile.there(left) or not (file.put(left, note) or _set_aside(left)):
 		push_warning("kept %s: its old rewards aren't saved anywhere else yet" % path)
-		_cleared = true
+		_cleared = SafeFile.there(path)
 		return false
-	_owed = {}     # a rename needs no room; the next write picks them up from there
-	return true
+	_owed = {}     # the next write picks them up from there
+	_cleared = not file.drop(path)     # still here as well: its rewards have one id, so they arrive once
+	return not _cleared
+
+
+func _set_aside(left: String) -> bool:
+	return not file.empties and SafeFile.there(path) and _parse(FileAccess.get_file_as_string(path)).has("carry") and file.move(path, left)
 
 
 func _parse(text: String) -> Dictionary:
@@ -100,11 +106,11 @@ func _hand_over() -> void:
 	var left := path + LEFT
 	if not _owed.is_empty() and _give(_owed):
 		_owed = {}
-	if FileAccess.file_exists(left):
+	if SafeFile.there(left):
 		var text := FileAccess.get_file_as_string(left)
 		var d := _parse(text)
 		if d.has("carry") and _give(_take_carry(d, text)):     # unreadable right now: leave it be
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+			file.drop(left)
 
 
 func _give(owed: Dictionary) -> bool:

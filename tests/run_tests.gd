@@ -3987,14 +3987,16 @@ func test_a_failed_save_keeps_the_last_one() -> void:
 
 
 ## A stand-in for the phone's storage: "swap" can't put the new file in place, "short" runs out of room halfway
-## and still answers true, as Godot does, "shut" can't open the file at all. `skip` renames work before "swap" bites.
+## and still answers true, as Godot does, "shut" can't open the file at all, "stuck" can't end one (empty or remove it). `skip` renames work before "swap" bites.
 func _faulty_storage() -> GDScript:
 	var broken := GDScript.new()
 	broken.source_code = "\n".join(["extends \"res://scripts/safe_file.gd\"", "var fault := \"\"", "var skip := 0",
 		"func _rename(a: String, b: String) -> Error:", "\tif fault == \"swap\":", "\t\tskip -= 1", "\t\tif skip < 0:",
 		"\t\t\treturn ERR_CANT_CREATE", "\treturn super(a, b)",
 		"func _write(to: String, text: String) -> bool:", "\tif fault == \"shut\":", "\t\treturn false",
-		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)", ""])
+		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)",
+		"func _empty(at: String) -> bool:", "\treturn fault != \"stuck\" and super(at)",
+		"func _remove(at: String) -> bool:", "\treturn fault != \"stuck\" and super(at)", ""])
 	check(broken.reload() == OK, "the stand-in compiles")
 	return broken
 
@@ -4283,6 +4285,115 @@ func test_a_leftover_new_file_is_never_the_profile() -> void:
 			check(FileAccess.get_file_as_string(aside) == "an older backup", what + ": the backup isn't touched")
 			check(live == "" or FileAccess.get_file_as_string(prof.path) == live, what + ": nor is the live file")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(aside))
+	_restore_profile(prof)
+
+
+## Wildmade's find (pocket-fight 04a8858): a browser copies changed files a moment later and trips over one that's gone.
+## So there an ended run is emptied, never removed, and an empty file is no run. tools/web_save_check.mjs plays it in CI.
+func test_a_browser_empties_an_ended_run() -> void:
+	var save: Node = root.get_node("Save")
+	var prof := _fresh_profile("test_prof_web")
+	var broken := _faulty_storage()
+	var save_file = save.file
+	var prof_file = prof.file
+	save.path = "user://test_web_run.json"
+	var left: String = save.path + ".owed"
+	var empty := func(at: String) -> bool:
+		return FileAccess.file_exists(at) and FileAccess.get_file_as_bytes(at).is_empty()
+	var file_of := func(at: String, text: String) -> void:
+		var f := FileAccess.open(at, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	var old := JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"cash": 10}})
+	for web in [true, false]:
+		save.file = broken.new()
+		save.file.empties = web
+		prof.file = broken.new()
+		var what := "browser" if web else "phone"
+		save.write({"where": "pews", "hp": 50})
+		check(save.exists(), what + ": a run is saved")
+		check(save.clear(), what + ": clear works")
+		check(empty.call(save.path) == web and FileAccess.file_exists(save.path) == web, what + ": the file is emptied in a browser, removed on a phone")
+		check(not save.exists() and save.read().is_empty(), what + ": and either way there's no run")
+		check(save.clear() and not save.exists(), what + ": clearing twice is fine")
+		# an old run whose rewards the profile can't save yet is moved aside: its place mustn't go missing either
+		file_of.call(save.path, old)
+		prof.file.fault = "short"
+		save.read()
+		check(save.clear() and FileAccess.file_exists(left), what + ": the old run waits aside")
+		check(FileAccess.file_exists(save.path) == web and not save.exists(), what + ": and leaves its place the same way")
+		prof.file.fault = ""
+		save.write({"where": "pews", "hp": 40})
+		check(int(prof.data.cash) == 10 and FileAccess.file_exists(left) == web, what + ": then its rewards arrive")
+		save.write({"where": "pews", "hp": 30})
+		check(int(prof.data.cash) == 10 and int(save.read().get("hp", 0)) == 30, what + ": once")
+		# Codex on c052784: a file that can't be ended stays whole and clear says so, never removed behind the browser's back
+		var before := FileAccess.get_file_as_string(save.path)
+		save.file.fault = "stuck"
+		check(not save.clear() and FileAccess.get_file_as_string(save.path) == before, what + ": a run that can't be ended stays whole, and clear says so")
+		check(not save.exists() and save.read().is_empty(), what + ": the game still treats it as over")
+		check(save.write({"where": "pews", "hp": 20}) and int(save.read().get("hp", 0)) == 20, what + ": and the next run takes its place")
+		# the same with old rewards still owed: whichever step fails, they're in a file and arrive once
+		for fault: String in (["stuck", "short"] if web else ["swap"]):
+			prof.reset()
+			save.file.fault = ""
+			save._owed = {}
+			save._cleared = false
+			file_of.call(left, "")
+			file_of.call(save.path, old)
+			prof.file.fault = "short"
+			save.read()
+			var whole := FileAccess.get_file_as_string(save.path)
+			save.file.fault = fault
+			check(not save.clear() and not save.exists(), "%s, %s: clear says the old run is still here" % [what, fault])
+			check(FileAccess.get_file_as_string(save.path) == whole, "%s, %s: whole" % [what, fault])
+			save.file.fault = ""
+			prof.file.fault = ""
+			for restart in 2:     # closed and opened: only the files are left
+				prof.load_profile()
+				save._owed = {}
+				save._cleared = false
+				save.read()
+				save.write({"where": "pews", "hp": 10})
+			check(int(prof.data.cash) == 10, "%s, %s: its rewards arrive once ($%s)" % [what, fault, prof.data.cash])
+		# Codex on aba55b8 and 426902a: the old file is short, empty or gone when the run ends. What's owed was read whole
+		# before, so it's safe.
+		for gone: String in ["short", "empty", "missing"]:
+			prof.reset()
+			save.file.fault = ""
+			save._owed = {}
+			save._cleared = false
+			file_of.call(left, "")
+			file_of.call(save.path, old)
+			prof.file.fault = "short"
+			save.read()
+			var note := FileAccess.get_file_as_string(save.path)
+			file_of.call(save.path, note.left(note.length() / 2) if gone == "short" else "")
+			if gone == "missing":
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(save.path))
+			save.file.fault = "short"
+			if web or gone != "short":
+				check(not save.clear(), "%s, %s file, no room: clear says the rewards aren't safe yet" % [what, gone])
+				check(not save.exists(), "%s, %s file, no room: and there's no run" % [what, gone])
+			save.file.fault = ""
+			check(save.clear() and not save.exists(), "%s, %s file: with room, the run ends" % [what, gone])
+			prof.file.fault = ""
+			for restart in 2:
+				prof.load_profile()
+				save._owed = {}
+				save._cleared = false
+				save.read()
+				save.write({"where": "pews", "hp": 10})
+			check(int(prof.data.cash) == 10, "%s, %s file: and its rewards still arrive once ($%s)" % [what, gone, prof.data.cash])
+		save.file.empties = false
+		save.clear()
+		prof.reset()
+		for at in [save.path, left]:
+			if FileAccess.file_exists(at):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(at))
+	save.file = save_file
+	prof.file = prof_file
+	save.path = "user://run.json"
 	_restore_profile(prof)
 
 
