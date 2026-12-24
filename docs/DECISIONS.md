@@ -1,5 +1,36 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-23: the whole game painted (Claude; Duff: "Get an art pass on hunter in its own lane please")
+
+**Looks only. No rule, timing, number, collision or save changed.** The look is the one Duff settled on
+Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour used sparingly.
+
+1. *People are skins on the same skeleton.* `scripts/painted_body.gd` + `data/people.json` hide the mannequin
+   and hang a painted mesh on the 65 bones; the pose the rules read isn't touched. Adding someone = a GLB
+   and a few lines of data. `test_everyone_is_painted` fails if a foe in the data has no model.
+2. *Places are data.* `scripts/painted_room.gd` builds `data/rooms/<id>.json`. The old boxes are still there,
+   felt but not drawn (`unseen`), and a test checks that each one has something painted standing on it and
+   that nothing painted looks solid without one.
+3. *Bosses pass as human until the fight turns* (boss phase 2). Vesper's ring of candles and Price's horns
+   show then; before it, Price's horns are in his shadow only. Duff OK'd both models for this repo Dec 23.
+4. *The lair* is a lived-in apartment. The third look is HOLLOW: colder and messier. It was HELLMOUTH, in red;
+   Duff ruled the red out on Dec 21.
+5. *Download size.* Textures of 512 and under are WebP, floors and Cain are Basis Universal
+   (`tools/set_texture_imports.sh` says why, with the numbers).
+6. *Meshy.* Grub, slot machine, roulette table, chandelier and cribs start from Meshy shapes (Duff's credits),
+   cut down and repainted. The Stone Brute was refused there and is hand-built. `assets/models/SOURCES.md`.
+7. *Autoplay* checks the lair's voice line before it waits for the fox: the line is up for three seconds and a
+   software renderer can spend them all watching the fox run.
+
+8. *Cain stays himself* (Duff, Dec 23: "Big moments only"). Corruption changes the lair, never his body. The demon
+   shows when he eats a boss, once the voice sheet closes: he doubles over (`cain_let_it_out.glb`, PR #50), the horns
+   break through, the demon comes out on the clip's roar, the horns go last. About five seconds from first horn to
+   himself. Beats in `data/anim_events.json`, the rest in `data/people.json` `big_moment`; another moment calls
+   `show_demon()` in `scripts/hunt_arena.gd`. The rules don't count it as a move, and walking off ends the clip.
+   Duff said yes to the boss moment on Dec 23 (9:04 PM CT). Any other scene is still to be chosen.
+
+**Still plain:** ending cards, item pictures, buttons, the training dummy, warning rings.
+
 ## 2026-12-22: smoother combat moves (Claude; Duff on the combat film: "Fix all seven")
 
 **Rules did not change.** Every hit time, damage, reach, stun, i-frame, roll and lunge number is as it

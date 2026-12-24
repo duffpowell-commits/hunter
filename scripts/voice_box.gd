@@ -2,7 +2,7 @@ extends PanelContainer
 ## Hunter M3 (Nov 23): the voice dialogue box (BUILD_SPEC Voices): top of the screen, portrait,
 ## name, line; it goes after voice_box.secs (data/lair.json, 3 s) or on a tap. The line also goes
 ## through Subs (spoken line), so the Subtitles setting and its log see it.
-## Portrait: a coloured disc with the voice's initial until Duff approves portrait art.
+## Portrait: his painted face in a disc of the voice's colour, or its initial when he has no picture.
 
 const UI = preload("res://scripts/ui.gd")
 const GameData = preload("res://scripts/game_data.gd")
@@ -49,9 +49,19 @@ func _ready() -> void:
 	ps.set_corner_radius_all(32)
 	portrait.add_theme_stylebox_override("panel", ps)
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var initial := UI.label(str(voice.get("name", "?")).split(" ")[-1].left(1), 30, Color.BLACK)
-	initial.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait.add_child(initial)
+	var face := "res://assets/art/faces/%s.jpg" % voice_id
+	if ResourceLoader.exists(face):        # shot from the painted model (tools/render_portraits.gd)
+		portrait.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+		var pic := TextureRect.new()
+		pic.texture = load(face)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait.add_child(pic)
+	else:
+		var initial := UI.label(str(voice.get("name", "?")).split(" ")[-1].left(1), 30, Color.BLACK)
+		initial.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait.add_child(initial)
 	row.add_child(portrait)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL

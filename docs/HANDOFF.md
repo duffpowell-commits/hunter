@@ -37,6 +37,13 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   All predate Godot 4.8 and need main merged in plus a fresh-eyes pass. What each needs is in
   docs/FULL_GAME_SCOPE.md section 3.
 
+## The art pass (2026-12-23, Claude, on top of PR #53)
+- Every person, place, weapon and pickup in the hunts and the lair is painted. How it works, what is still
+  plain and what waits on Duff: docs/DECISIONS.md, 2026-12-23.
+- Look at a place: `tools/render_place.gd` (spots, corruption, `full` lair). Faces, opening cards and the title
+  are renders: `tools/render_portraits.gd`, `render_cards.gd`, `render_title.gd`; re-import after.
+- A new model: name its textures with `tools/name_glb_textures.py`, import, then `tools/set_texture_imports.sh`.
+
 ## Smoother combat moves (2026-12-22, Claude, on top of PR #51)
 - Duff watched Cain chain his moves and said "Fix all seven". What and why: docs/DECISIONS.md,
   2026-12-22. New files: `scripts/pose_blend.gd`, `tools/bake_cain_moves.gd`, `assets/anim/cain_moves.res`.
@@ -170,7 +177,7 @@ score against 8.5. No one-fix-per-PR loops.
 4. Cold open: `scripts/intro.gd` four story cards; HUD "GOAL: HUNT VESPER".
 5. Readable lair: brighter, station rings, NEXT HUNT marker, context button off the attack pad.
 6. Explainers: `scripts/explainer.gd`, once ever per number.
-7. Title: Vesper key art `assets/art/title_vesper.png`.
+7. Title: key art (Cain in the Pews since Dec 23: `assets/art/title_cain.jpg`).
 8. Captions: `scripts/subs.gd` newest wins; dialogue never cut by a cue.
 
 ## Next steps, in order

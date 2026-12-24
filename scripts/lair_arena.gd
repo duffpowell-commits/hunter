@@ -5,7 +5,7 @@ extends "res://scripts/hunt_arena.gd"
 ## Walk up to a station and the context button names it; tapping it asks game.gd for that sheet.
 ## Trap spots by the door take crafted traps. Heat at the raid line brings a LAIR RAID: waves of
 ## raiders come in through the portal and set traps fire on them. Losing costs stored parts, never
-## the save. Corruption picks one of three looks for the room (light, floor, ink veins, candles).
+## the save. Corruption picks one of three looks for the room (data/rooms/lair.json "bands").
 ## M4 (Nov 26): Furfur Kemp. After a lost hunt (or a few nights home) he follows you through the
 ## portal: a fight you can't lose, only win ugly (drop and you get back up, he heals a little). Beat
 ## him and CHAIN HIM: he lives in the cage by the door from then on, watching you, and the cage
@@ -17,6 +17,7 @@ signal raid_started
 signal furfur_beaten
 signal furfur_line(kind: String)       # game.gd shows one of Furfur's lines (data/voices/furfur.json)
 
+const PAINT_IT := {"amb": 0.5, "amb_up": "8a93a4", "amb_dn": "0a0908"}
 const STATION_NAMES := {"trophy_wall": "TROPHY WALL", "workshop": "WORKSHOP", "cold_room": "COLD ROOM",
 	"voices": "VOICES", "map_room": "MAP ROOM", "cage": "FURFUR'S CAGE"}
 
@@ -31,7 +32,7 @@ var _near_station := ""
 var _near_trap := -1
 var _env: Environment
 var _sun: DirectionalLight3D
-var _look_nodes: Array[Node] = []      # rebuilt when the look changes
+var place: PaintedRoom                 # what you see; the boxes in here are only felt
 var _trap_nodes: Array[Node3D] = []
 var _wall: Node3D
 var _shrine: Node3D
@@ -58,7 +59,7 @@ func _build_world() -> void:
 	add_child(we)
 	_sun = DirectionalLight3D.new()
 	_sun.rotation = Vector3(deg_to_rad(-58), deg_to_rad(-30), 0)
-	_sun.light_energy = 1.4
+	_sun.light_energy = 0.7
 	_sun.shadow_enabled = not low
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_max_distance = 22.0
@@ -67,6 +68,11 @@ func _build_world() -> void:
 	var w := float(lay.half_width)
 	var s := float(lay.south)
 	var n := float(lay.north)
+	place = PaintedRoom.new()
+	add_child(place)
+	place.build("lair", low)
+	_env.background_color = Color(str(place.cfg.background))
+	unseen = true
 	# Shell: floor, side walls, the far wall. The south end stays open for the portal and camera.
 	_box(Vector3(-w, -1, n), Vector3(w, 0, s + 2.0), Color("3b3a40"))
 	_box(Vector3(-w - 0.5, 0, n), Vector3(-w, 2.6, s + 2.0), Color("26252b"))
@@ -91,12 +97,15 @@ func _build_world() -> void:
 	_build_shrine(GameData.vec3(lay.stations.voices))
 	_build_map_room(GameData.vec3(lay.stations.map_room))
 	_build_cage(GameData.vec3(lay.stations.cage))
+	unseen = false
 	for id in lay.stations:
 		var ring := _glow_ring(GameData.vec3(lay.stations[id]) + Vector3(0, 0.03, 0), 0.8)
 		ring.name = "Marker_" + str(id)
 	_build_next_marker(GameData.vec3(lay.stations.map_room))
 	for i in lay.trap_spots.size():
-		var plate := _ink_disc(GameData.vec3(lay.trap_spots[i]) + Vector3(0, 0.01, 0), 0.5, Color("2f2a2c"))
+		var plate := PaintedRoom.piece("hatch", PAINT_IT, "lair")
+		plate.position = GameData.vec3(lay.trap_spots[i]) + Vector3(0, 0.004, 0)
+		add_child(plate)
 		plate.name = "TrapSpot%d" % i
 		_trap_nodes.append(plate)
 
@@ -151,20 +160,8 @@ func refresh() -> void:
 			if c.name == "Spikes":
 				_drop(c)
 		if i < p.traps.size() and not str(p.traps[i]).is_empty():
-			var spikes := Node3D.new()
+			var spikes := PaintedRoom.piece("spikes", PAINT_IT, "lair")
 			spikes.name = "Spikes"
-			for k in 5:
-				var cone := MeshInstance3D.new()
-				var cm := CylinderMesh.new()
-				cm.top_radius = 0.0
-				cm.bottom_radius = 0.07
-				cm.height = 0.38
-				cm.radial_segments = 6
-				cone.mesh = cm
-				cone.material_override = _toon(Color("7fa3b0"))
-				var a := float(k) * TAU / 5.0
-				cone.position = Vector3(cos(a) * 0.25, 0.19, sin(a) * 0.25)
-				spikes.add_child(cone)
 			spot.add_child(spikes)
 
 
@@ -174,59 +171,7 @@ func set_look(b: int) -> void:
 	var look: Dictionary = cfg.corruption.looks[band]
 	_env.ambient_light_color = Color(str(look.ambient))
 	_sun.light_color = Color(str(look.light))
-	for node in _look_nodes:
-		_drop(node)
-	_look_nodes.clear()
-	var floor_tint := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(float(cfg.layout.half_width) * 2.0, float(cfg.layout.south) - float(cfg.layout.north) + 2.0)
-	floor_tint.mesh = pm
-	floor_tint.material_override = _toon(Color(str(look.floor)), false)
-	floor_tint.position = Vector3(0, 0.004, (float(cfg.layout.south) + float(cfg.layout.north)) / 2.0 + 1.0)
-	floor_tint.name = "LookFloor"
-	add_child(floor_tint)
-	_look_nodes.append(floor_tint)
-	# Ink veins: red strokes that creep up the floor from the portal as corruption grows.
-	var veins := int(look.veins)
-	for i in veins:
-		var t := float(i) / maxf(1.0, float(veins))
-		var vein := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.05, 0.006, 1.2 + fmod(float(i) * 0.37, 1.1))
-		vein.mesh = bm
-		vein.material_override = _toon(Color("8a1414"), false)
-		vein.position = Vector3(sin(float(i) * 2.3) * (float(cfg.layout.half_width) - 0.6), 0.01, float(cfg.layout.south) - t * 15.0)
-		vein.rotation.y = sin(float(i) * 1.7) * 0.9
-		vein.name = "Vein%d" % i
-		add_child(vein)
-		_look_nodes.append(vein)
-	# Candles along the walls: warm wax at home, blood red as the lair turns.
-	var candle_c := Color("d9c48a") if band == 0 else (Color("a83a2a") if band == 1 else Color("c0101a"))
-	for z in [4.5, 1.5, -1.8, -4.6, -7.6]:
-		for x in [-float(cfg.layout.half_width) + 0.25, float(cfg.layout.half_width) - 0.25]:
-			var c := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.06
-			cm.bottom_radius = 0.07
-			cm.height = 0.3 + 0.15 * band
-			cm.radial_segments = 8
-			c.mesh = cm
-			c.material_override = _toon(candle_c)
-			c.position = Vector3(x, cm.height / 2.0, z)
-			add_child(c)
-			_look_nodes.append(c)
-			var flame := MeshInstance3D.new()
-			var fm := SphereMesh.new()
-			fm.radius = 0.05
-			fm.height = 0.12
-			flame.mesh = fm
-			var mat := StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.albedo_color = Color("ffcf70") if band == 0 else Color("ff5a30")
-			flame.material_override = mat
-			flame.position = Vector3(x, cm.height + 0.06, z)
-			add_child(flame)
-			_look_nodes.append(flame)
+	place.set_band(band)
 
 
 ## Out of the tree now, freed later: refresh() can run twice in a frame, and a node still waiting
@@ -249,6 +194,7 @@ func _ink_disc(at: Vector3, r: float, c: Color) -> MeshInstance3D:
 	mi.mesh = cm
 	mi.material_override = _toon(c)
 	mi.position = at
+	mi.visible = not unseen
 	add_child(mi)
 	return mi
 
@@ -354,22 +300,14 @@ func _fill_wall(p: Dictionary) -> void:
 		var row := floori(float(i) / 2.0)
 		var col := i % 2
 		var spot := Vector3(x, 2.0 - float(row) * 0.7, -0.55 + float(col) * 1.1)
-		var frame := MeshInstance3D.new()
-		var fm := BoxMesh.new()
-		fm.size = Vector3(0.05, 0.5, 0.6)
-		frame.mesh = fm
-		frame.material_override = _toon([Color("8c3a2a"), Color("3a5a7a"), Color("5a7a3a")][row])
+		var frame := PaintedRoom.piece("frame", PAINT_IT, "lair")
 		frame.position = spot
+		frame.rotation.y = -side * PI / 2.0
 		_wall.add_child(frame)
 		if not str(wall[i]).is_empty():
-			var trophy := MeshInstance3D.new()
-			var tm := TorusMesh.new()
-			tm.inner_radius = 0.1
-			tm.outer_radius = 0.18
-			trophy.mesh = tm
-			trophy.material_override = _toon(Color("8b718f"))
-			trophy.position = spot + Vector3(-side * 0.1, 0, 0)
-			trophy.rotation.z = PI / 2.0
+			var trophy := PaintedRoom.piece("trophy_" + str(wall[i]), PAINT_IT, "lair")
+			trophy.position = spot + Vector3(-side * 0.08, 0, 0)
+			trophy.rotation.y = -side * PI / 2.0
 			trophy.name = "Trophy_%s" % wall[i]
 			_wall.add_child(trophy)
 
@@ -396,12 +334,9 @@ func _fill_cold_room(p: Dictionary) -> void:
 		_drop(c)
 	var crates := mini(6, ceili(float(p.parts) / 5.0))
 	for i in crates:
-		var crate := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.45, 0.4, 0.45)
-		crate.mesh = bm
-		crate.material_override = _toon(Color("6a5a48"))
-		crate.position = Vector3(0.1 + float(i % 2) * 0.5, 0.2 + float(floori(float(i) / 4.0)) * 0.4, -0.6 + float(floori(float(i) / 2.0) % 2) * 0.55)
+		var crate := PaintedRoom.piece("box", PAINT_IT, "lair")
+		crate.position = Vector3(0.1 + float(i % 2) * 0.5, float(floori(float(i) / 4.0)) * 0.38, -0.6 + float(floori(float(i) / 2.0) % 2) * 0.55)
+		crate.rotation.y = sin(float(i) * 2.7) * 0.2
 		crate.name = "Crate%d" % i
 		_cold.add_child(crate)
 
@@ -439,13 +374,6 @@ func _fill_shrine(p: Dictionary) -> void:
 
 func _build_map_room(at: Vector3) -> void:
 	_box(at + Vector3(-1.0, 0, -0.5), at + Vector3(1.0, 0.85, 0.5), Color("3c3228"))
-	var map := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(1.7, 0.85)
-	map.mesh = pm
-	map.material_override = _toon(Color("b8a47a"), false)
-	map.position = at + Vector3(0, 0.86, 0)
-	add_child(map)
 	var gate := _ink_disc(at + Vector3(0, 0.02, -1.2), 0.7, Color("5a1d2a"))
 	gate.name = "RealmGate"
 	_label("MAP ROOM", at + Vector3(0, 1.5, 0))
@@ -619,6 +547,7 @@ func _fill_cage(p: Dictionary) -> void:
 	caged_furfur.can_climb = false
 	caged_furfur.can_vault = false
 	add_child(caged_furfur)
+	PaintedBody.dress(caged_furfur, "furfur")
 	caged_furfur.heading = -PI / 2.0
 	caged_furfur.model.rotation.y = -PI / 2.0
 

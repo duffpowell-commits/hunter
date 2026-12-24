@@ -21,6 +21,7 @@ var _left := 0.0
 var _showing := ""
 var _label: Label
 var queue: Array[String] = []
+var hush := false                      # a big moment is on the screen: this strip would cover it
 var shown: Array[String] = []          # ids explained this session (autoplay reads it)
 
 
@@ -73,7 +74,7 @@ func drop(id: String) -> void:
 
 
 func _process(dt: float) -> void:
-	if get_parent().has_node("VoiceBox"):      # same strip: the voice goes first, the line waits its turn
+	if hush or get_parent().has_node("VoiceBox"):      # same strip: the voice goes first, the line waits its turn
 		visible = false
 		return
 	if _left > 0.0:

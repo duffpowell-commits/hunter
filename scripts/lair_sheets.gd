@@ -288,7 +288,6 @@ static func _cage(game: Control, sh: VBoxContainer) -> void:
 		UI.close_sheet(sh)
 		if game.arena != null and game.arena.has_method("vent_on_furfur"):
 			game.arena.call("vent_on_furfur", hit)
-			game.arena.call("apply_corruption", int(p.corruption))
 			game.arena.call("refresh")
 		game.call("furfur_says", "vent")
 		game.call("checkpoint"), 80)

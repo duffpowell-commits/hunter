@@ -2,6 +2,7 @@ extends "res://scripts/hunt_arena.gd"
 ## The Pews: a playable church encounter built on Hunter's tested combat controller.
 ## NEW GAME enters this realm. Autoplay also visits the original training arena.
 
+const Paint = preload("res://scripts/paint.gd")
 const PewsRules = preload("res://scripts/pews_rules.gd")
 
 signal finish_requested
@@ -21,6 +22,7 @@ var _boss_move := ""
 var _flock_time := 0.0
 var _flock_cd := 0.0
 var _occult_halo: Node3D
+var boss_body: PaintedBody             # the painted boss, once he has a model (looks only)
 var _flock_node: Node3D
 var _nearest_plate: Node3D
 var _nearest_loot: Node3D
@@ -39,147 +41,37 @@ static func _v3(a: Array) -> Vector3:
 	return Vector3(float(a[0]), float(a[1]), float(a[2]))
 
 
+## The church is painted (scripts/painted_room.gd, data/rooms/pews.json). What stops you is still the
+## boxes below, where they have been since the first blockout: now they're only felt, not seen.
 func _build_world() -> void:
-	super._build_world()
-	var church := Node3D.new()
-	church.name = "Pews"
-	add_child(church)
-	var altar := Node3D.new()
-	altar.name = "Altar"
-	altar.position = Vector3(0, 0, -8.0)
-	church.add_child(altar)
-	# Keep the altar and pew collision footprints from the encounter blockout.
-	var environment: Environment
-	for child in get_children():
-		if child is WorldEnvironment:
-			environment = child.environment
-		elif child is DirectionalLight3D:
-			# The fixed top-down camera needs shadows only across the nearby aisle.
-			child.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			child.directional_shadow_max_distance = 22.0
-	environment.background_color = Color("151a22")
-	environment.ambient_light_color = Color("657181")
-	_box(Vector3(-1.1, 0, -9.0), Vector3(1.1, 1.8, -8.7), Color("414653"))
-	_box(Vector3(-0.12, 1.8, -9.05), Vector3(0.12, 4.2, -8.85), Color("343842"))
-	_ink_box(Vector3(-1.27, 1.46, -9.11), Vector3(1.27, 1.65, -8.51), Color("565b64"))
-	_ink_box(Vector3(-1.22, 0.0, -9.1), Vector3(1.22, 0.19, -8.56), Color("30343d"))
-
-	var marks := SurfaceTool.new()
-	marks.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ink := Color("19212b")
+	unseen = true
+	super._build_world()                   # the floor, the outer walls, four piers, two crates
+	_box(Vector3(-1.1, 0, -9.0), Vector3(1.1, 1.8, -8.7), Color.BLACK)          # the altar screen
+	_box(Vector3(-0.12, 1.8, -9.05), Vector3(0.12, 4.2, -8.85), Color.BLACK)    # its cross
 	for row in range(3):
 		var z := -1.0 - float(row) * 2.1
 		for side in [-1.0, 1.0]:
 			var x: float = float(side) * 2.5
-			_box(Vector3(x - 1.25, 0.0, z), Vector3(x + 1.25, 0.45, z + 0.28), Color("493d39"))
-			_box(Vector3(x - 1.25, 0.45, z + 0.22), Vector3(x + 1.25, 1.05, z + 0.48), Color("392f30"))
-			_ink_box(Vector3(x - 1.26, 0.38, z - 0.19), Vector3(x + 1.26, 0.5, z + 0.29), Color("5b4c44"))
-			for end in [-1.0, 1.0]:
-				var post: float = x + end * 1.15
-				_ink_box(Vector3(post - 0.09, 0.0, z - 0.18), Vector3(post + 0.09, 0.87, z + 0.47), Color("433638"))
-			for scratch in 3:
-				var at := Vector3(x - 0.93 + float(scratch) * 0.7, 1.056, z + 0.30 + float(row) * 0.04)
-				_ink_stroke(marks, at, at + Vector3(0.43, 0, 0.012), 0.027, Color("242026"))
-
-	# One vertex-colored surface for flagstones, fractures and wear. No collision or shadows.
-	for row in 12:
-		var z := -8.55 + float(row) * 1.25
-		var seam := -0.26 if row % 2 == 0 else 0.28
-		for column in 2:
-			var left := -1.14 if column == 0 else seam + 0.022
-			var right := seam - 0.022 if column == 0 else 1.14
-			var tint := [Color("424953"), Color("3a424d"), Color("454c55")][(row + column) % 3] as Color
-			_ink_stroke(marks, Vector3(left, 0.002, z + 0.6), Vector3(right, 0.002, z + 0.6), 1.2, tint)
-		if row % 3 != 1:
-			var direction := 1.0 if row % 2 == 0 else -1.0
-			var start := Vector3(-1.12 * direction, 0.005, z + 0.26 + float(row % 4) * 0.09)
-			var chip := start + Vector3(0.39 * direction, 0, 0.22)
-			var bend := chip + Vector3(0.28 * direction, 0, -0.13)
-			_ink_stroke(marks, start, chip, 0.050, ink)
-			_ink_stroke(marks, chip, bend, 0.040, ink)
-			_ink_stroke(marks, bend, bend + Vector3(0.35 * direction, 0, 0.34), 0.029, ink)
-			_ink_stroke(marks, chip, chip + Vector3(0.13 * direction, 0, 0.31), 0.025, ink)
-	for side in [-1.0, 1.0]:
-		# A warm patch on each candle plinth, baked into the same surface as the aisle.
-		var x: float = side * 1.52
-		_ink_stroke(marks, Vector3(x - 0.29, 0.685, -8.53), Vector3(x + 0.29, 0.685, -8.53), 0.57, Color("65554a"))
-		_ink_stroke(marks, Vector3(x - 0.24, 0.687, -8.45), Vector3(x + 0.24, 0.687, -8.45), 0.28, Color("8c6a49"))
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var details := MeshInstance3D.new()
-	details.name = "StoneAndWoodWear"
-	details.mesh = marks.commit()
-	details.material_override = material
-	details.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	church.add_child(details)
-
-	for side in [-1.0, 1.0]:
-		var x: float = side * 2.9
-		_ink_box(Vector3(x - 0.94, 0, -9.86), Vector3(x + 0.94, 0.23, -9.29), Color("434853"))
-		for offset in [-0.88, 0.88]:
-			var edge: float = x + offset
-			_ink_box(Vector3(edge - 0.13, 0.23, -9.90), Vector3(edge + 0.13, 2.25, -9.46), Color("3d4551"))
-			var cap := _ink_box(Vector3(edge - 0.12, 2.25, -9.81), Vector3(edge + 0.12, 3.47, -9.53), Color("4d5460"))
-			cap.position.x -= signf(offset) * 0.40
-			cap.rotation.z = signf(offset) * 0.70
-		for shard in [Vector3(-0.46, 0.98, -0.22), Vector3(0.0, 1.54, 0.15), Vector3(0.52, 0.99, 0.2)]:
-			var center := Vector3(x + shard.x, shard.y, -9.71)
-			var glass := _ink_box(center - Vector3(0.16, 0.62, 0.035), center + Vector3(0.16, 0.62, 0.035), Color("4f6672"))
-			glass.rotation.z = shard.z
-	_add_candles(church)
+			_box(Vector3(x - 1.25, 0.0, z), Vector3(x + 1.25, 0.45, z + 0.28), Color.BLACK)          # pew seat
+			_box(Vector3(x - 1.25, 0.45, z + 0.22), Vector3(x + 1.25, 1.05, z + 0.48), Color.BLACK)  # pew back
+	unseen = false
+	_paint_place("pews")
 
 
-func _ink_box(a: Vector3, b: Vector3, color: Color) -> MeshInstance3D:
-	var mesh := _box(a, b, color, false) as MeshInstance3D
-	mesh.material_override = _toon(color)
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mesh
-
-
-func _ink_stroke(surface: SurfaceTool, a: Vector3, b: Vector3, width: float, color: Color) -> void:
-	var edge := (b - a).normalized().cross(Vector3.UP) * width * 0.5
-	for point in [a - edge, a + edge, b + edge, a - edge, b + edge, b - edge]:
-		surface.set_color(color)
-		surface.add_vertex(point)
-
-
-func _add_candles(church: Node3D) -> void:
-	var wax := _toon(Color("ae997b"), false)
-	var gold := StandardMaterial3D.new()
-	gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gold.albedo_color = Color("e6ae55")
-	var body := CylinderMesh.new()
-	body.top_radius = 0.075
-	body.bottom_radius = 0.088
-	body.height = 0.30
-	body.radial_segments = 8
-	body.rings = 0
-	var flame := SphereMesh.new()
-	flame.radius = 0.055
-	flame.height = 0.16
-	flame.radial_segments = 8
-	flame.rings = 4
-	for side in [-1.0, 1.0]:
-		var x: float = side * 1.52
-		_ink_box(Vector3(x - 0.31, 0, -8.84), Vector3(x + 0.31, 0.68, -8.22), Color("49434a"))
-		for offset in [-0.18, 0.02, 0.19]:
-			var at := Vector3(x + offset, 0.68, -8.53 + absf(offset))
-			var height := 0.84 + (0.28 if offset == 0.02 else 0.0)
-			var candle := MeshInstance3D.new()
-			candle.mesh = body
-			candle.material_override = wax
-			candle.position = at + Vector3.UP * body.height * height * 0.5
-			candle.scale.y = height
-			candle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			church.add_child(candle)
-			var wick := MeshInstance3D.new()
-			wick.mesh = flame
-			wick.material_override = gold
-			wick.position = at + Vector3.UP * (body.height * height + 0.06)
-			wick.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			church.add_child(wick)
+## Builds data/rooms/<id>.json around the solids and hands the room's air and light over to it.
+func _paint_place(id: String) -> PaintedRoom:
+	var place := PaintedRoom.new()
+	add_child(place)
+	place.build(id, get_node("/root/Settings").get_value("low_graphics"))
+	for child in get_children():
+		if child is WorldEnvironment:
+			var e: Environment = child.environment
+			e.background_color = Color(str(place.cfg.background))
+			e.ambient_light_color = Color(str(place.cfg.ambient))
+		elif child is DirectionalLight3D:
+			remove_child(child)            # the painted room brings its own light
+			child.queue_free()
+	return place
 
 
 func _ready() -> void:
@@ -192,7 +84,9 @@ func _ready() -> void:
 	# Why re-apply (Nov 23 review): Character3D reads `tint` only while it sets up, so setting it on
 	# a dummy already in the tree left Vesper the training dummy's orange.
 	dummy.tint = boss_tint()
-	dummy._mats = Character3D.apply_toon(dummy.model, dummy.tint, dummy.rim, dummy.outline_px)
+	boss_body = PaintedBody.dress(dummy, boss_short().to_lower())
+	if boss_body == null:
+		dummy._mats = Character3D.apply_toon(dummy.model, dummy.tint, dummy.rim, dummy.outline_px)
 	_boss_cd = float(rules.config.boss.first_cooldown)
 	dummy.position = _v3(rules.config.boss.spawn)
 	dummy.heading = PI
@@ -221,7 +115,7 @@ func _build_occult_halo() -> void:
 	dummy.add_child(_occult_halo)
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color("df56bd")
+	glow.albedo_color = Color("ffb84a")          # candle flames, the church's one colour
 	var candle := SphereMesh.new()
 	candle.radius = 0.075
 	candle.height = 0.15
@@ -251,36 +145,23 @@ func _set_occult_halo(active: bool) -> void:
 func _spawn_realm_props() -> void:
 	var plate := Node3D.new()
 	plate.name = "CollectionPlate"
-	var disc := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.42
-	mesh.bottom_radius = 0.42
-	mesh.height = 0.08
-	mesh.radial_segments = 16
-	disc.mesh = mesh
-	disc.material_override = _toon(Color("b69b58"))
-	plate.add_child(disc)
+	plate.add_child(PaintedRoom.piece("plate", PROP_PAINT))
 	add_child(plate)
 	var field: Dictionary = rules.config.field
 	plate.position = _v3(field.plate_at)
-	for item in [{"id": "candle", "at": _v3(field.loot_at.candle), "color": Color("d8c27a")},
-			{"id": "stained_glass", "at": _v3(field.loot_at.stained_glass), "color": Color("5d91a6")},
-			{"id": "censer_chain", "at": _v3(field.loot_at.censer_chain), "color": Color("8c8580")}]:
+	for item in [{"id": "candle", "mesh": "tapers"}, {"id": "stained_glass", "mesh": "shards"}, {"id": "censer_chain", "mesh": "censer"}]:
 		var prop := Node3D.new()
 		prop.name = str(item.id)
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.45, 0.22, 0.45)
-		mi.mesh = bm
-		mi.material_override = _toon(item.color)
-		prop.add_child(mi)
+		prop.add_child(PaintedRoom.piece(item.mesh, PROP_PAINT))
 		add_child(prop)
-		prop.position = item.at
+		prop.position = _v3(field.loot_at[item.id])
 		prop.set_meta("loot_id", item.id)
 		_loot_nodes.append(prop)
 
 
 func push_tune() -> void:
+	if boss_body != null and boss_body.turned != (rules.boss_phase >= 2):
+		boss_body.turned = rules.boss_phase >= 2      # he passes as human until the fight turns
 	dummy_max_hp = float(rules.config.boss.phase_hp[clampi(rules.boss_phase - 1, 0, rules.config.boss.phase_hp.size() - 1)])
 	super.push_tune()
 	rules.boss_hp = minf(rules.boss_hp, dummy_max_hp)
@@ -448,13 +329,14 @@ func _execute_boss_move() -> void:
 			_flock_node.position = dummy.position
 			add_child(_flock_node)
 			for i in 3:
-				var shadow := MeshInstance3D.new()
-				var orb := SphereMesh.new()
-				orb.radius = 0.32
-				orb.height = 0.64
-				shadow.mesh = orb
-				shadow.material_override = _toon(Color("302b3d"), false)
-				shadow.position = Vector3(cos(float(i) * TAU / 3.0) * 1.4, 0.8, sin(float(i) * TAU / 3.0) * 1.4)
+				# Three robed shapes with nobody in them, facing in. (They were dark balls until Dec 23.)
+				var shadow: MeshInstance3D = Paint.mesh_of("res://assets/models/people/choir.glb")
+				shadow.skin = null
+				shadow.material_override = Paint.plain(null, {"gain": 0.02, "amb": 0.0, "rim": 1.6, "rim_color": "7a6a9a"})
+				shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var turn := float(i) * TAU / 3.0
+				shadow.position = Vector3(cos(turn) * 1.4, 0.0, sin(turn) * 1.4)
+				shadow.rotation.y = atan2(-shadow.position.x, -shadow.position.z)
 				_flock_node.add_child(shadow)
 			get_node("/root/Subs").cue("[shadows answer the sermon]")
 		"laying_of_hands":
@@ -746,6 +628,7 @@ func context_action() -> void:
 				LairRules.add_voice(prof.data, str(result.voice_id))
 			_profile_gain({"corruption": int(result.get("corruption", 0))})
 			portal_ready = true
+			show_demon()
 			voice_unlocked.emit()
 	elif portal_ready:
 		portal_opened.emit()

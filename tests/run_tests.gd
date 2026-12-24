@@ -506,7 +506,7 @@ func test_arena_setup() -> void:
 	root.add_child(a)
 	await process_frame
 	check(is_equal_approx(a.rig.pitch_deg, 50.0), "camera 50 degrees down")
-	check(a.hero.rim > 0.0 and a.dummy.rim == 0.0, "orange rim on the hero only")
+	check(a.hero_body.mesh.is_visible_in_tree() and a.hero_body.form == "human", "Cain wears his own body")
 	var inked := 0
 	var all := 0
 	for m in a.find_children("*", "MeshInstance3D", true, false):
@@ -1687,8 +1687,12 @@ func test_pews_dead_minions_stay_dead_and_vesper_is_tinted() -> void:
 	var a = PewsArena.new()
 	root.add_child(a)
 	await process_frame
-	var albedo: Color = a.dummy._mats[0].get_shader_parameter("albedo")
-	check(albedo.is_equal_approx(Color("8b718f")), "Vesper's material carries his own tint")
+	var painted: Node = a.dummy.skeleton.get_node_or_null("PaintedBody")
+	if painted != null:
+		check(painted.who == "vesper", "Vesper wears his own body")
+	else:                                  # his model isn't in the repo yet: the mannequin, in his colour
+		var albedo: Color = a.dummy._mats[0].get_shader_parameter("albedo")
+		check(albedo.is_equal_approx(Color("8b718f")), "Vesper's material carries his own tint")
 	a._foes[0].dead = true
 	var state: Dictionary = a.save_state()
 	check(state.get("dead_foes", []) == ["Zealot"], "checkpoint records the dead Zealot")
@@ -1717,7 +1721,7 @@ func test_pews_arena_starts_in_the_church() -> void:
 	await process_frame
 	check(arena.dummy.name == "Vesper", "Pews arena loads Vesper instead of the training dummy")
 	check(arena.rules != null and arena.rules.boss_phase == 1, "Pews arena owns a fresh two-phase boss encounter")
-	check(arena.get_node_or_null("Pews/Altar") != null, "Pews arena builds the church altar")
+	check(arena.get_node_or_null("PaintedRoom/Altar") != null, "Pews arena builds the church altar")
 	arena.queue_free()
 	await process_frame
 
@@ -2709,6 +2713,7 @@ func test_fox_pet_follows_and_sees() -> void:
 	await process_frame
 	check(is_equal_approx(fox.eye_glow(), idle_glow), "SIGHT off closes it")
 	fox.yipped = true
+	fox.place_behind()                     # where a slow first frame let it wander doesn't matter here
 	var d0: float = fox.global_position.distance_to(a.hero.global_position)
 	fox.global_position = a.hero.global_position      # not wherever a slow first frame let it walk to: 5 m is close to run_at
 	a.hero.global_position += Vector3(5.0, 0, 0)
@@ -2739,6 +2744,200 @@ func test_fox_pet_follows_and_sees() -> void:
 	check(fox.global_position.distance_to(a.hero.global_position) < 6.0, "left far behind, it catches up at once")
 	a.queue_free()
 	await process_frame
+
+
+## Cain's own body (Dec 23, 2026) is looks only: his bone lengths show on screen in every form, the
+## stored pose the rules read stays the shared clip's, and the last fight is his human self.
+func test_cain_wears_his_own_body() -> void:
+	var a = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(a)
+	for i in 4:
+		await physics_frame
+	var sk: Skeleton3D = a.hero.skeleton
+	var arm := sk.find_bone("lowerarm_l")
+	var want: Array = a.hero_body.cfg.bones["lowerarm_l"]
+	var probe := SkeletonModifier3D.new()
+	var gd := GDScript.new()
+	gd.source_code = "extends SkeletonModifier3D\nvar at := {}\nfunc _process_modification_with_delta(_d: float) -> void:\n\tfor i in get_skeleton().get_bone_count():\n\t\tat[i] = [get_skeleton().get_bone_pose_position(i), get_skeleton().get_bone_pose_scale(i)]\n"
+	gd.reload()
+	probe.set_script(gd)
+	sk.add_child(probe)                    # last in line: sees the pose that gets drawn
+	for form in ["human", "horns", "demon"]:
+		a.hero_body.wear(form)
+		await physics_frame
+		await process_frame
+		var shown: Vector3 = probe.at[arm][0]
+		check(shown.distance_to(Vector3(want[0], want[1], want[2])) < 0.001, "%s: his own forearm (%.3f m)" % [form, shown.length()])
+		check(absf(sk.get_bone_pose_position(arm).length() - float(want[1])) > 0.03, "%s: the stored pose keeps the clip's length" % form)
+		check(is_equal_approx(probe.at[0][1].y, float(a.hero_body.forms[form].scale)), "%s: size" % form)
+		var drawn := 0
+		for m in a.hero.model.find_children("*", "MeshInstance3D", true, false):
+			if (m as MeshInstance3D).visible:
+				drawn += 1
+				check((m as MeshInstance3D).skin.get_bind_count() == 65, "%s: bound to all 65 bones" % form)
+		check(drawn == 1, "%s: one body drawn, no mannequin under it (%d)" % [form, drawn])
+	a.hero.hit(a.hero.global_position + Vector3(0, 1, 1), 0.2)
+	await physics_frame
+	await physics_frame
+	check(float(a.hero_body.mesh.material_override.get_shader_parameter("flash")) > 0.0, "he still flashes when hit")
+	a.free()
+
+
+## Duff, Dec 23 2026: "Big moments only". Corruption never changes Cain's body; eating a boss does, for a
+## few seconds, and the horns are the last of it to go.
+func test_the_demon_shows_in_big_moments_only() -> void:
+	for look in GameData.load_json("lair").corruption.looks:
+		check(not look.has("form"), "%s doesn't pick a body for him" % look.name)
+	var prof := _fresh_profile("test_prof_demon")
+	prof.data.corruption = 100
+	var a = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(a)
+	await process_frame
+	check(a.hero_body.form == "human", "at full corruption he is still himself")
+	a.boss_defeated = true
+	a.rules.boss_defeated = true
+	a.rules.finisher = "clean"
+	a.can_pick_up = false
+	a._nearest_plate = null                # what lies near the door isn't what this is about
+	a._nearest_loot = null
+	a.context_action()
+	check(a.rules.eaten and a.hero_body.form == "human", "eating the boss starts it: he's still himself on the first frame")
+	var ev: Dictionary = GameData.load_json("anim_events").cain_let_it_out
+	var secs: Dictionary = GameData.load_json("people").big_moment
+	a._tick_big_moment(0.01)
+	a.hero._physics_process(0.02)
+	a.hero._physics_process(0.02)
+	check(a.hero._shot_on("let_it_out") and not a.hero.is_acting("let_it_out"), "his body lets it out, and the rules don't count it as a move")
+	check(a.in_big_moment(), "and the one-line tips wait (game.gd), so nothing covers him")
+	a._tick_big_moment(float(ev.horns[0]) / float(ev.fps))
+	check(a.hero_body.form == "horns", "the horns break through first")
+	a._tick_big_moment(float(ev.demon[0] - ev.horns[0]) / float(ev.fps))
+	check(a.hero_body.form == "demon", "then the demon, on the clip's own beat")
+	a._tick_big_moment(float(secs.demon))
+	check(a.hero_body.form == "horns", "the horns go last")
+	a._tick_big_moment(float(secs.horns))
+	var shown := float(ev.demon[0] - ev.horns[0]) / float(ev.fps) + float(secs.demon) + float(secs.horns)
+	check(shown > 4.5 and shown < 5.5, "about five seconds from first horn to himself again (%.1f), as Duff said yes to" % shown)
+	check(a.hero_body.form == "human" and not a.in_big_moment(), "and he is himself again")
+	# Looks only: he turns his body to us, but where he's facing for the rules (hits, rolls) stays (Codex, PR #58).
+	a.hero.heading = 2.5
+	a.hero._physics_process(0.02)
+	a.show_demon()
+	a._tick_big_moment(0.01)
+	a.hero._physics_process(0.02)
+	a.hero._physics_process(0.02)
+	check(is_equal_approx(a.hero.heading, 2.5), "the moment never turns the rules' facing (%.2f)" % a.hero.heading)
+	check(absf(wrapf(a.hero.model.rotation.y, -PI, PI)) < 0.01, "while his body faces us (%.2f)" % a.hero.model.rotation.y)
+	var stood: Vector3 = a.hero.global_position
+	a.hero.act("dodge")
+	for i in 12:
+		a.hero._physics_process(0.02)
+	var went: Vector3 = (a.hero.global_position - stood).normalized()
+	check(went.dot(Vector3(sin(2.5), 0, cos(2.5))) > 0.95, "a roll out of it goes the way he was facing (%s)" % went)
+	check(absf(wrapf(a.hero.model.rotation.y - 2.5, -PI, PI)) < 0.01, "and his body is back on it at once")
+	# A roll already under way when the sheet closes is the same roll, moment or not (Codex, PR #58).
+	while a.hero.is_acting("dodge"):
+		a.hero._physics_process(0.02)
+	var rolls := []
+	for moment in [false, true]:
+		a.hero.global_position = stood
+		a.hero.velocity = Vector3.ZERO
+		a.hero.heading = 2.5
+		a.hero.act("dodge")
+		for i in 5:
+			a.hero._physics_process(0.02)
+		if moment:
+			a.show_demon()
+		var ticks := 0
+		while a.hero.is_acting("dodge") and ticks < 200:
+			if moment:
+				a._tick_big_moment(0.02)
+			a.hero._physics_process(0.02)
+			ticks += 1
+		rolls.append([ticks, a.hero.global_position - stood])
+	check(rolls[0][0] > 50 and rolls[1][0] == rolls[0][0], "a roll lasts as long with the moment as without (%d, %d ticks)" % [rolls[0][0], rolls[1][0]])
+	check((rolls[1][1] as Vector3).distance_to(rolls[0][1]) < 0.001, "and carries him as far (%s, %s)" % [rolls[0][1], rolls[1][1]])
+	a._tick_big_moment(0.02)
+	a.hero._physics_process(0.02)
+	a.hero._physics_process(0.02)
+	check(a.hero._shot_on("let_it_out"), "the moment starts once the roll is done")
+	a._moment_t = -1.0
+	a.show_demon()
+	a._tick_big_moment(0.01)
+	a.hero._physics_process(0.02)
+	a.hero.move_input = Vector2(1, 0)
+	a.hero._physics_process(0.02)
+	a.hero._physics_process(0.02)
+	check(not a.hero._shot_on("let_it_out"), "walking off ends the clip: it never holds the player")
+	a.free()
+	_restore_profile(prof)
+
+
+## The painted church stands exactly where the unseen solids are: nothing invisible to bump into, and
+## nothing knee-high or taller that you can walk through (Dec 23, 2026).
+func test_painted_pews_match_their_solids() -> void:
+	await _painted_matches_solids(preload("res://scripts/pews_arena.gd").new(), 30)
+
+
+func test_painted_lair_matches_its_solids() -> void:
+	var a = preload("res://scripts/lair_arena.gd").new()
+	await _painted_matches_solids(a, 20, false)
+	for b in 3:
+		a.set_look(b)
+		check(a.place.get_node("Apt").visible == (b < 2) and a.place.get_node("Aptb").visible == (b == 2), "look %d hangs its own walls" % b)
+	a.free()
+
+
+## Nobody in a hunt is a mannequin any more: every enemy and boss named in the data has a painted model.
+func test_everyone_is_painted() -> void:
+	var people: Dictionary = GameData.load_json("people").people
+	var who := ["cain", "vesper", "zealot", "choir", "gus", "loan_shark", "dealer", "raider", "furfur", "copy"]
+	for id in ["quarry", "ballroom", "nursery", "price"]:
+		var realm := GameData.load_json("realms/" + id)
+		who.append(str(realm.boss.short).to_lower())
+		for foe in realm.foes:
+			who.append(str(foe.kind).to_lower())
+	for id in who:
+		check(people.has(id) and ResourceLoader.exists(str(people[id].human.mesh)), "%s has a painted model" % id)
+	# Price and Vesper pass as human until the fight turns (Duff, Dec 21).
+	var c = preload("res://scripts/character3d.gd").new()
+	root.add_child(c)
+	var body = preload("res://scripts/painted_body.gd").dress(c, "price")
+	var horns: MeshInstance3D = c.skeleton.get_node("price_horns")
+	check(horns.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "Price's horns show in his shadow alone")
+	body.turned = true
+	check(horns.visible and horns.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "and for real once his fight turns")
+	c.free()
+
+
+func test_painted_realms_match_their_solids() -> void:
+	var casino = preload("res://scripts/casino_arena.gd").new()
+	await _painted_matches_solids(casino, 20)
+	for id in ["quarry", "ballroom", "nursery", "price"]:
+		var a = preload("res://scripts/realm_arena.gd").new()
+		a.realm_id = id
+		await _painted_matches_solids(a, 18)
+
+
+func _painted_matches_solids(a: Node, pieces: int, done := true) -> void:
+	root.add_child(a)
+	await process_frame
+	var room: Node = a.get_node("PaintedRoom")
+	var tall: Array = room.solids.filter(func(b): return b.end.y > 0.6 and b.position.y < 0.5)
+	check(tall.size() >= pieces, "%d tall painted pieces" % tall.size())
+	for solid: AABB in a.obstacles:
+		if solid.position.y > 0.5:
+			continue                       # a pew's back, the cross: over a base already checked
+		var c := solid.get_center()
+		check(tall.any(func(b: AABB): return b.grow(0.35).has_point(Vector3(c.x, 0.3, c.z))), "something stands on the solid at %.1f, %.1f" % [c.x, c.z])
+	for b: AABB in tall:
+		var c2 := b.get_center()
+		check(a.obstacles.any(func(o: AABB): return o.position.y < 0.5 and o.grow(0.35).intersects(b)), "the piece at %.1f, %.1f stops you" % [c2.x, c2.z])
+	for m in a.find_children("*", "MeshInstance3D", true, false):
+		if m.is_visible_in_tree() and m.get_parent() is StaticBody3D:
+			check(false, "a blockout box still shows (%s)" % m.get_path())
+	if done:
+		a.free()
 
 
 ## Once a hunt the fox yips at an unaware enemy nearby; in the lair it greets Cain at the door and
