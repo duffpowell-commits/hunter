@@ -452,7 +452,7 @@ func _pews_checks() -> void:
 	await _click("CLEAN")
 	_check(arena.rules.trophies.has("vesper") and arena.rules.corruption == 5,
 		"PEWS FINISH PASS (CLEAN choice awards intact trophy and +5 corruption)")
-	await _frames(2)
+	await _watch_kill(game, "CLEAN")
 	await _click("EAT")
 	_check(arena.rules.eaten and arena.portal_ready and _has_label("BROTHER VESPER LYLE"),
 		"PEWS EAT PASS (EAT opens the voice sheet)")
@@ -784,7 +784,7 @@ func _brutal_and_raid_checks() -> void:
 	_check(arena.boss_defeated and int(prof.voice_levels.get("vesper", 0)) == 1 and int(prof.corruption) == corr0 + 15
 		and not arena.rules.trophies.has("vesper"),
 		"PEWS BRUTAL PASS (no trophy, Vesper's voice +1 level, corruption +15)")
-	await _frames(2)
+	await _watch_kill(game, "BRUTAL")
 	await _click("EAT")
 	await _click("CLOSE")
 	_check(int(prof.heat) >= int(GameData.load_json("lair").heat.raid_at), "HEAT PASS (the plate pushed heat to %d)" % int(prof.heat))
@@ -2269,6 +2269,35 @@ func _click(prefix: String) -> void:
 	await _click_node(b)
 
 
+## The kill plays to its end: nothing but the picture on screen, every beat, then the buttons and EAT are back.
+func _watch_kill(game: Node, method: String) -> void:
+	var arena: Node3D = game.arena
+	var k: Node = arena.kill_scene
+	_check(k != null and k.cam.current and game.modulate.a == 0.0 and arena.call("context_label") == "",
+		"KILL SCENE PASS (%s: the camera cuts in and the buttons step aside)" % method)
+	if k == null:
+		return
+	var seen := {"beats": 0}
+	k.over.connect(func(): seen.beats = k.beats_hit)
+	var shot: float = 1.0 if method == "CLEAN" else 2.52
+	var until := Time.get_ticks_msec() + 30000
+	while arena.kill_scene != null and Time.get_ticks_msec() < until:
+		if shot > 0.0 and k.t >= shot:
+			shot = -1.0
+			_shot("kill_" + method.to_lower())
+		await get_tree().process_frame
+	await _frames(2)
+	_check(seen.beats == 2 and arena.rig.cam.current and game.modulate.a == 1.0 and arena.call("context_label") == "EAT"
+		and arena.hero.is_physics_processing() and arena.hero.tree.active, "KILL SCENE OVER PASS (%s: both blows, then EAT)" % method)
+
+
+func _skip_kill(game: Node) -> void:
+	await get_tree().create_timer(0.5).timeout
+	var was: bool = game.arena.kill_scene != null
+	await _tap_at(get_viewport().get_visible_rect().get_center())
+	_check(was and game.arena.kill_scene == null and game.arena.call("context_label") == "EAT", "KILL SCENE SKIP PASS (a tap ends it)")
+
+
 ## A real press held on a button until `done` is true (SCAVENGE is a hold since M9).
 func _hold(prefix: String, secs := 4.0) -> void:
 	var b := _find(prefix)
@@ -2520,6 +2549,7 @@ func _casino_checks() -> void:
 	_check(arena.boss_defeated and arena.rules.boss_phase == 2, "GUS PHASE PASS")
 	await _click("FINISH")
 	await _click("CLEAN")
+	await _skip_kill(game)
 	await _click("EAT")
 	await _click("CLOSE")
 	_check(profile.data.voices.has("gus") and profile.data.trophies.has("gus"), "GUS REWARDS PASS")

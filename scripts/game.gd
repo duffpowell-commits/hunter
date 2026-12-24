@@ -991,6 +991,8 @@ var last_voice_kind := ""     # read by autoplay (VOICE LINE PASS)
 func pause() -> void:
 	if paused or over:
 		return
+	if arena.has_method("in_kill_scene") and arena.call("in_kill_scene"):
+		arena.kill_scene.skip()             # everything's paid out already, and the menu needs the screen
 	paused = true
 	arena.process_mode = Node.PROCESS_MODE_DISABLED     # the fight freezes under the menu
 	checkpoint()

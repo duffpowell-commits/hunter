@@ -22,10 +22,10 @@ const GRAB := 0.28                     # brutal: hand on his throat, then off th
 const HELD := 0.9
 const SLAM := 1.72
 const FIST := 2.5
-## [when, power, bone it comes from, caption]: sound, shake, sparks.
+## [when, power, bone it comes from, caption]: sound, shake, and sparks for the big ones. The clean one throws none.
 const BEATS := {
-	"CLEAN": [[SNAP, 0.55, "neck_01", "[his neck snaps]"], [SNAP + 0.94, 0.15, "spine_03", ""]],
-	"BRUTAL": [[SLAM, 0.9, "spine_03", "[the floor cracks under him]"], [FIST, 1.0, "spine_03", "[a fist goes through]"]]}
+	"CLEAN": [[SNAP, 0.55, "neck_01", "[a neck snaps]"], [SNAP + 0.94, 0.15, "spine_03", ""]],
+	"BRUTAL": [[SLAM, 0.9, "spine_03", "[the floor cracks]"], [FIST, 1.0, "spine_03", "[a fist goes through]"]]}
 const SLOW := {"CLEAN": [SNAP - 0.03, 0.12, 0.3], "BRUTAL": [FIST - 0.05, 0.16, 0.3]}   # from, for how long, how fast
 ## Where the camera can stand, on the stage (tried in order, mirrored too), and what it looks at.
 const CAMS := {"CLEAN": [Vector3(1.75, 1.45, 3.0), Vector3(2.9, 1.5, 1.6), Vector3(2.7, 2.6, 2.4)],
@@ -72,6 +72,7 @@ func _ready() -> void:
 	for n: Node3D in _bystanders():
 		n.visible = false
 		_hid.append(n)
+	_labels(1.0)
 	cam = Camera3D.new()
 	cam.fov = FOV
 	add_child(cam)
@@ -142,6 +143,7 @@ func finish() -> void:
 	for n in _hid:
 		if is_instance_valid(n):
 			n.visible = true
+	_labels(0.0)
 	arena.rig.cam.make_current()
 	arena.rig.snap()
 	over.emit()
@@ -261,16 +263,24 @@ func _bystanders() -> Array:
 	return out
 
 
+## VAULT, MIRROR and the like are for finding your way, not for this. (game.gd owns their `visible`.)
+func _labels(gone: float) -> void:
+	for l in get_tree().get_nodes_in_group("place_name"):
+		if l is GeometryInstance3D:
+			l.transparency = gone
+
+
 # ---------------------------------------------------------------- camera, beats, screen
 
 func _frame(dt: float) -> void:
-	var u := t / float(LENGTH[method])
 	var look: Vector3 = LOOK[method]
 	if method == "BRUTAL":                 # up with him, then down with him
 		look.y += 0.28 * smoothstep(GRAB, HELD, t) * (1.0 - smoothstep(SLAM - 0.1, SLAM + 0.15, t)) - 0.35 * smoothstep(SLAM - 0.1, SLAM + 0.2, t) * (1.0 - smoothstep(FIST + 0.5, LENGTH[method], t))
 	else:
-		look.y -= 0.18 * smoothstep(SNAP + 0.3, SNAP + 1.0, t)
-	var eye := _cam_at.lerp(look, 0.13 * u)          # a slow push in
+		look.y -= 0.10 * smoothstep(SNAP + 0.3, SNAP + 1.0, t)
+	# A slow push in up to the blow, then back out, so the one standing and the one lying down are both in it.
+	var blow: float = SNAP if method == "CLEAN" else FIST
+	var eye := _cam_at.lerp(look, 0.12 * smoothstep(0.0, blow, t) - (0.34 if method == "CLEAN" else 0.2) * smoothstep(blow + 0.25, blow + 1.1, t))
 	var rig: Node3D = arena.rig
 	var s: float = rig.trauma * rig.trauma * 0.22
 	cam.global_position = _stage * eye + Vector3(sin(_real * 71.0), sin(_real * 83.0 + 1.0), 0) * s
@@ -280,7 +290,10 @@ func _frame(dt: float) -> void:
 
 func _beat(b: Array) -> void:
 	var at: Vector3 = _boss.skeleton.global_transform * _boss.skeleton.get_bone_global_pose(_boss.skeleton.find_bone(b[2])).origin
-	arena.get_node("/root/Feel").impact(at, b[1], arena)
+	var feel: Node = get_node("/root/Feel")
+	get_node("/root/Audio").sfx("hit_heavy" if b[1] >= 0.5 else "hit", 1.5 if method == "CLEAN" and b[1] >= 0.5 else 0.85)
+	arena.rig.add_trauma((0.2 + b[1] * 0.45) * feel.shake_scale)
+	feel.buzz(int((18 + 30 * b[1]) * feel.buzz_scale))
 	if b[1] >= 0.8:
 		_embers(at)
 	if b[3] != "":
@@ -289,11 +302,15 @@ func _beat(b: Array) -> void:
 
 ## The demon in him comes out as sparks that go up and hang there, not blood.
 func _embers(at: Vector3) -> void:
-	var p: CPUParticles3D = arena.get_node("/root/Feel").burst(at, 1.0, arena)
-	p.lifetime = 0.9
-	p.gravity = Vector3(0, 1.2, 0)
-	p.initial_velocity_min = 0.6
-	p.initial_velocity_max = 2.4
+	for slow in [false, true]:
+		var p: CPUParticles3D = get_node("/root/Feel").burst(at, 1.0, arena)
+		p.scale_amount_min = 0.12              # the camera is close: hand-sized sparks would be the size of his head
+		p.scale_amount_max = 0.42
+		if slow:
+			p.lifetime = 0.95
+			p.gravity = Vector3(0, 1.0, 0)
+			p.initial_velocity_min = 0.4
+			p.initial_velocity_max = 2.0
 
 
 ## Black bars, nothing else on screen, and a tap anywhere to skip.
