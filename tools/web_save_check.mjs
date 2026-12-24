@@ -75,26 +75,30 @@ try {
     if (await kept()) break;
     await tap(481, 108, 2500);
   }
-  await tap(65, 33, 4000);                     // PAUSE
-  await shot('paused');
-  const old = await kept();
-  await p.evaluate(() => { window.hold = true; });
-  await tap(320, 265, 500);                    // QUIT TO TITLE saves the run
-  await until(() => p.evaluate(() => window.held.length), 30000, 'the browser to start copying the save');
-  await nap(8000);
-  await shot('title');
-  const ended = Date.now() / 1000;
-  await tap(481, 143, Number(process.env.GAP || 1500));      // NEW GAME ends the old run while the copy is still waiting
-  await shot('new_game');
-  await p.evaluate(() => window.letGo());
-  await nap(400);
-  const now = await kept();
-  console.log(`old run saved at ${old._saved_at}, kept after NEW GAME: ${now ? now._saved_at : 'no run'}`);
-  if (now && now._saved_at < ended) fail = 'the run you ended is still kept';
-  if (errors.length) fail = [fail, ...new Set(errors)].filter(Boolean).join('\n  ');
+  // The new run saves soon after it starts, which hides the gap, so let the copy go on at several moments after NEW GAME.
+  for (const gap of [60, 150, 250, 400, 600, 900, 1300]) {
+    await tap(65, 33, 2500);                   // PAUSE
+    const before = await until(kept, 20000, 'a saved run');
+    await shot(`paused_${gap}`);
+    await p.evaluate(() => { window.hold = true; });
+    await tap(320, 265, 300);                  // QUIT TO TITLE saves the run
+    await until(() => p.evaluate(() => window.held.length), 30000, 'the browser to start copying the save');
+    await nap(5000);
+    await shot(`title_${gap}`);
+    const ended = Date.now() / 1000;
+    await tap(481, 143, gap);                  // NEW GAME ends the old run while the copy is still waiting
+    await p.evaluate(() => window.letGo());
+    await nap(150);
+    const now = await kept();
+    const said = [...new Set(errors)].join(' | ');
+    console.log(`let go ${gap} ms after NEW GAME: ended run saved ${(ended - before._saved_at).toFixed(1)} s before, kept now: ${now ? (now._saved_at < ended ? 'THE ENDED RUN' : 'the new run') : 'no run'}${said ? ', the browser said: ' + said : ''}`);
+    if (errors.length) { fail = said + (now && now._saved_at < ended ? '\n  the run you ended is still kept' : ''); break; }
+    await until(async () => { const k = await kept(); return k && k._saved_at > ended; }, 60000, 'the new run to save');
+    await nap(1500);
+  }
 } catch (e) { fail = String(e); }
 await c.close();
 server.close();
 fs.rmSync(profile, { recursive: true, force: true });
-console.log(fail ? `WEB SAVE FAILED\n  ${fail}` : 'WEB SAVE PASS (NEW GAME in the middle of a save: the copy finishes, and the old run is gone)');
+console.log(fail ? `WEB SAVE FAILED\n  ${fail}` : 'WEB SAVE PASS (NEW GAME in the middle of a save, seven times: every copy finishes)');
 process.exit(fail ? 1 : 0);
