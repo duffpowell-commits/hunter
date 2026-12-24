@@ -1900,6 +1900,7 @@ func test_fox_pet_follows_and_sees() -> void:
 	await process_frame
 	check(is_equal_approx(fox.eye_glow(), idle_glow), "SIGHT off closes it")
 	fox.yipped = true
+	fox.global_position.x = a.hero.global_position.x   # it drifts with frame time, which left it 3.02-3.05 m from its spot (run_at is 3.0)
 	var d0: float = fox.global_position.distance_to(a.hero.global_position)
 	a.hero.global_position += Vector3(5.0, 0, 0)
 	fox._process(0.1)
