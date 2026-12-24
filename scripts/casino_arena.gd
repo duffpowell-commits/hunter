@@ -262,6 +262,8 @@ func _process(dt: float) -> void:
 			get_node("/root/Subs").cue("[Slot effect ended]")
 
 func context_label() -> String:
+	if in_kill_scene():
+		return ""
 	if boss_defeated and not rules.eaten:
 		return "FINISH" if rules.finisher.is_empty() else "EAT"
 	if not combo_move().is_empty() and realm_combat_active():

@@ -1,0 +1,318 @@
+extends Node
+## Cain's boss kills: CLEAN is a neck snap from behind, BRUTAL is up by the throat, down into the floor, and a
+## fist through him. Picking one on the finisher sheet plays it; then EAT comes up as before.
+## Why (Dec 23, 2026, Duff's note through Torque): his kills need animations "in two registers, clean kills and
+## brutal kills". Before, the pick only showed a line of text.
+##
+## Looks only: the arena books the finisher's rewards before this starts, so a skipped scene, a pause or a closed
+## tab costs nothing. Both bodies play a matched pair of clips (tools/bake_cain_kills.gd, library `kills/`) on one
+## stage, off this node's own clock. A tap skips it. Bigger bosses (Rook) are handled by _fit().
+##   var k := KillScene.play(arena, "CLEAN"); await k.over
+
+signal over
+
+const LIB := "res://assets/anim/cain_kills.res"
+const FootIK = preload("res://scripts/foot_ik.gd")
+# The stage: Cain at the origin facing +Z, the boss here. Shared with the bake.
+const BOSS_AT := {"CLEAN": Vector3(0, 0, 0.5), "BRUTAL": Vector3(0, 0, 0.62)}
+const LENGTH := {"CLEAN": 3.1, "BRUTAL": 3.7}
+const GRIP := 0.45                     # clean: both hands on his head
+const SNAP := 1.45
+const GRAB := 0.28                     # brutal: hand on his throat, then off the floor
+const HELD := 0.9
+const SLAM := 1.72
+const FIST := 2.5
+## [when, power, bone it comes from, caption]: sound, shake, sparks.
+const BEATS := {
+	"CLEAN": [[SNAP, 0.55, "neck_01", "[his neck snaps]"], [SNAP + 0.94, 0.15, "spine_03", ""]],
+	"BRUTAL": [[SLAM, 0.9, "spine_03", "[the floor cracks under him]"], [FIST, 1.0, "spine_03", "[a fist goes through]"]]}
+const SLOW := {"CLEAN": [SNAP - 0.03, 0.12, 0.3], "BRUTAL": [FIST - 0.05, 0.16, 0.3]}   # from, for how long, how fast
+## Where the camera can stand, on the stage (tried in order, mirrored too), and what it looks at.
+const CAMS := {"CLEAN": [Vector3(1.75, 1.45, 3.0), Vector3(2.9, 1.5, 1.6), Vector3(2.7, 2.6, 2.4)],
+	"BRUTAL": [Vector3(3.1, 1.35, 1.7), Vector3(2.6, 1.5, 2.7), Vector3(2.7, 2.8, 2.4)]}
+const LOOK := {"CLEAN": Vector3(0, 0.98, 0.4), "BRUTAL": Vector3(0, 1.05, 0.55)}
+const FOV := 40.0
+const NO_SKIP := 0.35                  # the tap that picked the finisher can't skip it too
+const ROOM := {"CLEAN": 2.3, "BRUTAL": 1.7}      # clear floor ahead of Cain (the boss ends up lying on it)
+
+var arena: Node3D
+var method := ""
+var t := 0.0
+var done := false
+var cam: Camera3D
+var beats_hit := 0
+var _hero: CharacterBody3D
+var _boss: CharacterBody3D
+var _stage := Transform3D()
+var _cam_at := Vector3.ZERO
+var _real := 0.0
+var _size := 1.0
+var _boss_y := 0.0
+var _ui: CanvasLayer
+var _hid := []
+
+
+static func play(arena_: Node3D, method_: String) -> Node:
+	var k: Node = (load("res://scripts/kill_scene.gd") as GDScript).new()
+	k.name = "KillScene"
+	k.arena = arena_
+	k.method = method_
+	arena_.add_child(k)
+	return k
+
+
+func _ready() -> void:
+	_hero = arena.hero
+	_boss = arena.dummy
+	_size = _boss.model.scale.y
+	_boss_y = _boss.model.position.y
+	_set_stage()
+	_seat(_hero, _stage)
+	_seat(_boss, _stage * Transform3D(Basis(Vector3.UP, PI if method == "BRUTAL" else 0.0), BOSS_AT[method]))
+	for n: Node3D in _bystanders():
+		n.visible = false
+		_hid.append(n)
+	cam = Camera3D.new()
+	cam.fov = FOV
+	add_child(cam)
+	cam.make_current()
+	_curtain()
+	_pose(0.0)
+	_frame(0.0)
+
+
+## Out of the game's hands: no tree, no solvers, no physics. This node moves the clip.
+func _seat(c: CharacterBody3D, at: Transform3D) -> void:
+	c.set_physics_process(false)
+	c.velocity = Vector3.ZERO
+	if c.ragdoll != null:
+		c.ragdoll.physical_bones_stop_simulation()
+		c.ragdoll.active = false
+	for m in [c.foot_ik, c.twist, c.pose_blend, c.low_reach, c.look]:
+		if m != null:
+			m.active = false
+	c.tree.active = false
+	c.global_position = at.origin
+	c.heading = at.basis.get_euler().y
+	c.model.rotation.y = c.heading
+	if not c.anim.has_animation_library("kills"):
+		c.anim.add_animation_library("kills", load(LIB))
+	c.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	c.anim.active = true
+	c.anim.play("kills/" + method.capitalize() + ("Cain" if c == _hero else "Boss"), 0.0)
+
+
+func _process(dt: float) -> void:
+	if done:
+		return
+	_real += dt
+	var slow: Array = SLOW[method]
+	t += dt * (float(slow[2]) if t >= slow[0] and t < slow[0] + slow[1] else 1.0)
+	_pose(minf(t, LENGTH[method]))
+	for i in range(beats_hit, BEATS[method].size()):
+		var b: Array = BEATS[method][i]
+		if t >= b[0]:
+			beats_hit += 1
+			_beat(b)
+	_frame(dt)
+	if t >= LENGTH[method]:
+		finish()
+
+
+## Ends it now, at the last pose. Safe to call at any time and more than once.
+func skip() -> void:
+	finish()
+
+
+func finish() -> void:
+	if done:
+		return
+	done = true
+	beats_hit = BEATS[method].size()
+	_pose(LENGTH[method])
+	_hero.anim.stop(true)
+	_boss.anim.pause()                     # he stays where he fell
+	_boss.model.position.y = _boss_y
+	for m in [_hero.foot_ik, _hero.twist, _hero.pose_blend, _hero.low_reach, _hero.look]:
+		if m != null:
+			m.active = true
+	_hero.pose_blend.reset()
+	_hero.tree.active = true
+	_hero.set_physics_process(true)
+	for n in _hid:
+		if is_instance_valid(n):
+			n.visible = true
+	arena.rig.cam.make_current()
+	arena.rig.snap()
+	over.emit()
+	queue_free()
+
+
+# ---------------------------------------------------------------- the bodies
+
+func _pose(at: float) -> void:
+	_boss.model.position.y = _boss_y
+	_hero.anim.seek(at, true)
+	_boss.anim.seek(at, true)
+	if _size > 1.02:
+		_fit(at)
+
+
+## The clips are made for two men of one size. On a bigger one, Cain's hands go to where his neck or head really
+## is; while he hangs by the throat, his throat stays where the arm can hold it, so his feet hang lower instead.
+func _fit(at: float) -> void:
+	var hold := {}
+	if method == "BRUTAL":
+		var up := smoothstep(GRAB, HELD, at) * (1.0 - smoothstep(SLAM - 0.1, SLAM, at))
+		_boss.model.position.y = _boss_y - _over("neck_01").y * up
+		hold["r"] = ["neck_01", smoothstep(0.06, GRAB, at) * (1.0 - smoothstep(SLAM + 0.16, SLAM + 0.34, at))]
+		if at > SLAM + 0.3:
+			hold["r"] = ["spine_03", smoothstep(FIST - 0.12, FIST, at) * (1.0 - smoothstep(FIST + 0.34, FIST + 0.62, at))]
+		hold["l"] = ["spine_03", smoothstep(SLAM + 0.05, SLAM + 0.3, at) * (1.0 - smoothstep(FIST + 0.3, FIST + 0.55, at))]
+	else:
+		var on := smoothstep(0.08, GRIP, at) * (1.0 - smoothstep(SNAP + 0.18, SNAP + 0.5, at))
+		hold = {"l": ["Head", on], "r": ["Head", on]}
+	var sk: Skeleton3D = _hero.skeleton
+	for s: String in hold:
+		var w: float = hold[s][1]
+		if w <= 0.0:
+			continue
+		var arm := ["upperarm_", "lowerarm_", "hand_"].map(func(b): return sk.find_bone(b + s))
+		var to: Vector3 = sk.global_transform * sk.get_bone_global_pose(arm[2]).origin + _over(hold[s][0]) * w
+		FootIK._two_bone(sk, arm, sk.global_transform.affine_inverse() * to, Vector3.ZERO)
+
+
+## How far a bone of his is from where it would be on a man of normal size.
+func _over(bone: String) -> Vector3:
+	var sk: Skeleton3D = _boss.skeleton
+	var p := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin
+	var foot: Vector3 = _boss.global_position + Vector3(0, _boss_y, 0)
+	var off := p - foot - Vector3(0, _boss.model.position.y - _boss_y, 0)
+	return p - (foot + off / _size)
+
+
+# ---------------------------------------------------------------- the stage
+
+## Cain stays close to where he is, turned so there's floor ahead for the boss and a clear line for the camera.
+func _set_stage() -> void:
+	var floor_y: float = _hero.global_position.y
+	var near: Vector3 = _boss.skeleton.global_transform * _boss.skeleton.get_bone_global_pose(_boss.skeleton.find_bone("pelvis")).origin
+	near.y = floor_y
+	var spots: Array[Vector3] = [_hero.global_position, near, _hero.global_position.lerp(near, 0.5)]
+	var to := near - _hero.global_position
+	var first := atan2(to.x, to.z) if to.length() > 0.1 else float(_hero.heading)
+	var fallback := Transform3D(Basis(Vector3.UP, first), _hero.global_position)
+	var best := -1
+	for p in spots:
+		for i in 12:
+			var turn := TAU / 12.0 * float((i + 1) / 2) * (1.0 if i % 2 == 0 else -1.0)
+			var at := Transform3D(Basis(Vector3.UP, first + turn), p)
+			if not _floor_free(at):
+				continue
+			var c := _find_cam(at)
+			if c >= 0 and (best < 0 or c < best):
+				best = c
+				_stage = at
+				_cam_at = _cam_spot(c)
+			if best in [0, 1]:
+				return
+	if best < 0:                           # boxed in: play it anyway, from over his shoulder and high
+		_stage = fallback
+		_cam_at = Vector3(1.8, 3.4, -1.6)
+
+
+func _floor_free(at: Transform3D) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.0, 1.1, float(ROOM[method]) + 0.35)
+	q.shape = box
+	q.transform = at * Transform3D(Basis(), Vector3(0, 0.75, float(ROOM[method]) / 2.0 - 0.1))
+	q.collision_mask = 1
+	return arena.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## The first camera with nothing between it and either of them. Even = as listed, odd = its mirror image.
+func _find_cam(at: Transform3D) -> int:
+	var space := arena.get_world_3d().direct_space_state
+	for i in CAMS[method].size() * 2:
+		var eye := at * _cam_spot(i)
+		var clear := true
+		for p in [LOOK[method], Vector3(0, 1.55, 0.0), Vector3(0, 0.3, ROOM[method] - 0.4)]:
+			var ray := PhysicsRayQueryParameters3D.create(at * p, eye + (eye - at * p).normalized() * 0.25, 1)
+			clear = clear and space.intersect_ray(ray).is_empty()
+		if clear:
+			return i
+	return -1
+
+
+func _cam_spot(i: int) -> Vector3:
+	var c: Vector3 = CAMS[method][i / 2]
+	return c * Vector3(-1, 1, 1) if i % 2 == 1 else c
+
+
+## Anyone else standing in the picture steps out of it. The fox may stay.
+func _bystanders() -> Array:
+	var out := []
+	var foes: Variant = arena.get("_foes")
+	if foes is Array:
+		for f in foes:
+			if is_instance_valid(f.actor) and f.actor.visible and (_stage.affine_inverse() * f.actor.global_position).length() < 3.5:
+				out.append(f.actor)
+	return out
+
+
+# ---------------------------------------------------------------- camera, beats, screen
+
+func _frame(dt: float) -> void:
+	var u := t / float(LENGTH[method])
+	var look: Vector3 = LOOK[method]
+	if method == "BRUTAL":                 # up with him, then down with him
+		look.y += 0.28 * smoothstep(GRAB, HELD, t) * (1.0 - smoothstep(SLAM - 0.1, SLAM + 0.15, t)) - 0.35 * smoothstep(SLAM - 0.1, SLAM + 0.2, t) * (1.0 - smoothstep(FIST + 0.5, LENGTH[method], t))
+	else:
+		look.y -= 0.18 * smoothstep(SNAP + 0.3, SNAP + 1.0, t)
+	var eye := _cam_at.lerp(look, 0.13 * u)          # a slow push in
+	var rig: Node3D = arena.rig
+	var s: float = rig.trauma * rig.trauma * 0.22
+	cam.global_position = _stage * eye + Vector3(sin(_real * 71.0), sin(_real * 83.0 + 1.0), 0) * s
+	cam.look_at(_stage * look, Vector3.UP)
+	cam.rotate_object_local(Vector3.BACK, sin(_real * 67.0) * s * 0.15)
+
+
+func _beat(b: Array) -> void:
+	var at: Vector3 = _boss.skeleton.global_transform * _boss.skeleton.get_bone_global_pose(_boss.skeleton.find_bone(b[2])).origin
+	arena.get_node("/root/Feel").impact(at, b[1], arena)
+	if b[1] >= 0.8:
+		_embers(at)
+	if b[3] != "":
+		get_node("/root/Subs").cue(b[3])
+
+
+## The demon in him comes out as sparks that go up and hang there, not blood.
+func _embers(at: Vector3) -> void:
+	var p: CPUParticles3D = arena.get_node("/root/Feel").burst(at, 1.0, arena)
+	p.lifetime = 0.9
+	p.gravity = Vector3(0, 1.2, 0)
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 2.4
+
+
+## Black bars, nothing else on screen, and a tap anywhere to skip.
+func _curtain() -> void:
+	_ui = CanvasLayer.new()
+	_ui.layer = 5
+	add_child(_ui)
+	var all := Control.new()
+	all.set_anchors_preset(Control.PRESET_FULL_RECT)
+	all.mouse_filter = Control.MOUSE_FILTER_STOP
+	all.gui_input.connect(func(e: InputEvent):
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and _real > NO_SKIP:
+			skip())
+	_ui.add_child(all)
+	for top in [true, false]:
+		var bar := ColorRect.new()
+		bar.color = Color.BLACK
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.anchor_right = 1.0
+		bar.anchor_top = 0.0 if top else 0.91
+		bar.anchor_bottom = 0.09 if top else 1.0
+		all.add_child(bar)
