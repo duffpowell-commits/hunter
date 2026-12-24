@@ -846,6 +846,11 @@ func is_acting(what: String) -> bool:
 	return _acting.has(what)
 
 
+## In the middle of a move, a lunge or the air: a looks-only clip has to wait, or it would cut the move short.
+func is_busy() -> bool:
+	return not _acting.is_empty() or dash_t > 0.0 or not mode in ["ground", "crouch"]
+
+
 ## A knockback's shot no longer cross-fades, and the fades used to scale its travel (0.08 s in,
 ## 0.15 s out). Do the same here, so it still throws you exactly as far.
 func _root_ease(a: String) -> float:

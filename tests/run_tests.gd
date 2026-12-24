@@ -2480,6 +2480,33 @@ func test_the_demon_shows_in_big_moments_only() -> void:
 	var went: Vector3 = (a.hero.global_position - stood).normalized()
 	check(went.dot(Vector3(sin(2.5), 0, cos(2.5))) > 0.95, "a roll out of it goes the way he was facing (%s)" % went)
 	check(absf(wrapf(a.hero.model.rotation.y - 2.5, -PI, PI)) < 0.01, "and his body is back on it at once")
+	# A roll already under way when the sheet closes is the same roll, moment or not (Codex, PR #58).
+	while a.hero.is_acting("dodge"):
+		a.hero._physics_process(0.02)
+	var rolls := []
+	for moment in [false, true]:
+		a.hero.global_position = stood
+		a.hero.velocity = Vector3.ZERO
+		a.hero.heading = 2.5
+		a.hero.act("dodge")
+		for i in 5:
+			a.hero._physics_process(0.02)
+		if moment:
+			a.show_demon()
+		var ticks := 0
+		while a.hero.is_acting("dodge") and ticks < 200:
+			if moment:
+				a._tick_big_moment(0.02)
+			a.hero._physics_process(0.02)
+			ticks += 1
+		rolls.append([ticks, a.hero.global_position - stood])
+	check(rolls[0][0] > 50 and rolls[1][0] == rolls[0][0], "a roll lasts as long with the moment as without (%d, %d ticks)" % [rolls[0][0], rolls[1][0]])
+	check((rolls[1][1] as Vector3).distance_to(rolls[0][1]) < 0.001, "and carries him as far (%s, %s)" % [rolls[0][1], rolls[1][1]])
+	a._tick_big_moment(0.02)
+	a.hero._physics_process(0.02)
+	a.hero._physics_process(0.02)
+	check(a.hero._shot_on("let_it_out"), "the moment starts once the roll is done")
+	a._moment_t = -1.0
 	a.show_demon()
 	a._tick_big_moment(0.01)
 	a.hero._physics_process(0.02)
