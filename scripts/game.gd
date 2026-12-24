@@ -628,6 +628,10 @@ func _on_gesture(kind: String, v: Vector2) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if paused or over:
 		return
+	if arena.has_method("in_kill_scene") and arena.call("in_kill_scene"):
+		if e.is_pressed() and not e.is_echo():
+			arena.kill_scene.skip()
+		return
 	# Actions, not keys: keyboard, gamepad and remaps (Controls autoload).
 	if e.is_action_pressed("attack"):
 		arena.light()
@@ -723,6 +727,9 @@ func _choose_finish(sh: VBoxContainer, method: String) -> void:
 	if not result.is_empty():
 		get_node("/root/Subs").cue("[%s finisher]" % method.to_lower())
 		checkpoint()
+		if arena.has_method("play_kill"):
+			modulate.a = 0.0               # the picture is his: every button and number steps aside
+			arena.call("play_kill", method).over.connect(func(): modulate.a = 1.0)
 	_refresh_hud()
 
 
@@ -984,6 +991,8 @@ var last_voice_kind := ""     # read by autoplay (VOICE LINE PASS)
 func pause() -> void:
 	if paused or over:
 		return
+	if arena.has_method("in_kill_scene") and arena.call("in_kill_scene"):
+		arena.kill_scene.skip()             # everything's paid out already, and the menu needs the screen
 	paused = true
 	arena.process_mode = Node.PROCESS_MODE_DISABLED     # the fight freezes under the menu
 	checkpoint()

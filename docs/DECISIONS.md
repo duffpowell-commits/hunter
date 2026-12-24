@@ -1,5 +1,19 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-24: Cain's two boss kills (Claude; Duff's note of Dec 23, relayed by Torque: "clean kills and brutal kills")
+
+Duff's yes on the film comes before any merge. Claude's calls, all easy to change:
+
+1. *CLEAN* = from behind, both hands on the kneeling boss's head, one turn, he drops. No sparks: it's quiet.
+   *BRUTAL* = up by the throat, slammed on his back, a fist through him. Sparks, shake, no blood.
+2. *Every boss with a FINISH* gets the same two. Price has no FINISH (his end is COLLECT), so he has none.
+3. *Looks only.* Rewards are booked before it starts. A tap skips it, a pause or a call ends it, and a closed tab
+   loses nothing. The HUD steps aside and EAT waits for it (3.1 and 3.7 s).
+4. *Both bodies play one matched pair of clips* on a shared stage, off one clock, with the ragdoll and every solver
+   off. The scene looks for clear floor and a camera nothing drawn stands in front of; a boxed-in kill plays from high up.
+5. *Not done:* SILENT KILL and TAKEDOWN on minions keep the heavy swing. A short neck snap for SILENT KILL is the
+   obvious next one, if Duff wants it.
+
 ## 2026-12-23: the whole game painted (Claude; Duff: "Get an art pass on hunter in its own lane please")
 
 **Looks only. No rule, timing, number, collision or save changed.** The look is the one Duff settled on

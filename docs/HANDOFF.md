@@ -231,6 +231,10 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-24 Claude (Duff's note through Torque, Dec 23): Cain's two boss kills. Picking CLEAN or BRUTAL now plays one
+  (`scripts/kill_scene.gd`; clips `assets/anim/cain_kills.res`, baked by `tools/bake_cain_kills.gd`), then EAT. Looks only:
+  the rewards are booked first, a tap or a pause ends it. It picks its own spot and camera from what's drawn in the room.
+  `_fit()` keeps his hands on a bigger boss. Not used yet: SILENT KILL and TAKEDOWN still swing the heavy. DECISIONS 2026-12-24.
 - 2026-12-24 Claude (Codex on eb97cd2): a punch that changed between high and low just before it lands is whole when it does:
   `land_on()` drops what's left of the old steering and pose, or the hit-stop froze it there. `test_a_late_change_is_whole_when_it_lands`
   reads the wrist after every modifier, over real ticks. Gotcha: a switched-off arena takes its floor with it.

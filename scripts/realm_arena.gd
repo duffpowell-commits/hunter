@@ -675,6 +675,8 @@ func shatter_mirror(i: int) -> bool:
 
 
 func context_label() -> String:
+	if in_kill_scene():
+		return ""
 	if hero.dead or asleep > 0.0:
 		return ""                      # nothing is offered to a corpse (M7 review) or a sleeper (M8 review)
 	if rules != null and rules.config.get("finale", false) == true and boss_defeated:

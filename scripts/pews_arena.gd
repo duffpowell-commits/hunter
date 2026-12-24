@@ -560,6 +560,8 @@ func _special_move(dir: String) -> Dictionary:
 
 
 func context_label() -> String:
+	if in_kill_scene():
+		return ""
 	var combo_c := combo_move()
 	if not combo_c.is_empty() and not boss_defeated:
 		return combo_c
