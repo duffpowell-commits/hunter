@@ -168,6 +168,8 @@ func _fist() -> bool:
 		return false
 	if holding or hero.guard or hero.dash_t > 0.0 or hero.speed() > RUNNING:
 		return true
+	if hero._shot_on("let_it_out"):        # clutching, then claws: the clip's own hands
+		return true
 	for a in hero.actions:
 		if hero.is_acting(a) and not a in ["hit_chest", "hit_head", "getup"]:
 			return true

@@ -112,29 +112,41 @@ func _apply_loadout() -> void:
 	dodge_perk = float(perk.dodge_cooldown)
 
 
-var _moment_t := 0.0                   # seconds left of the body he's showing; 0 = he's himself
+var _moment_t := -1.0                  # seconds into a big moment; below 0 = he's himself
 
 
-## A big moment: the disguise breaks and the demon shows, then the horns, then he's Cain again (Duff, Dec 23
-## 2026: "Big moments only"). Looks only: same reach, speed and damage.
+## A big moment: the disguise breaks. Cain doubles over, the horns push through, the demon comes out on the
+## clip's roar, then the horns are the last to go and he's himself again (Duff, Dec 23 2026: "Big moments
+## only", about five seconds). Looks only: same reach, speed and damage, and he can walk or fight out of it.
 func show_demon() -> void:
-	hero_body.wear("demon")
-	_moment_t = float(GameData.load_json("people").big_moment.demon)
-	get_node("/root/Feel").burst(hero.global_position + Vector3(0, 1.1, 0), 1.0, self)
+	_moment_t = 0.0
+
+
+func in_big_moment() -> bool:
+	return _moment_t >= 0.0
 
 
 func _tick_big_moment(dt: float) -> void:
-	if _moment_t <= 0.0:
+	if _moment_t < 0.0:
 		return
-	_moment_t -= dt
-	if _moment_t > 0.0:
+	if _moment_t == 0.0:
+		if hero.move_input == Vector2.ZERO:
+			hero.heading = 0.0             # standing: he faces us for it. Walking, he keeps his way
+		hero.act("let_it_out")
+	_moment_t += dt
+	var ev: Dictionary = GameData.load_json("anim_events").cain_let_it_out
+	var secs: Dictionary = GameData.load_json("people").big_moment
+	var out := float(ev.demon[0]) / float(ev.fps)
+	if _moment_t < float(ev.horns[0]) / float(ev.fps):
 		return
-	if hero_body.form == "demon":
-		hero_body.wear("horns")
-		_moment_t = float(GameData.load_json("people").big_moment.horns)
-	else:
+	if _moment_t >= out + float(secs.demon) + float(secs.horns):
 		hero_body.wear("human")
-		_moment_t = 0.0
+		_moment_t = -1.0
+	elif _moment_t < out or _moment_t >= out + float(secs.demon):
+		hero_body.wear("horns")
+	elif hero_body.form != "demon":
+		hero_body.wear("demon")
+		get_node("/root/Feel").burst(hero.global_position + Vector3(0, 1.1, 0), 1.0, self)
 
 
 var _loadout_t := 0.0

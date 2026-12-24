@@ -516,6 +516,7 @@ func _refresh_hud() -> void:
 			explainer.drop("study")
 		if arena.combat.weapon != "":
 			vals["wear"] = arena.combat.durability
+		explainer.hush = arena.has_method("in_big_moment") and arena.in_big_moment()
 		explainer.watch(vals)
 	if where == "lair" and not _lair_map_done and arena.has_method("idle") and bool(arena.call("idle")) \
 			and not has_node("Coach_lair_map") and get_tree().get_nodes_in_group("sheet").is_empty():

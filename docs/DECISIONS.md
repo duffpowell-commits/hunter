@@ -23,9 +23,11 @@ Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour
    software renderer can spend them all watching the fox run.
 
 8. *Cain stays himself* (Duff, Dec 23: "Big moments only"). Corruption changes the lair, never his body. The demon
-   shows when he eats a boss: 3.5 s, then the horns for 1.4 s, then he's Cain. Seconds in `data/people.json`,
-   `big_moment`; another moment calls `show_demon()` in `scripts/hunt_arena.gd`. Duff said yes to the boss moment
-   on Dec 23 (9:04 PM CT). Any other scene is still to be chosen.
+   shows when he eats a boss, once the voice sheet closes: he doubles over (`cain_let_it_out.glb`, PR #50), the horns
+   break through, the demon comes out on the clip's roar, the horns go last. About five seconds from first horn to
+   himself. Beats in `data/anim_events.json`, the rest in `data/people.json` `big_moment`; another moment calls
+   `show_demon()` in `scripts/hunt_arena.gd`. The rules don't count it as a move, and walking off ends the clip.
+   Duff said yes to the boss moment on Dec 23 (9:04 PM CT). Any other scene is still to be chosen.
 
 **Still plain:** ending cards, item pictures, buttons, the training dummy, warning rings.
 

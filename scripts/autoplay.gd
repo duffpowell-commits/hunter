@@ -456,8 +456,13 @@ func _pews_checks() -> void:
 	await _click("EAT")
 	_check(arena.rules.eaten and arena.portal_ready and _has_label("BROTHER VESPER LYLE"),
 		"PEWS EAT PASS (EAT opens the voice sheet)")
-	_check(arena.hero_body.form == "demon", "PEWS DEMON PASS (eating Vesper brings the demon out for a moment)")
+	_check(arena.hero_body.form == "human", "PEWS SHEET PASS (the moment waits for the voice sheet to close)")
 	await _click("CLOSE")
+	var from := Time.get_ticks_msec()
+	while arena.hero_body.form != "demon" and Time.get_ticks_msec() - from < 60000:
+		await get_tree().process_frame
+	_check(arena.hero_body.form == "demon", "PEWS DEMON PASS (eating Vesper: he doubles over, horns, then the demon)")
+	_shot("flow_pews_demon")
 	# CONTINUE mid-hunt keeps the boss, the loot and where the hero stood (M2 review: the door).
 	var stood: Vector3 = arena.hero.position
 	await _click("PAUSE")

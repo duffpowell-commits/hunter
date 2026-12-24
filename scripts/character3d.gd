@@ -46,7 +46,9 @@ const ACTIONS := {
 const REACTIONS := ["knockback", "getup", "hit_chest", "hit_head"]
 ## How long an action counts as "acting" when that isn't its clip's length. The rules (hit window,
 ## stun, the roll's travel) were tuned on these, so a longer or trimmed clip changes only the look.
-const RULE_TIME := {"hook": 0.4667, "getup": 0.0, "dodge": 1.4833}
+const RULE_TIME := {"hook": 0.4667, "getup": 0.0, "dodge": 1.4833, "let_it_out": 0.0}
+## Looks-only clips: walking off (faster than GET_UP_MOVE) ends them, and any other move replaces them.
+const SHOWN_ONLY := ["getup", "let_it_out"]
 ## Seconds into a clip when the blow is fully out. act(what, hit_in) starts the clip late and plays
 ## its wind-up faster or slower so that moment falls exactly when the rules land the hit.
 ## Why (Dec 22, 2026, Duff's combat film): hits landed up to 0.2 s before the fist got there.
@@ -100,6 +102,7 @@ var mode := "ground"
 ## ACTIONS). Why (Hunter M1, Nov 21): Hunter needs heavy, specials and weapon swings from the same
 ## CC0 clip library without editing ACTIONS for every game.
 var extra_actions := {}
+var extra_clips := {}                   # more clip libraries for this one character, like EXTRA_CLIPS
 var actions := {}                       # ACTIONS + extra_actions, built in _ready
 var dead := false
 var crouching := false
@@ -166,10 +169,11 @@ func _ready() -> void:
 	anim = model.find_children("*", "AnimationPlayer", true, false)[0]
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	bind_skins(model, skeleton)
-	for lib in EXTRA_CLIPS:
+	var libs := EXTRA_CLIPS.merged(extra_clips)
+	for lib in libs:
 		if anim.has_animation_library(lib):
 			continue
-		var res: Resource = load(EXTRA_CLIPS[lib])
+		var res: Resource = load(libs[lib])
 		if res is AnimationLibrary:
 			anim.add_animation_library(lib, res)
 			continue
@@ -794,8 +798,10 @@ func _tick_actions(dt: float) -> void:
 		if _swing.t > float(_swing.contact) + 0.0001:
 			tree.set("parameters/rate_%s/scale" % _swing.what, 1.0)
 			_swing = {}
-	if _shot_on("getup") and (move_input.length() > GET_UP_MOVE or mode != "ground"):
-		stop_act("getup", 0.25)
+	if move_input.length() > GET_UP_MOVE or mode != "ground":
+		for a in SHOWN_ONLY:
+			if _shot_on(a):
+				stop_act(a, 0.25)
 	var dash := dash_t > 0.0 and mode == "ground"
 	if dash != _dashing:
 		_dashing = dash

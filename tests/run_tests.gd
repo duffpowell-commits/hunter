@@ -2418,13 +2418,34 @@ func test_the_demon_shows_in_big_moments_only() -> void:
 	a.rules.boss_defeated = true
 	a.rules.finisher = "clean"
 	a.can_pick_up = false
+	a._nearest_plate = null                # what lies near the door isn't what this is about
+	a._nearest_loot = null
 	a.context_action()
-	check(a.rules.eaten and a.hero_body.form == "demon", "eating the boss brings the demon out")
+	check(a.rules.eaten and a.hero_body.form == "human", "eating the boss starts it: he's still himself on the first frame")
+	var ev: Dictionary = GameData.load_json("anim_events").cain_let_it_out
 	var secs: Dictionary = GameData.load_json("people").big_moment
-	a._tick_big_moment(float(secs.demon) + 0.01)
+	a._tick_big_moment(0.01)
+	a.hero._physics_process(0.02)
+	a.hero._physics_process(0.02)
+	check(a.hero._shot_on("let_it_out") and not a.hero.is_acting("let_it_out"), "his body lets it out, and the rules don't count it as a move")
+	check(a.in_big_moment(), "and the one-line tips wait (game.gd), so nothing covers him")
+	a._tick_big_moment(float(ev.horns[0]) / float(ev.fps))
+	check(a.hero_body.form == "horns", "the horns break through first")
+	a._tick_big_moment(float(ev.demon[0] - ev.horns[0]) / float(ev.fps))
+	check(a.hero_body.form == "demon", "then the demon, on the clip's own beat")
+	a._tick_big_moment(float(secs.demon))
 	check(a.hero_body.form == "horns", "the horns go last")
-	a._tick_big_moment(float(secs.horns) + 0.01)
-	check(a.hero_body.form == "human", "and he is himself again")
+	a._tick_big_moment(float(secs.horns))
+	var shown := float(ev.demon[0] - ev.horns[0]) / float(ev.fps) + float(secs.demon) + float(secs.horns)
+	check(shown > 4.5 and shown < 5.5, "about five seconds from first horn to himself again (%.1f), as Duff said yes to" % shown)
+	check(a.hero_body.form == "human" and not a.in_big_moment(), "and he is himself again")
+	a.show_demon()
+	a._tick_big_moment(0.01)
+	a.hero._physics_process(0.02)
+	a.hero.move_input = Vector2(1, 0)
+	a.hero._physics_process(0.02)
+	a.hero._physics_process(0.02)
+	check(not a.hero._shot_on("let_it_out"), "walking off ends the clip: it never holds the player")
 	a.free()
 	_restore_profile(prof)
 

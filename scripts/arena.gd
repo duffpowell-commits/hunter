@@ -161,7 +161,9 @@ func _ready() -> void:
 	hero.name = "Hero"
 	hero.hero_light = true
 	hero.can_swim = false
-	hero.extra_actions = clips
+	var out: Dictionary = GameData.load_json("anim_events").cain_let_it_out
+	hero.extra_clips = {"out": str(out.file)}
+	hero.extra_actions = clips.merged({"let_it_out": "out/" + str(out.clip)})
 	add_child(hero)
 	hero_body = PaintedBody.dress(hero, "cain")
 	dummy = Character3D.new()
