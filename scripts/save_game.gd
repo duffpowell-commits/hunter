@@ -69,9 +69,10 @@ func clear() -> bool:
 		_cleared = not file.drop(path)
 		return not _cleared
 	var left := path + LEFT
-	# On a phone a rename needs no room. In a browser the old name can't go missing (safe_file.gd drop), so it's copied.
-	var text := FileAccess.get_file_as_string(path)
-	if SafeFile.there(left) or not (file.put(left, text) if file.empties else file.move(path, left)):
+	# On a phone a rename needs no room. In a browser the old name can't go missing (safe_file.gd drop), so what's owed is
+	# written out from memory, never copied from a file that might read short (Codex on aba55b8). put reads it back.
+	var note := JSON.stringify({"_version": VERSION, "carry": _owed.carry, "carry_id": _owed.carry_id})
+	if SafeFile.there(left) or not (file.put(left, note) if file.empties else file.move(path, left)):
 		push_warning("kept %s: its old rewards aren't saved anywhere else yet" % path)
 		_cleared = true
 		return false

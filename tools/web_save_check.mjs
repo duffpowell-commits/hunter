@@ -35,26 +35,33 @@ const open = async () => {
   p = c.pages()[0];
   p.on('console', (m) => { if (/SCRIPT ERROR|Failed to save/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   // While window.hold is on, the browser lists its files and then waits before it copies the changed ones: a slow phone's
-  // storage. window.wrote lists what the copies wrote, each once its transaction has committed.
+  // storage. Each copy gets a number, and the transaction it opens carries it, so window.wrote says which copy wrote what,
+  // each once that transaction has committed.
   await p.addInitScript(() => {
     window.held = [];
     window.wrote = [];
+    window.copies = 0;
+    window.copy = 0;           // the copy running right now
     window.letGo = () => { window.hold = false; window.held.splice(0).forEach((f) => f()); };
     const real = IDBIndex.prototype.openKeyCursor;
     IDBIndex.prototype.openKeyCursor = function (...a) {
       const q = real.apply(this, a), out = {};
       q.onsuccess = (e) => {
         if (e.target.result) return out.onsuccess(e);
-        const go = () => out.onsuccess({ target: { result: null } });
+        const id = ++window.copies;
+        const go = () => { window.copy = id; try { out.onsuccess({ target: { result: null } }); } finally { window.copy = 0; } };
+        go.id = id;
         return window.hold ? window.held.push(go) : go();
       };
       q.onerror = (e) => out.onerror && out.onerror(e);
       return out;
     };
+    const begin = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...a) { const t = begin.apply(this, a); t.copy = window.copy; return t; };
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (v, k) {
       const size = v && v.contents ? v.contents.length : -1;
-      this.transaction.addEventListener('complete', () => window.wrote.push([String(k), size]));
+      this.transaction.addEventListener('complete', () => window.wrote.push([String(k), size, this.transaction.copy]));
       return put.call(this, v, k);
     };
   });
@@ -127,15 +134,16 @@ try {
   const before = await kept();
   must(before.is === 'run' && before.run.hp === 1, `before the copy goes on, the 1 HP run should be kept, not ${say(before)}`);
   must((await p.evaluate((f) => [window.held.length, window.wrote.filter((w) => w[0] === f).length], FILE)).join() === '1,0', 'one copy should be waiting, and none should have written the run yet');
+  const id = await p.evaluate(() => window.held[0].id);
   await p.evaluate(() => window.letGo());
-  const wrote = await until(() => p.evaluate((f) => window.wrote.filter((w) => w[0] === f)[0], FILE), 8000,
-    'the waiting copy to write the run file' + (errors.length ? ` (${errors[0]})` : ''));
+  const wrote = await until(() => p.evaluate(([f, n]) => window.wrote.filter((w) => w[0] === f && w[2] === n)[0], [FILE, id]), 8000,
+    'the waiting copy itself to write the run file' + (errors.length ? ` (${errors[0]})` : ''));
   must(!errors.length, errors.join('\n  '));
   must(wrote[1] === 0, `the copy wrote ${wrote[1]} bytes: he never died, or his run came back`);
   const after = await kept();
   must(after.is === 'empty', `the copy finished, and the browser keeps ${say(after)}`);
   await nap(3000);
-  console.log(`dying: the copy that was waiting finished, and the browser keeps ${say(await kept())}`);
+  console.log(`dying: the copy that was waiting (number ${id}) wrote the run file and finished, and the browser keeps ${say(await kept())}`);
   // Close the browser for good and open it again: no run came back, and the first button starts a new one.
   await c.close();
   await open();

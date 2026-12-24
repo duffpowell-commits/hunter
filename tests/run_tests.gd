@@ -4352,6 +4352,27 @@ func test_a_browser_empties_an_ended_run() -> void:
 				save.read()
 				save.write({"where": "pews", "hp": 10})
 			check(int(prof.data.cash) == 10, "%s, %s: its rewards arrive once ($%s)" % [what, fault, prof.data.cash])
+		# Codex on aba55b8: the old file comes back short when the run ends. What's owed was read whole before, so it's safe.
+		if web:
+			prof.reset()
+			save.file.fault = ""
+			save._owed = {}
+			save._cleared = false
+			file_of.call(left, "")
+			file_of.call(save.path, old)
+			prof.file.fault = "short"
+			save.read()
+			var note := FileAccess.get_file_as_string(save.path)
+			file_of.call(save.path, note.left(note.length() / 2))
+			check(save.clear() and not save.exists(), what + ": a short old file still ends")
+			prof.file.fault = ""
+			for restart in 2:
+				prof.load_profile()
+				save._owed = {}
+				save._cleared = false
+				save.read()
+				save.write({"where": "pews", "hp": 10})
+			check(int(prof.data.cash) == 10, "%s: and its rewards still arrive once ($%s)" % [what, prof.data.cash])
 		save.file.empties = false
 		save.clear()
 		prof.reset()
