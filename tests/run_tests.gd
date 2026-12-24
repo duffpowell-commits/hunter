@@ -4255,6 +4255,33 @@ func test_start_fresh_finishes_or_changes_nothing() -> void:
 	_restore_profile(prof)
 
 
+## Codex on fed9e0f: START FRESH's new file is only ever a blank one, so a leftover never becomes the profile, with or
+## without a live one beside it, and it never costs a backup.
+func test_a_leftover_new_file_is_never_the_profile() -> void:
+	var prof := _fresh_profile("test_prof_leftover")
+	var aside: String = prof.path + ".damaged"
+	var put := func(to: String, text: String) -> void:
+		var f := FileAccess.open(to, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	for live: String in ["", "{\"_version\": 2, \"cash\": 10}", "{cut off"]:
+		for leftover: String in ["{\"_version\": 2, \"cash\": 99}", "{half"]:
+			var what := "live '%s', leftover '%s'" % [live.left(8), leftover.left(8)]
+			prof.reset()
+			if live != "":
+				put.call(prof.path, live)
+			put.call(prof.path + ".new", leftover)
+			put.call(aside, "an older backup")
+			prof.load_profile()
+			check(int(prof.data.cash) == (10 if live.contains("10") else 0), "%s: only the live file counts (cash %d)" % [what, int(prof.data.cash)])
+			check(prof.unreadable == (live == "{cut off"), what + ": and only the live file can be damaged")
+			check(not FileAccess.file_exists(prof.path + ".new"), what + ": the leftover is cleared away")
+			check(FileAccess.get_file_as_string(aside) == "an older backup", what + ": the backup isn't touched")
+			check(live == "" or FileAccess.get_file_as_string(prof.path) == live, what + ": nor is the live file")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(aside))
+	_restore_profile(prof)
+
+
 ## Vig's play of build 137: a brief T-pose on CONTINUE. It was the falling pose, arms out: the hero hadn't touched
 ## the floor yet on his first tick, so every scene opened with him in the air for a moment.
 func test_hero_starts_on_his_feet() -> void:

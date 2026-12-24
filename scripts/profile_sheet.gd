@@ -15,8 +15,7 @@ static func open(parent: Node, on_fixed: Callable) -> VBoxContainer:
 	var status := UI.label("", 18, UI.DIM)
 	var row := UI.columns()
 	row.add_child(UI.button("TRY AGAIN", func():
-		prof.load_profile()
-		if prof.unreadable:
+		if not prof.try_again():
 			status.text = "It still won't open."
 			return
 		UI.close_sheet(box)

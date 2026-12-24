@@ -15,7 +15,8 @@ const SafeFile = preload("res://scripts/safe_file.gd")
 ## 1 = Hunter M3 (Nov 23).
 const VERSION := 2
 var path := "user://profile.json"
-## START FRESH's new file, until the damaged one is out of its way.
+## START FRESH's new file, until the damaged one is out of its way. Only ever a blank profile, so a leftover is worth
+## nothing: no live file means a blank profile anyway.
 const NEW := ".new"
 var file := SafeFile.new()
 var data: Dictionary = {}
@@ -33,8 +34,7 @@ func _ready() -> void:
 func load_profile() -> void:
 	data = LairRules.blank()
 	unreadable = false
-	if not FileAccess.file_exists(path) and FileAccess.file_exists(path + NEW):
-		unreadable = not file.move(path + NEW, path)     # START FRESH stopped halfway: finish it, or keep asking
+	_drop_new()
 	if not FileAccess.file_exists(path):
 		return
 	var j := JSON.new()
@@ -73,15 +73,35 @@ func start_fresh() -> bool:
 			aside = "%s.damaged%d" % [path, n]
 			n += 1
 		if not file.move(path, aside):
+			_drop_new()
 			return false
 		if not file.move(path + NEW, path):
-			file.move(aside, path)     # back where it was; if even that fails, load_profile finishes the job
+			file.move(aside, path)     # back where it was; if even that fails, it's still safe under its new name
+			_drop_new()
 			return false
 	elif not file.move(path + NEW, path):
+		_drop_new()
 		return false
 	load_profile()
 	changed.emit()
 	return not unreadable
+
+
+func _drop_new() -> void:
+	if FileAccess.file_exists(path + NEW):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + NEW))
+
+
+## TRY AGAIN: true only when the kept progress opens, or there's none and a new file really saves.
+func try_again() -> bool:
+	load_profile()
+	if unreadable:
+		return false
+	if not FileAccess.file_exists(path) and not save():
+		unreadable = true
+		return false
+	changed.emit()
+	return true
 
 
 ## Tests and the dev menu only. A player never loses the profile.
