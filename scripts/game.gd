@@ -349,7 +349,10 @@ func _clear_names() -> void:
 			# self_modulate, because the prompt pulses and fades itself with modulate, some of it after this.
 			c.self_modulate.a = 0.0 if marks.any(func(m: Rect2): return m.intersects(words)) else 1.0
 		elif (c is Button or c is VoiceBox or c is Explainer or c.name == "Legend") and c.visible:
-			taken.append((c as Control).get_global_rect())
+			var box := (c as Control).get_global_rect()
+			taken.append(box)
+			if c is VoiceBox or c is Explainer:      # a line in a box covers a "!" outright: it waits till that's gone
+				c.modulate.a = 0.0 if marks.any(func(m: Rect2): return m.intersects(box)) else 1.0
 	for mark: Node3D in get_tree().get_nodes_in_group("place_mark"):      # NEXT HUNT's arrow, off the money line
 		if is_ancestor_of(mark):
 			var at := cam.unproject_position(mark.global_position)

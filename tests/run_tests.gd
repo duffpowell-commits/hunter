@@ -4269,6 +4269,34 @@ func test_hints_give_way_to_the_fight() -> void:
 	mark.global_position = cam.project_position(g._ink(other).get_center(), 9.0)
 	g._clear_names()
 	check(_alpha(other) == 0.0, "a minion's ! on the prompt: the prompt gives way")
+	# Vig's play of build 146: the ! can meet the words. A line in a box covered it outright: the one-line
+	# explainers and a voice both sit on that strip.
+	other.free()
+	mark.visible = false
+	g.explainer.queue.clear()
+	g.explainer.queue.append("wear")
+	g.explainer._left = 0.0
+	g.explainer._process(0.0)
+	var voice: Control = preload("res://scripts/voice_box.gd").make("vesper", "Kneel, little ledger.")
+	for box: Control in [g.explainer, voice]:
+		if box == voice:
+			g.add_child(voice)
+		await process_frame
+		await process_frame
+		g._clear_names()
+		check(box.is_visible_in_tree() and box.modulate.a == 1.0, "%s: up while nothing warns" % box.name)
+		for m: Label3D in [g.arena._warn, mark]:
+			m.global_position = cam.project_position(box.get_global_rect().get_center(), 9.0)
+			m.visible = true
+			g._clear_names()
+			check(box.modulate.a == 0.0, "%s: gives way to a !" % box.name)
+			var left: float = box._left
+			box._process(0.5)
+			check(box._left == left, "%s: its seconds wait too, so the line can still be read" % box.name)
+			m.visible = false
+			g._clear_names()
+			check(box.modulate.a == 1.0, "%s: back once the ! is gone" % box.name)
+	voice.free()
 	g.queue_free()
 	await process_frame
 	save.clear()
