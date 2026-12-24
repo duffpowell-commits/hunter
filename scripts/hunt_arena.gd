@@ -130,9 +130,9 @@ func _tick_big_moment(dt: float) -> void:
 	if _moment_t < 0.0:
 		return
 	if _moment_t == 0.0:
-		if hero.move_input == Vector2.ZERO:
-			hero.heading = 0.0             # standing: he faces us for it. Walking, he keeps his way
 		hero.act("let_it_out")
+		if hero.move_input == Vector2.ZERO:    # standing: his body turns to us. His facing for the rules stays
+			hero.shown_turn = wrapf(-hero.heading, -PI, PI)
 	_moment_t += dt
 	var ev: Dictionary = GameData.load_json("anim_events").cain_let_it_out
 	var secs: Dictionary = GameData.load_json("people").big_moment

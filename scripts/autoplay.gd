@@ -462,7 +462,7 @@ func _pews_checks() -> void:
 	while arena.hero_body.form != "demon" and Time.get_ticks_msec() - from < 60000:
 		await get_tree().process_frame
 	_check(arena.hero_body.form == "demon", "PEWS DEMON PASS (eating Vesper: he doubles over, horns, then the demon)")
-	_shot("flow_pews_demon")
+	_shot("pews_demon")
 	# CONTINUE mid-hunt keeps the boss, the loot and where the hero stood (M2 review: the door).
 	var stood: Vector3 = arena.hero.position
 	await _click("PAUSE")
@@ -587,8 +587,10 @@ func _pews_danger_checks() -> void:
 	hp0 = arena.hp
 	arena.last_minion_hit = 0
 	by = Time.get_ticks_msec() + 4000
+	_draw(false)
 	while arena.last_minion_hit == 0 and Time.get_ticks_msec() < by:
 		await get_tree().physics_frame
+	_draw(true)
 	var boosted := int(cfg.minions.zealot_damage) + int(cfg.minions.choir_bonus_damage)
 	_check(arena.last_minion_hit == boosted and hp0 - arena.hp == boosted,
 		"PEWS CHOIR BUFF PASS (Zealot hit for %d with the Choir singing)" % arena.last_minion_hit)
@@ -596,12 +598,14 @@ func _pews_danger_checks() -> void:
 	# Dying in the church: GAME OVER, and the run's save is gone.
 	arena.hp = 1
 	by = Time.get_ticks_msec() + 12000
+	_draw(false)
 	while not game.over and Time.get_ticks_msec() < by:
 		if not arena.hero.dead:
 			_place(arena.hero, zealot.actor.global_position + Vector3(0, 0, -1.5), 0.0)
 			if zealot.windup <= 0.0:
 				zealot.attack_cd = minf(zealot.attack_cd, 0.0)
 		await _frames(5)
+	_draw(true)
 	await _frames(10)
 	await _shot("pews_gameover")
 	_check(game.over and _find("TRY AGAIN") != null and not get_node("/root/Save").exists(),
@@ -813,6 +817,7 @@ func _brutal_and_raid_checks() -> void:
 	await _shot("lair_raid")
 	var point := _pad_point(game)
 	by = Time.get_ticks_msec() + 60000
+	_draw(false)
 	while arena.raid_active and not game.over and Time.get_ticks_msec() < by:
 		var target: Node = arena._attack_target()
 		if target == null:
@@ -832,6 +837,7 @@ func _brutal_and_raid_checks() -> void:
 		_mouse(point, true)
 		_mouse(point, false)
 		await _secs(0.35)
+	_draw(true)
 	arena.bot_stick = Vector2.INF
 	await _frames(5)
 	_check(not arena.raid_active and int(prof.raids_won) == 1 and arena.traps_fired >= 1 and prof.traps[0] == ""
@@ -880,6 +886,7 @@ func _brutal_and_raid_checks() -> void:
 	var lost0 := int(prof.raids_lost)
 	arena.hp = 1
 	by = Time.get_ticks_msec() + 20000
+	_draw(false)
 	while int(prof.raids_lost) == lost0 and Time.get_ticks_msec() < by:
 		var near: Node3D = null
 		for foe in arena._foes:
@@ -888,6 +895,7 @@ func _brutal_and_raid_checks() -> void:
 		if near != null and not arena.hero.dead:
 			_place(arena.hero, near.global_position + Vector3(0, 0.05, -1.4), 0.0)
 		await _frames(5)
+	_draw(true)
 	await _frames(10)
 	_check(int(prof.raids_lost) == lost0 + 1 and int(prof.parts) < parts0 and not game.over
 		and get_node("/root/Save").exists() and not arena.hero.dead and _find("CLOSE") != null,
@@ -961,11 +969,13 @@ func _furfur_checks() -> void:
 	arena.hp = 1
 	var f: Dictionary = arena.furfur_foe()
 	by = Time.get_ticks_msec() + 15000
+	_draw(false)
 	while arena.knockdowns == 0 and not game.over and Time.get_ticks_msec() < by:
 		f = arena.furfur_foe()
 		if not arena.hero.dead and arena.hero.global_position.distance_to(f.actor.global_position) > 1.6:
 			_place(arena.hero, f.actor.global_position + Vector3(0, 0.05, -1.4), 0.0)
 		await _frames(5)
+	_draw(true)
 	await _frames(5)
 	await _shot("furfur_fight")
 	_check(arena.knockdowns == 1 and not game.over and not arena.hero.dead and arena.hp > 1 and arena.invasion_active,
@@ -977,6 +987,7 @@ func _furfur_checks() -> void:
 	arena.furfur_beaten.connect(func(): beaten[0] = true)
 	var point := _pad_point(game)
 	by = Time.get_ticks_msec() + 40000
+	_draw(false)
 	while arena.invasion_active and not beaten[0] and Time.get_ticks_msec() < by:
 		f = arena.furfur_foe()
 		if f.is_empty() or f.dead:
@@ -990,6 +1001,7 @@ func _furfur_checks() -> void:
 		_mouse(point, true)
 		_mouse(point, false)
 		await _secs(0.35)
+	_draw(true)
 	arena.bot_stick = Vector2.INF
 	await _frames(5)
 	# A tap already on its way can land on CHAIN HIM as the sheet pops up (it's under the pad):
@@ -1070,7 +1082,20 @@ func _furfur_checks() -> void:
 	await _wait_scene("Title")
 
 
+## Play on without drawing. A software renderer draws a painted fight at 3 to 5 frames a second, so the bot's
+## seconds ran out before the game's did (CI run of 3aebcfd, Dec 24). The rules, clocks and taps are the same.
+func _draw(on: bool) -> void:
+	RenderingServer.render_loop_enabled = on
+
+
 func _fight_vesper_phase(game: Node, phase: int) -> void:
+	_draw(false)
+	await _fight_phase(game, phase)
+	_draw(true)
+	await _frames(2)
+
+
+func _fight_phase(game: Node, phase: int) -> void:
 	var arena: Node = game.arena
 	var point := _pad_point(game)
 	for attempt in 14:
@@ -1205,6 +1230,10 @@ func _movement_checks(ct: Node) -> void:
 	var turned0: float = hero.turned
 	await _click("AIM")
 	await _physics(60)
+	for k in 120:                          # a slow machine takes the tap late
+		if hero.turned - turned0 > 1.0:
+			break
+		await _physics(1)
 	var start_pos: Vector3 = hero.global_position
 	var to_d: Vector3 = (dummy.global_position - hero.global_position).normalized()
 	_check(hero.turned - turned0 > 1.0 and start_pos.distance_to(Vector3(0, 0, 2)) < 0.2, "TURN PASS (turned on the spot)")
@@ -2288,8 +2317,10 @@ func _hold(prefix: String, secs := 4.0) -> void:
 	var p := b.get_global_rect().get_center()
 	_mouse(p, true)
 	var until := Time.get_ticks_msec() + int(secs * 1000.0)
+	_draw(false)
 	while game.searches == before and Time.get_ticks_msec() < until:
 		await get_tree().process_frame
+	_draw(true)
 	_mouse(p, false)
 	await _frames(2)
 

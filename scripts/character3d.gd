@@ -133,6 +133,7 @@ var _stop_t := 0.0
 var _flash := 0.0
 var _climb := {}
 var _buffer := {}                       # action -> seconds it stays queued
+var shown_turn := 0.0                   # looks only: how far the body on screen is turned off heading
 var dash_velocity := Vector3.ZERO       # a short scripted dash (Hunter's free-flow lunge, Nov 26)
 var dash_t := 0.0                       # seconds of dash left; it wins over the stick and root motion
 var guard := false                      # true = fists up when standing still (the arena sets it in a fight)
@@ -495,7 +496,9 @@ func _do_walk(dt: float, rm: Vector3) -> void:
 	var stepped := clampf(diff, -rate * dt, rate * dt)
 	heading = wrapf(heading + stepped, -PI, PI)
 	turned += absf(stepped)
-	model.rotation.y = heading
+	if not _shot_on("let_it_out"):         # the show is over: he turns back at his own pace
+		shown_turn = move_toward(shown_turn, 0.0, turn_speed * 0.4 * dt)
+	model.rotation.y = heading + shown_turn
 	twist.yaw = clampf(wrapf(aim_h - heading, -PI, PI), -deg_to_rad(80), deg_to_rad(80)) if aim_target != null else 0.0
 	# Feed the tree.
 	var blend := speed_now
@@ -765,6 +768,8 @@ func _fire(what: String, hit_in := -1.0) -> void:
 				_drop(a)
 			else:
 				_drop_shot(a)
+	if what != "let_it_out":
+		_face_front()
 	var clip: String = actions[what]
 	var length := anim.get_animation(clip).length if anim.has_animation(clip) else 0.0
 	_acting[what] = _action_length(what)
@@ -785,6 +790,15 @@ func _fire(what: String, hit_in := -1.0) -> void:
 	_blend_req = maxf(_blend_req, move_blend)
 
 
+## Body back on heading, eased by PoseBlend. The rules' facing never left it.
+func _face_front(ease_out := -1.0) -> void:
+	if shown_turn == 0.0:
+		return
+	shown_turn = 0.0
+	model.rotation.y = heading
+	_blend_req = maxf(_blend_req, move_blend if ease_out < 0.0 else ease_out)
+
+
 ## Runs the clocks before the tree moves on: how long actions count, wind-ups, the get-up, the lunge.
 func _tick_actions(dt: float) -> void:
 	for a in _acting.keys():
@@ -799,6 +813,7 @@ func _tick_actions(dt: float) -> void:
 			tree.set("parameters/rate_%s/scale" % _swing.what, 1.0)
 			_swing = {}
 	if move_input.length() > GET_UP_MOVE or mode != "ground":
+		_face_front(0.25)
 		for a in SHOWN_ONLY:
 			if _shot_on(a):
 				stop_act(a, 0.25)

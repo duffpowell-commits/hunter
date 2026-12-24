@@ -2439,6 +2439,22 @@ func test_the_demon_shows_in_big_moments_only() -> void:
 	var shown := float(ev.demon[0] - ev.horns[0]) / float(ev.fps) + float(secs.demon) + float(secs.horns)
 	check(shown > 4.5 and shown < 5.5, "about five seconds from first horn to himself again (%.1f), as Duff said yes to" % shown)
 	check(a.hero_body.form == "human" and not a.in_big_moment(), "and he is himself again")
+	# Looks only: he turns his body to us, but where he's facing for the rules (hits, rolls) stays (Codex, PR #58).
+	a.hero.heading = 2.5
+	a.hero._physics_process(0.02)
+	a.show_demon()
+	a._tick_big_moment(0.01)
+	a.hero._physics_process(0.02)
+	a.hero._physics_process(0.02)
+	check(is_equal_approx(a.hero.heading, 2.5), "the moment never turns the rules' facing (%.2f)" % a.hero.heading)
+	check(absf(wrapf(a.hero.model.rotation.y, -PI, PI)) < 0.01, "while his body faces us (%.2f)" % a.hero.model.rotation.y)
+	var stood: Vector3 = a.hero.global_position
+	a.hero.act("dodge")
+	for i in 12:
+		a.hero._physics_process(0.02)
+	var went: Vector3 = (a.hero.global_position - stood).normalized()
+	check(went.dot(Vector3(sin(2.5), 0, cos(2.5))) > 0.95, "a roll out of it goes the way he was facing (%s)" % went)
+	check(absf(wrapf(a.hero.model.rotation.y - 2.5, -PI, PI)) < 0.01, "and his body is back on it at once")
 	a.show_demon()
 	a._tick_big_moment(0.01)
 	a.hero._physics_process(0.02)
