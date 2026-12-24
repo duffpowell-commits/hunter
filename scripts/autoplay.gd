@@ -1100,6 +1100,64 @@ func _furfur_checks() -> void:
 	await _wait_scene("Title")
 
 
+## Cain right behind a quarry pillar, as drawn: with the pillar there he must look the same as with it gone. The
+## control shuts the holes, and then the pillar has to hide him (Vig's play of build 176).
+func _occluder_check(arena: Node) -> void:
+	var room: Node = arena.get_node("PaintedRoom")
+	var pillar: MeshInstance3D = room.tall.filter(func(m): return str(m.name).begins_with("Pillar"))[0]
+	var was: Vector3 = arena.hero.global_position
+	arena._boss_cd = 999.0
+	_place(arena.hero, pillar.global_position + Vector3(0, 0.05, -1.4), 0.0)
+	arena.rig.snap()
+	await _frames(3)
+	var cam: Camera3D = arena.rig.cam
+	get_tree().paused = true
+	var chest := cam.unproject_position(arena.hero.global_position + Vector3(0, 1.1, 0))
+	var tall := cam.unproject_position(arena.hero.global_position).distance_to(cam.unproject_position(arena.hero.global_position + Vector3(0, 1.8, 0)))
+	var spot := Rect2(chest, Vector2.ZERO).grow_individual(tall * 0.2, tall * 0.35, tall * 0.2, tall * 0.35)
+	var seen: Array = arena.seen_people()
+	room.see(seen)
+	var open := await _picture()
+	await _shot("quarry_pillar")
+	room.see([])
+	var shut := await _picture()
+	pillar.visible = false
+	var gone := await _picture()
+	pillar.visible = true
+	room.see(seen)
+	get_tree().paused = false
+	var hidden_open := _differs(open, gone, spot)
+	var hidden_shut := _differs(shut, gone, spot)
+	_check(hidden_open < 0.1 and hidden_shut > 0.2,
+		"OCCLUDER PASS (behind a pillar %.0f%% of Cain is hidden; without the hole %.0f%%)" % [hidden_open * 100.0, hidden_shut * 100.0])
+	_place(arena.hero, was, PI)
+	arena.rig.snap()
+	await _frames(2)
+
+
+func _picture() -> Image:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	return get_viewport().get_texture().get_image()
+
+
+## Share of the pixels inside a canvas rectangle that differ between two pictures.
+func _differs(a: Image, b: Image, r: Rect2) -> float:
+	var k := Vector2(a.get_size()) / get_viewport().get_visible_rect().size
+	var n := 0
+	var off := 0
+	for y in range(int(r.position.y * k.y), int(r.end.y * k.y), 2):
+		for x in range(int(r.position.x * k.x), int(r.end.x * k.x), 2):
+			if x < 0 or y < 0 or x >= a.get_width() or y >= a.get_height():
+				continue
+			n += 1
+			var p := a.get_pixel(x, y)
+			var q := b.get_pixel(x, y)
+			if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.12:
+				off += 1
+	return float(off) / maxf(n, 1.0)
+
+
 ## Play on without drawing. A software renderer draws a painted fight at 3 to 5 frames a second, so the bot's
 ## seconds ran out before the game's did (CI run of 3aebcfd, Dec 24). The rules, clocks and taps are the same.
 var _dark := 0
@@ -2419,6 +2477,7 @@ func _realm_checks() -> void:
 			"%s TELL PASS (%s warns with a shape and a name: %s)" % [up, who, arena._warn.text])
 		await _shot(id + "_tell")
 		if id == "quarry":
+			await _occluder_check(arena)
 			arena._rock_t = 0.05
 			until = Time.get_ticks_msec() + 3000
 			_draw(false)

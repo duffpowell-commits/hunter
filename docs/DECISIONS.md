@@ -29,6 +29,12 @@ Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour
    `show_demon()` in `scripts/hunt_arena.gd`. The rules don't count it as a move, and walking off ends the clip.
    Duff said yes to the boss moment on Dec 23 (9:04 PM CT). Any other scene is still to be chosen.
 
+9. *Nothing painted hides a fight* (Dec 24, Vig's play of build 176). Pieces taller than 1.3 m use
+   `shaders/paint_wall.gdshader` and open a soft hole in front of Cain, the boss and anyone standing
+   (`PaintedRoom.see`, fed by `hunt_arena.gd` `seen_people()`). A voice or tip box steps down between the buttons
+   while a fighter stands under it (`game.gd` `_step_down`). In a big moment the camera steps in and a light finds
+   Cain while he stands still. All looks only.
+
 **Still plain:** ending cards, item pictures, buttons, the training dummy, warning rings.
 
 ## 2026-12-22: smoother combat moves (Claude; Duff on the combat film: "Fix all seven")

@@ -21,6 +21,7 @@ var _left := 0.0
 var _showing := ""
 var _label: Label
 var queue: Array[String] = []
+var low := Vector3.ZERO                # a place along the bottom while a fighter stands under the top one (game.gd)
 var hush := false                      # a big moment is on the screen: this strip would cover it
 var shown: Array[String] = []          # ids explained this session (autoplay reads it)
 
@@ -95,6 +96,17 @@ func _process(dt: float) -> void:
 	shown.append(id)
 	_showing = id
 	_label.text = LINES[id]
-	UI.top_strip(self)
+	low = Vector3.ZERO
+	_place()
 	visible = true
 	_left = SHOW_FOR
+
+
+func _place() -> void:
+	if low != Vector3.ZERO:
+		UI.low_strip(self, low)
+		return
+	UI.top_strip(self)
+	anchor_top = 0.0
+	anchor_bottom = 0.0
+	grow_vertical = Control.GROW_DIRECTION_END

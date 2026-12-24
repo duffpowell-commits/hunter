@@ -10,6 +10,7 @@ const GameData = preload("res://scripts/game_data.gd")
 var voice_id := ""
 var line := ""
 var _left := 0.0
+var low := Vector3.ZERO                # a place along the bottom while a fighter stands under the top one (game.gd)
 
 
 static func make(id: String, text: String) -> PanelContainer:
@@ -95,6 +96,9 @@ func _place() -> void:
 		offset_left = 130.0             # no buttons down there to stay clear of
 		offset_right = -130.0
 		grow_vertical = Control.GROW_DIRECTION_BEGIN
+	elif low != Vector3.ZERO:
+		UI.low_strip(self, low)
+		return
 	anchor_bottom = anchor_top
 	offset_bottom = offset_top
 

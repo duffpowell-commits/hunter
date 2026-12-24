@@ -353,6 +353,7 @@ func _clear_names() -> void:
 	for w: Label3D in [arena._warn] + ((foes as Array).map(func(f): return f.warn) if foes is Array else []):
 		if is_instance_valid(w) and w.is_visible_in_tree() and not cam.is_position_behind(w.global_position):
 			marks.append(_name_rect(cam, w))
+	_step_down(cam)
 	var taken: Array[Rect2] = marks.duplicate()
 	for c in get_children():
 		if c.name == "Readout" or c.name == "Tally":      # HP and money; hits and the weapon count
@@ -397,6 +398,70 @@ func _clear_names() -> void:
 			r.position.x += push
 			taken.append(r)
 			l.offset.x = push / _name_scale(cam, l)
+
+
+## A line in a box (a voice, a one-line tip) leaves the top of the screen for the strip along the bottom while a
+## fighter stands under it, and stays there for the rest of that line. Why (Dec 24 2026): Vig's play of build 176,
+## Vesper's line lay over the fight by the far wall.
+func _step_down(cam: Camera3D) -> void:
+	if not arena.has_method("seen_people"):
+		return
+	for c in get_children():
+		if not (c is VoiceBox or c is Explainer) or not c.visible or c.is_queued_for_deletion():
+			continue
+		if c.low != Vector3.ZERO or not get_tree().get_nodes_in_group("sheet").is_empty():
+			continue
+		var fighters := _fighters(cam)
+		var box: Rect2 = c.get_global_rect()
+		var covered := func(r: Rect2) -> float: return fighters.reduce(func(sum: float, f: Rect2): return sum + f.intersection(r).get_area(), 0.0)
+		var now: float = covered.call(box)
+		if now <= 0.0:
+			continue
+		var slot := _low_slot(box.size.y + 20.0)
+		if slot.y - slot.x < 300.0:
+			continue
+		var tall := box.size.y * maxf(1.0, box.size.x / (slot.y - slot.x)) + 20.0      # narrower, so more lines
+		slot = _low_slot(tall)
+		if slot.y - slot.x < 300.0 or covered.call(Rect2(slot.x, slot.z - tall, slot.y - slot.x, tall)) > now * 0.5:
+			continue                           # no better down there
+		c.low = slot
+		c._place()
+
+
+## Everyone in the fight as they stand on the screen.
+func _fighters(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for who: Node3D in arena.seen_people():
+		if cam.is_position_behind(who.global_position):
+			continue
+		var feet := cam.unproject_position(who.global_position)
+		var head := cam.unproject_position(who.global_position + Vector3(0, 1.9, 0))
+		var half := maxf(feet.distance_to(head) * 0.3, 14.0)
+		out.append(Rect2(head, Vector2.ZERO).expand(feet).grow_individual(half, 4.0, half, 4.0))
+	return out
+
+
+## The strip along the bottom: between the buttons of both thumbs, above a caption.
+func _low_slot(tall: float) -> Vector3:
+	var view := get_viewport().get_visible_rect().size
+	var subs := get_node("/root/Subs")
+	var end: float = view.y - 16.0 - (subs._bg.size.y + 8.0 if subs.showing() != "" else 0.0)
+	var from := 16.0
+	var to := view.x - 16.0
+	var blocks: Array[Rect2] = []
+	for c in get_children():
+		if (c is Button or c.name == "Legend") and c.visible:
+			blocks.append((c as Control).get_global_rect())
+	for ring in [stick, pad]:
+		if ring != null:
+			blocks.append(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(SwipePad.RING))
+	for b in blocks:
+		if b.end.y > end - tall and b.position.y < end:
+			if b.get_center().x < view.x / 2.0 - 1.0:
+				from = maxf(from, b.end.x + 12.0)
+			else:
+				to = minf(to, b.position.x - 12.0)
+	return Vector3(from, to, end)
 
 
 ## How far a name has to slide sideways to be clear: 0 where it stands, INF when up to half its width won't do

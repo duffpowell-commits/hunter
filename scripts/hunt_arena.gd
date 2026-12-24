@@ -126,9 +126,25 @@ func in_big_moment() -> bool:
 	return _moment_t >= 0.0
 
 
+## Standing through it, the camera steps in and a light finds him, so the change can be seen in a dark room.
+## Walk or fight on, and both let go at once. Looks only.
+const MOMENT_CLOSER := 0.62
+const MOMENT_LIGHT := 2.6
+
+
+func _show_moment(on: bool) -> void:
+	rig.closer = MOMENT_CLOSER if on else 1.0
+	hero.hold_turn = on
+	var lamp: OmniLight3D = hero.get_node("HeroLight")
+	if not lamp.has_meta("energy"):
+		lamp.set_meta("energy", lamp.light_energy)
+	lamp.light_energy = float(lamp.get_meta("energy")) * (MOMENT_LIGHT if on else 1.0)
+
+
 func _tick_big_moment(dt: float) -> void:
 	if _moment_t < 0.0:
 		return
+	_show_moment(hero.move_input == Vector2.ZERO and not hero.is_busy() and not hero.dead)
 	if _moment_t == 0.0:
 		if hero.is_busy():                     # a roll or a strike under way finishes first
 			return
@@ -144,6 +160,7 @@ func _tick_big_moment(dt: float) -> void:
 	if _moment_t >= out + float(secs.demon) + float(secs.horns):
 		hero_body.wear("human")
 		_moment_t = -1.0
+		_show_moment(false)
 	elif _moment_t < out or _moment_t >= out + float(secs.demon):
 		hero_body.wear("horns")
 	elif hero_body.form != "demon":
@@ -163,8 +180,22 @@ func push_tune() -> void:
 	combat.durability_max += durability_bonus
 
 
+## Cain, the boss and whoever else is on their feet, nearest first: painted walls and pillars open up in front
+## of them (scripts/painted_room.gd, see). Looks only.
+func seen_people() -> Array:
+	var out: Array = [hero]
+	if is_instance_valid(dummy) and dummy.is_visible_in_tree():
+		out.append(dummy)
+	var near := _foes.filter(func(f): return not f.dead and is_instance_valid(f.actor) and f.actor.is_visible_in_tree()).map(func(f): return f.actor)
+	near.sort_custom(func(a, b): return a.global_position.distance_squared_to(hero.global_position) < b.global_position.distance_squared_to(hero.global_position))
+	return out + near
+
+
 func _process(dt: float) -> void:
 	super._process(dt)
+	var room := get_node_or_null("PaintedRoom")
+	if room != null:
+		room.see(seen_people())
 	if get_tree().get_nodes_in_group("sheet").is_empty():
 		_tick_big_moment(dt)           # it waits behind an open sheet, so he sees it when the sheet closes
 	if not low_hp_said and hp > 0 and float(hp) <= float(max_hp) * low_hp_at:

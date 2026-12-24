@@ -2454,6 +2454,8 @@ func test_the_demon_shows_in_big_moments_only() -> void:
 	a.hero._physics_process(0.02)
 	check(a.hero._shot_on("let_it_out") and not a.hero.is_acting("let_it_out"), "his body lets it out, and the rules don't count it as a move")
 	check(a.in_big_moment(), "and the one-line tips wait (game.gd), so nothing covers him")
+	a._tick_big_moment(0.01)
+	check(a.rig.closer < 0.7 and a.hero.get_node("HeroLight").light_energy > 2.0, "standing through it: the camera steps in and a light finds him (Vig, build 176)")
 	a._tick_big_moment(float(ev.horns[0]) / float(ev.fps))
 	check(a.hero_body.form == "horns", "the horns break through first")
 	a._tick_big_moment(float(ev.demon[0] - ev.horns[0]) / float(ev.fps))
@@ -2464,6 +2466,7 @@ func test_the_demon_shows_in_big_moments_only() -> void:
 	var shown := float(ev.demon[0] - ev.horns[0]) / float(ev.fps) + float(secs.demon) + float(secs.horns)
 	check(shown > 4.5 and shown < 5.5, "about five seconds from first horn to himself again (%.1f), as Duff said yes to" % shown)
 	check(a.hero_body.form == "human" and not a.in_big_moment(), "and he is himself again")
+	check(a.rig.closer == 1.0 and absf(a.hero.get_node("HeroLight").light_energy - 0.9) < 0.01 and not a.hero.hold_turn, "camera, light and facing go back")
 	# Looks only: he turns his body to us, but where he's facing for the rules (hits, rolls) stays (Codex, PR #58).
 	a.hero.heading = 2.5
 	a.hero._physics_process(0.02)
@@ -4497,6 +4500,80 @@ func _drawn(cam: Camera3D, l: Label3D) -> Rect2:
 	var at := cam.unproject_position(l.global_position)
 	var px := cam.unproject_position(l.global_position + cam.global_basis.x).distance_to(at)
 	return Rect2(at - wide * px / 2.0 + Vector2(l.offset.x * l.pixel_size * px, 0), wide * px)
+
+
+## Vig, build 176: a quarry wall and a pillar hid the fight. Every painted piece tall enough to do that opens up in
+## front of Cain, the boss and whoever else is standing. The drawn half is OCCLUDER PASS in autoplay.
+func test_walls_open_in_front_of_fighters() -> void:
+	const Room = preload("res://scripts/painted_room.gd")
+	const Paint = preload("res://scripts/paint.gd")
+	for id in ["pews", "lair", "casino", "quarry", "ballroom", "nursery", "price"]:
+		var room = Room.new()
+		root.add_child(room)
+		room.build(id, false)
+		var shut := []
+		for mi in room.get_children():
+			if mi is MeshInstance3D and (mi.transform * mi.get_aabb()).end.y > Room.TALL and mi.material_override.shader != Paint.WALL:
+				shut.append(mi.name)
+		check(shut.is_empty() and room.tall.size() > 3, "%s: %d tall pieces open up %s" % [id, room.tall.size(), shut])
+		room.free()
+	var a = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(a)
+	await process_frame
+	a._process(0.0)
+	var people: Array = a.seen_people()
+	check(people[0] == a.hero and people.has(a.dummy) and people.size() == a._foes.size() + 2, "Cain, Vesper and both minions are kept in sight (%d)" % people.size())
+	var m: ShaderMaterial = a.get_node("PaintedRoom").tall[0].material_override
+	var at: Vector4 = m.get_shader_parameter("see")[1]
+	check(m.get_shader_parameter("see_n") == people.size() and Vector2(at.x, at.z).distance_to(Vector2(a.dummy.global_position.x, a.dummy.global_position.z)) < 0.01, "the walls know where Vesper is")
+	a._foes[0].dead = true
+	check(a.seen_people().size() == people.size() - 1, "the dead don't open walls")
+	a.free()
+
+
+## Vig, build 176: Vesper's line lay over the fight by the far wall. A line in a box steps down to the strip between
+## the buttons while a fighter stands under it, both hands, and never lands on a button.
+func test_lines_step_off_the_fighters() -> void:
+	const Voice = preload("res://scripts/voice_box.gd")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_lines.json"
+	var settings: Node = root.get_node("Settings")
+	var hand: bool = settings.get_value("left_handed")
+	for left in [false, true]:
+		settings.values["left_handed"] = left
+		save.clear()
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		root.add_child(g)
+		await process_frame
+		g.set_process(false)
+		g.arena.process_mode = Node.PROCESS_MODE_DISABLED
+		for s in g.get_children():
+			if s.is_in_group("sheet"):
+				s.free()
+		var box = Voice.make("vesper", "Bow your head. Then take theirs.")
+		g.add_child(box)
+		await process_frame
+		var cam: Camera3D = g.arena.rig.cam
+		g.arena.hero.global_position = cam.project_position(Vector2(480, 460), 9.0)
+		g.arena.dummy.global_position = g.arena.hero.global_position
+		for f in g.arena._foes:
+			f.actor.global_position = Vector3(0, 0, 60)
+		g._step_down(cam)
+		var over := func() -> bool: return g._fighters(cam).any(func(r: Rect2): return r.intersects(box.get_global_rect()))
+		check(box.low == Vector3.ZERO, "nobody under it: the line stays on top")
+		var mid: Vector2 = box.get_global_rect().get_center()
+		g.arena.dummy.global_position = cam.project_position(mid, 14.0) - Vector3(0, 1.0, 0)
+		g.arena.hero.global_position = g.arena.dummy.global_position
+		check(over.call(), "a fighter under the line (control)")
+		g._step_down(cam)
+		await process_frame
+		check(box.low != Vector3.ZERO and not over.call(), "it steps down, off the fighters (%s)" % box.get_global_rect())
+		for c in g.get_children():
+			if c is Button and c.visible:
+				check(not c.get_global_rect().intersects(box.get_global_rect()), "clear of %s (left-handed %s)" % [str(c.text).replace("\n", " "), left])
+		g.free()
+	settings.values["left_handed"] = hand
+	save.clear()
 
 
 ## Vig's play of build 134: the STUDY line told you to watch unseen after Vesper had seen you, and a boss's
