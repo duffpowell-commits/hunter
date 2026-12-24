@@ -396,6 +396,11 @@ func _is_boss(target: Character3D) -> bool:
 	return target == dummy
 
 
+## Sparks fly where the fist meets someone on the floor (a kick or a spin has no spot: his chest).
+func _floor_spot(target: Character3D) -> Vector3:
+	return hero.low_reach.spot if hero.low_reach.weight() > 0.0 else target.chest()
+
+
 func _land_hit(target: Character3D) -> Dictionary:
 	_landed = true
 	var r := combat.land(_move)
@@ -409,9 +414,10 @@ func _land_hit(target: Character3D) -> Dictionary:
 		return r
 	hits_landed += 1
 	var feel: Node = get_node("/root/Feel")
+	var low := target.floored_in(0.0)          # before the hit: a hook can throw him down again
 	target.hit(hero.global_position + Vector3(0, 1.2, 0), float(r.power))
 	hero.hit_stop(0.06 * feel.stop_scale)
-	feel.impact(target.global_position + Vector3(0, 1.3, 0), float(r.power), self)
+	feel.impact(_floor_spot(target) if low else target.global_position + Vector3(0, 1.3, 0), float(r.power), self)
 	if r.kind == "light":
 		_last_light_landed = true
 	if r.broke:
@@ -687,14 +693,14 @@ func _start(m: Dictionary, forced: Character3D = null) -> void:
 			hero.dash_t = lunge_max_time
 			hero.dash_velocity = to.normalized() * lunge_speed
 			return
-	_begin(m)
+	_begin(m, target)
 
 
-func _begin(m: Dictionary) -> void:
+func _begin(m: Dictionary, target: Character3D = null) -> void:
 	_move = m
 	_landed = false
 	_move_age = 0.0
-	hero.act(m.action, float(m.get("hit_at", -1.0)))
+	hero.act(m.action, float(m.get("hit_at", -1.0)), target)
 
 
 func _face(to: Vector3) -> void:
@@ -719,7 +725,7 @@ func _update_lunge() -> void:
 	_face(to)
 	if to.length() <= combat.reach(m) * 0.8 or hero.dash_t <= 0.0:
 		_end_lunge()
-		_begin(m)
+		_begin(m, t)
 	else:
 		hero.dash_velocity = to.normalized() * lunge_speed
 

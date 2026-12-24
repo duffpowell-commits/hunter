@@ -952,6 +952,77 @@ func test_damage_and_blow_together() -> void:
 	await process_frame
 
 
+## Dec 23, Vig's play of build 146: the fist went over a floored enemy at head height when the damage counted.
+## Now it goes down to him, on the same clock, and a light hit doesn't stand him up.
+func test_strikes_go_down_to_a_floored_enemy() -> void:
+	const Shown = preload("res://scripts/character3d.gd")
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy_max_hp = 9999.0
+	a.dummy_hp = 9999.0
+	await _ticks(30)
+	var wrist := {}                             # the pose on screen, after every modifier
+	a.hero.skeleton.skeleton_updated.connect(func():
+		for h in ["hand_l", "hand_r"]:
+			wrist[h] = a.hero.skeleton.global_transform * a.hero.skeleton.get_bone_global_pose(a.hero.skeleton.find_bone(h)).origin)
+	var low := 0
+	for id: String in ["jab", "cross", "hook", "jab", "cross", "hook"]:
+		a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.0) if low == 0 and id == "jab" else a.dummy.global_position
+		await _until(func(): return a._free(), 120)
+		var before: int = a.hits_landed
+		var down := false
+		a.light()
+		for i in 60:
+			down = a.dummy.floored_in(0.0)
+			await physics_frame
+			await process_frame
+			if a.hits_landed > before:
+				break
+		check(a.hits_landed > before and a._move.get("id", "") == id, "the %s landed (%s)" % [id, a._move.get("id", "")])
+		if not down:
+			check(a.hero.low_reach.weight() == 0.0, "the %s at a standing enemy is the usual one" % id)
+			continue
+		low += 1
+		var at: Vector3 = wrist["hand_" + Shown.LOW[a.hero.actions[a._move.action]][1]]
+		var near := 9.0
+		for part in [["pelvis", "spine_03"], ["calf_l", "thigh_l"], ["calf_r", "thigh_r"]]:
+			var ends: Array = part.map(func(b): return a.dummy.skeleton.global_transform * a.dummy.skeleton.get_bone_global_pose(a.dummy.skeleton.find_bone(b)).origin)
+			near = minf(near, at.distance_to(Geometry3D.get_closest_point_to_segment(at, ends[0], ends[1])))
+		check(near < 0.3, "%s on the floor: the fist is on him (wrist %.2f m from his body)" % [id, near])
+	check(low >= 2, "strikes met him on the floor (%d)" % low)
+	# The clock is the action's own, high or low.
+	var c := _fighter()
+	await _ticks(5)
+	for m in [["punch", 0.12], ["cross", 0.15], ["hook", 0.22]]:
+		var secs := []
+		for at: Character3D in [null, a.dummy]:
+			a.dummy._down_t = 0.5
+			c.act(m[0], m[1], at)
+			secs.append(c._acting[m[0]])
+			var node := (c.tree.tree_root as AnimationNodeBlendTree).get_node("clip_" + m[0]) as AnimationNodeAnimation
+			check((node.animation in ["cain/LowJab", "cain/LowCross", "cain/LowHook"]) == (at != null), "%s: %s" % [m[0], node.animation])
+			c.stop_act(m[0])
+			await _ticks(3)
+		check(secs[0] == secs[1], "%s counts as long, high or low %s" % [m[0], secs])
+	# Hit while he pushes himself up: the flinch counts for the rules, and he keeps getting up.
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	await _until(func(): return not c._stunned(), 120)
+	await _ticks(3)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.3)
+	await _ticks(2)
+	check(c.is_acting("hit_chest") and not c._shot_on("hit_chest") and c._shot_on("getup"), "a light hit doesn't stand him up")
+	await _ticks(60)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.3)
+	await _ticks(2)
+	check(c._shot_on("hit_chest"), "on his feet, he flinches as ever")
+	await _free_fighter(c)
+	a.queue_free()
+	await process_frame
+
+
 func _until(what: Callable, frames: int) -> void:
 	for i in frames:
 		if what.call():

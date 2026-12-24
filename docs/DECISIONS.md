@@ -31,6 +31,11 @@ was. Moves are fitted to those numbers, not the other way round.
    moved the prompt clear of them, so nothing in the layout changed here;
    `test_prompts_keep_off_the_buttons` holds it for every prompt, both hands, all four text sizes and
    four screen shapes.
+10. *Low strikes* (Dec 23, from Vig's play of build 146; Duff hasn't seen them yet). Jab, cross and hook at
+    someone on the floor use `cain/LowJab`, `LowCross` and `LowHook`, and `scripts/low_reach.gd` steers the
+    fist onto him. Same action, clock, reach, damage and hit frame: only the clip differs (`LOW`,
+    `FLOORED` in character3d.gd). Sparks start on him, and a light hit no longer stands him up mid
+    get-up; the rules still count the flinch.
 
 **Proof it's as hard as before.** The same scripted inputs in the old and new code: 18 cases, every hit
 and hurt on the same frame for the same damage, positions equal to 1 cm. The full-run bot
