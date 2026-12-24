@@ -60,7 +60,7 @@ const CONTACT := {
 ## The same strike at someone on the floor: [clip, hand]. Same action, same clock, same hit; it only looks
 ## different. Before, his fist went over a floored enemy at head height (Vig's play of build 146).
 const LOW := {"Punch_Jab": ["cain/LowJab", "l"], "Punch_Cross": ["cain/LowCross", "r"], "cain/Hook": ["cain/LowHook", "r"]}
-const RE_AIM := 0.05                    # the last moment a wind-up may change between high and low (s)
+const CONTACT_NOW := 0.0001             # a wind-up this short is a clip that starts at its contact pose (s)
 const FLOORED := [0.17, 1.25]           # seconds into a knockback between which he's down (get-up included)
 const WIND_UP := [0.6, 1.9]             # slowest and fastest a wind-up may play
 const LEAD := 0.4                       # an enemy's swing starts this long before its hit (s)
@@ -832,17 +832,40 @@ func _show(what: String, hit_in: float, floored: CharacterBody3D) -> void:
 
 
 ## The swing under way will land on `at`: change between the usual punch and the kneeling one if it has to,
-## arriving on the same tick. Too late to change in the last RE_AIM seconds.
+## arriving on the same tick, however late the change comes.
 func re_aim(what: String, at: CharacterBody3D) -> void:
 	if not LOW.has(actions.get(what, "")) or _swing.get("what", "") != what or not is_acting(what):
 		return
 	var left := float(_swing.contact) - float(_swing.t)
 	var down: bool = at.floored_in(left)
 	if down != (_low == what):
-		if left >= RE_AIM:
+		if left > 0.0:
 			_show(what, left, at if down else null)
+			_blend_req = minf(_blend_req, left)     # the old pose is gone by the time the hit counts
 	elif down and not low_reach.is_on(at):
 		low_reach.turn_to(at)
+
+
+## The hit counts now, and on `at`: whatever the wind-up was for, this frame shows a punch that lands on him.
+## Someone can step in, drop or get up on the very last tick, or walk into a swing that's already out. There's no
+## time to blend, and the hit-stop, sparks and shake start on this frame too. Looks only: called before the damage.
+func land_on(what: String, at: CharacterBody3D) -> void:
+	if not LOW.has(actions.get(what, "")) or not is_acting(what):
+		return
+	var down: bool = at.floored_in(0.0)
+	if down == (_low == what) and (not down or low_reach.weight() > 0.5):
+		if down and not low_reach.is_on(at):
+			low_reach.turn_to(at)
+		return
+	_show(what, CONTACT_NOW, at if down else null)
+	if down:
+		low_reach.step(CONTACT_NOW)
+	else:
+		low_reach.stop()
+	_blend_req = 0.0
+	pose_blend.reset()
+	tree.advance(0.0)
+	skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 
 
 ## Runs the clocks before the tree moves on: how long actions count, wind-ups, the get-up, the lunge.
