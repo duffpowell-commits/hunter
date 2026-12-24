@@ -3983,14 +3983,16 @@ func test_a_failed_save_keeps_the_last_one() -> void:
 
 
 ## A stand-in for the phone's storage: "swap" can't put the new file in place, "short" runs out of room halfway
-## and still answers true, as Godot does, "shut" can't open the file at all. `skip` renames work before "swap" bites.
+## and still answers true, as Godot does, "shut" can't open the file at all, "stuck" can't end one (empty or remove it). `skip` renames work before "swap" bites.
 func _faulty_storage() -> GDScript:
 	var broken := GDScript.new()
 	broken.source_code = "\n".join(["extends \"res://scripts/safe_file.gd\"", "var fault := \"\"", "var skip := 0",
 		"func _rename(a: String, b: String) -> Error:", "\tif fault == \"swap\":", "\t\tskip -= 1", "\t\tif skip < 0:",
 		"\t\t\treturn ERR_CANT_CREATE", "\treturn super(a, b)",
 		"func _write(to: String, text: String) -> bool:", "\tif fault == \"shut\":", "\t\treturn false",
-		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)", ""])
+		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)",
+		"func _empty(at: String) -> bool:", "\treturn fault != \"stuck\" and super(at)",
+		"func _remove(at: String) -> bool:", "\treturn fault != \"stuck\" and super(at)", ""])
 	check(broken.reload() == OK, "the stand-in compiles")
 	return broken
 
@@ -4294,6 +4296,11 @@ func test_a_browser_empties_an_ended_run() -> void:
 	var left: String = save.path + ".owed"
 	var empty := func(at: String) -> bool:
 		return FileAccess.file_exists(at) and FileAccess.get_file_as_bytes(at).is_empty()
+	var file_of := func(at: String, text: String) -> void:
+		var f := FileAccess.open(at, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	var old := JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"cash": 10}})
 	for web in [true, false]:
 		save.file = broken.new()
 		save.file.empties = web
@@ -4306,9 +4313,7 @@ func test_a_browser_empties_an_ended_run() -> void:
 		check(not save.exists() and save.read().is_empty(), what + ": and either way there's no run")
 		check(save.clear() and not save.exists(), what + ": clearing twice is fine")
 		# an old run whose rewards the profile can't save yet is moved aside: its place mustn't go missing either
-		var f := FileAccess.open(save.path, FileAccess.WRITE)
-		f.store_string(JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"cash": 10}}))
-		f.close()
+		file_of.call(save.path, old)
 		prof.file.fault = "short"
 		save.read()
 		check(save.clear() and FileAccess.file_exists(left), what + ": the old run waits aside")
@@ -4318,6 +4323,35 @@ func test_a_browser_empties_an_ended_run() -> void:
 		check(int(prof.data.cash) == 10 and FileAccess.file_exists(left) == web, what + ": then its rewards arrive")
 		save.write({"where": "pews", "hp": 30})
 		check(int(prof.data.cash) == 10 and int(save.read().get("hp", 0)) == 30, what + ": once")
+		# Codex on c052784: a file that can't be ended stays whole and clear says so, never removed behind the browser's back
+		var before := FileAccess.get_file_as_string(save.path)
+		save.file.fault = "stuck"
+		check(not save.clear() and FileAccess.get_file_as_string(save.path) == before, what + ": a run that can't be ended stays whole, and clear says so")
+		check(not save.exists() and save.read().is_empty(), what + ": the game still treats it as over")
+		check(save.write({"where": "pews", "hp": 20}) and int(save.read().get("hp", 0)) == 20, what + ": and the next run takes its place")
+		# the same with old rewards still owed: whichever step fails, they're in a file and arrive once
+		for fault: String in (["stuck", "short"] if web else ["swap"]):
+			prof.reset()
+			save.file.fault = ""
+			save._owed = {}
+			save._cleared = false
+			file_of.call(left, "")
+			file_of.call(save.path, old)
+			prof.file.fault = "short"
+			save.read()
+			var whole := FileAccess.get_file_as_string(save.path)
+			save.file.fault = fault
+			check(not save.clear() and not save.exists(), "%s, %s: clear says the old run is still here" % [what, fault])
+			check(FileAccess.get_file_as_string(save.path) == whole, "%s, %s: whole" % [what, fault])
+			save.file.fault = ""
+			prof.file.fault = ""
+			for restart in 2:     # closed and opened: only the files are left
+				prof.load_profile()
+				save._owed = {}
+				save._cleared = false
+				save.read()
+				save.write({"where": "pews", "hp": 10})
+			check(int(prof.data.cash) == 10, "%s, %s: its rewards arrive once ($%s)" % [what, fault, prof.data.cash])
 		save.file.empties = false
 		save.clear()
 		prof.reset()

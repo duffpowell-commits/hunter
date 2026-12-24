@@ -215,6 +215,8 @@ score against 8.5. No one-fix-per-PR loops.
 - 2026-12-23 Claude (Wildmade's find): in a browser an ended run is emptied, never removed (`safe_file.gd drop`), so dying
   in the middle of a save can't make the browser's copy fail (NEW GAME was already safe: it saves at once). An empty file is no run (`SafeFile.there`). CI's web job
   plays it: `tools/web_save_check.mjs` -> `WEB SAVE PASS`. Never remove a file the game has just written in a browser.
+  If emptying fails the file stays and `Save.clear()` says false (Codex on c052784); it's never removed instead. An old run's
+  owed rewards are copied to `.owed` in a browser, not renamed. The check runs in its own read-only CI job, `web_save`.
 - 2026-12-23 Claude (Vig's play of build 152): a profile file that won't open is never written over. `profile.gd unreadable`
   blocks saves and an old run's rewards wait; the title shows a card (`profile_sheet.gd`): TRY AGAIN, LATER, or START FRESH
   (two taps, sets the file aside as `.damaged`; the new file is written first as `.new`, so a full phone changes nothing;

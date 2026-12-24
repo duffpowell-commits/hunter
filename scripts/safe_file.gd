@@ -31,15 +31,11 @@ static func there(path: String) -> bool:
 
 ## Ends a file. In a browser it's emptied instead of removed: the browser copies changed files to its own storage a
 ## moment later, and one that vanished in between makes that copy fail, so the old one is still kept (Wildmade, Dec 23).
+## If it can't be emptied it stays, and this says so. Removing it then would bring the same failure back (Codex, Dec 23).
 func drop(path: String) -> bool:
-	if empties:
-		var f := FileAccess.open(path, FileAccess.WRITE)
-		if f != null:
-			f.close()
-			return true
 	if not FileAccess.file_exists(path):
 		return true
-	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
+	return _empty(path) if empties else _remove(path)
 
 
 ## One rename: it happens whole or not at all, and needs no free space.
@@ -54,6 +50,17 @@ func _write(to: String, text: String) -> bool:
 	var ok := f.store_string(text)
 	f.close()
 	return ok
+
+
+func _empty(path: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.close()
+	return f != null and FileAccess.get_size(path) == 0
+
+
+func _remove(path: String) -> bool:
+	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
 
 
 func _rename(from: String, to: String) -> Error:

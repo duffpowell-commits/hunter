@@ -69,14 +69,15 @@ func clear() -> bool:
 		_cleared = not file.drop(path)
 		return not _cleared
 	var left := path + LEFT
-	if SafeFile.there(left) or not file.move(path, left):
+	# On a phone a rename needs no room. In a browser the old name can't go missing (safe_file.gd drop), so it's copied.
+	var text := FileAccess.get_file_as_string(path)
+	if SafeFile.there(left) or not (file.put(left, text) if file.empties else file.move(path, left)):
 		push_warning("kept %s: its old rewards aren't saved anywhere else yet" % path)
 		_cleared = true
 		return false
-	_owed = {}     # a rename needs no room; the next write picks them up from there
-	if file.empties:
-		file.drop(path)     # an empty file keeps its place (safe_file.gd drop)
-	return true
+	_owed = {}     # the next write picks them up from there
+	_cleared = not file.drop(path)     # still here as well: its rewards have one id, so they arrive once
+	return not _cleared
 
 
 func _parse(text: String) -> Dictionary:
