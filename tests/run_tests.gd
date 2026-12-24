@@ -1216,6 +1216,19 @@ func test_kill_scene_hands_meet_him() -> void:
 				var y: float = at.call(a.dummy, b).y - a.hero.global_position.y
 				check(y > 0.0 and y < 0.45 * size, "%s: he ends up on the floor, not in it (%s %.2f m)" % [what, b, y])
 			check(at.call(a.hero, "Head").y - a.hero.global_position.y > 1.5, what + ": and Cain ends up standing")
+			# Played frame by frame, as the game does: his arms stay the length they are, and after it too.
+			var arm := func() -> float:
+				var worst := 0.0
+				for s in ["l", "r"]:
+					for b in ["lowerarm_", "hand_"]:
+						var i: int = a.hero.skeleton.find_bone(b + s)
+						worst = maxf(worst, a.hero.skeleton.get_bone_pose_position(i).distance_to(a.hero.skeleton.get_bone_rest(i).origin))
+				return worst
+			var stretched := 0.0
+			for i in int(float(Kill.LENGTH[method]) * 60.0):
+				k._pose(i / 60.0)
+				stretched = maxf(stretched, arm.call())
+			check(stretched < 0.002, "%s: his arms don't stretch (%.3f m)" % [what, stretched])
 			var over := [0]
 			k.over.connect(func(): over[0] += 1)
 			k.skip()

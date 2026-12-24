@@ -47,7 +47,7 @@ var _stage := Transform3D()
 var _cam_at := Vector3.ZERO
 var _real := 0.0
 var _size := 1.0
-var _boss_y := 0.0
+var _boss_at := Vector3.ZERO           # where his model sits on his feet
 var _ui: CanvasLayer
 var _hid := []
 var _things: Array[AABB] = []          # everything in the room that could stand in front of the camera
@@ -66,7 +66,7 @@ func _ready() -> void:
 	_hero = arena.hero
 	_boss = arena.dummy
 	_size = _boss.model.scale.y
-	_boss_y = _boss.model.position.y
+	_boss_at = _boss.model.position
 	_set_stage()
 	_seat(_hero, _stage)
 	_seat(_boss, _stage * Transform3D(Basis(Vector3.UP, PI if method == "BRUTAL" else 0.0), BOSS_AT[method]))
@@ -134,7 +134,7 @@ func finish() -> void:
 	_pose(LENGTH[method])
 	_hero.anim.stop(true)
 	_boss.anim.pause()                     # he stays where he fell
-	_boss.model.position.y = _boss_y
+	_boss.model.position.y = _boss_at.y
 	for m in [_hero.foot_ik, _hero.twist, _hero.pose_blend, _hero.low_reach, _hero.look]:
 		if m != null:
 			m.active = true
@@ -154,7 +154,7 @@ func finish() -> void:
 # ---------------------------------------------------------------- the bodies
 
 func _pose(at: float) -> void:
-	_boss.model.position.y = _boss_y
+	_boss.model.position = _boss_at
 	_hero.anim.seek(at, true)
 	_boss.anim.seek(at, true)
 	if _size > 1.02:
@@ -167,7 +167,8 @@ func _fit(at: float) -> void:
 	var hold := {}
 	if method == "BRUTAL":
 		var up := smoothstep(GRAB, HELD, at) * (1.0 - smoothstep(SLAM - 0.1, SLAM, at))
-		_boss.model.position.y = _boss_y - _over("neck_01").y * up
+		var down := smoothstep(SLAM - 0.24, SLAM, at)      # and he comes down that much nearer, or the arm falls short
+		_boss.model.position -= _over("neck_01") * Vector3(down, up, down)
 		hold["r"] = ["neck_01", smoothstep(0.06, GRAB, at) * (1.0 - smoothstep(SLAM + 0.16, SLAM + 0.34, at))]
 		if at > SLAM + 0.3:
 			hold["r"] = ["spine_03", smoothstep(FIST - 0.12, FIST, at) * (1.0 - smoothstep(FIST + 0.34, FIST + 0.62, at))]
@@ -183,14 +184,17 @@ func _fit(at: float) -> void:
 		var arm := ["upperarm_", "lowerarm_", "hand_"].map(func(b): return sk.find_bone(b + s))
 		var to: Vector3 = sk.global_transform * sk.get_bone_global_pose(arm[2]).origin + _over(hold[s][0]) * w
 		FootIK._two_bone(sk, arm, sk.global_transform.affine_inverse() * to, Vector3.ZERO)
+		for b: int in arm:                     # the solver only turns bones, but its rounding adds up: no clip puts
+			sk.set_bone_pose_position(b, sk.get_bone_rest(b).origin)      # these back, and in two seconds his arm was a metre longer
+			sk.set_bone_pose_scale(b, Vector3.ONE)
 
 
 ## How far a bone of his is from where it would be on a man of normal size.
 func _over(bone: String) -> Vector3:
 	var sk: Skeleton3D = _boss.skeleton
 	var p := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin
-	var foot: Vector3 = _boss.global_position + Vector3(0, _boss_y, 0)
-	var off := p - foot - Vector3(0, _boss.model.position.y - _boss_y, 0)
+	var foot: Vector3 = _boss.global_position + _boss_at
+	var off: Vector3 = p - foot - (_boss.model.position - _boss_at)
 	return p - (foot + off / _size)
 
 
