@@ -2401,6 +2401,7 @@ func test_fox_pet_follows_and_sees() -> void:
 	check(is_equal_approx(fox.eye_glow(), idle_glow), "SIGHT off closes it")
 	fox.yipped = true
 	var d0: float = fox.global_position.distance_to(a.hero.global_position)
+	fox.global_position = a.hero.global_position      # not wherever a slow first frame let it walk to: 5 m is close to run_at
 	a.hero.global_position += Vector3(5.0, 0, 0)
 	fox._process(0.1)
 	check(fox.clip == "Run" and fox.speed > fox.cfg().walk_speed, "far behind: it runs (clip %s)" % fox.clip)
