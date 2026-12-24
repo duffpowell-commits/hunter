@@ -68,16 +68,18 @@ jobs:
           cp renders/gameplay.mp4 "${GITHUB_REPOSITORY#*/}_gameplay.mp4"
           gh release view dev >/dev/null 2>&1 || gh release create dev --prerelease --title "Latest dev build" --notes "Rebuilt on every push to main."
           gh release upload dev "${GITHUB_REPOSITORY#*/}_gameplay.mp4" --clobber
+      - name: Pack photos for the studio site
+        # Runs on every build, so a pull request shows it still works. Only main uploads it, in the next step.
+        run: |
+          tools/pack_site_photos.sh --test
+          tools/pack_site_photos.sh renders "$GITHUB_SHA" hunter_photos.zip
+          unzip -l hunter_photos.zip
       - name: Photos for the studio site to the "dev" release (main only)
-        # The site's updater (3-eyed-fox tools/update_site.py) takes these three and checks build.txt against the web build.
+        # The site's updater (3-eyed-fox tools/update_site.py) takes these and checks build.txt against the web build.
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cd renders
-          echo "${GITHUB_SHA::7}" > build.txt
-          zip -q ../hunter_photos.zip build.txt flow_title.png flow_pews_combat.png flow_lair_overview.png
-          cd .. && gh release upload dev hunter_photos.zip --clobber
+        run: gh release upload dev hunter_photos.zip --clobber
 
   android:
     needs: test
