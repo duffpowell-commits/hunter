@@ -51,6 +51,13 @@ func turn_to(foe: Node3D) -> void:
 	spot = foe.chest()
 
 
+## The hit counts now, on him: the hand is there, whole.
+func arrive(foe: Node3D) -> void:
+	turn_to(foe)
+	_out = -1.0
+	_t = _contact
+
+
 func is_on(foe: Node3D) -> bool:
 	return _foe == foe and _out < 0.0 and weight() > 0.0
 
