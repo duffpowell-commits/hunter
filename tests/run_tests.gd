@@ -4540,6 +4540,85 @@ func test_walls_open_in_front_of_fighters() -> void:
 	a.free()
 
 
+## Vig, build 182: while Rook charged, BATTERING RAM ran through a red bar and under COUNTER. His warning is swept over
+## the whole screen, both hands, with his bar under it and a minion's beside it: every letter stays in the clear.
+func test_a_warning_is_never_covered() -> void:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_warning.json"
+	var settings: Node = root.get_node("Settings")
+	var hand: bool = settings.get_value("left_handed")
+	for left in [false, true]:
+		settings.values["left_handed"] = left
+		save.clear()
+		save.write({"where": "quarry", "level": 1, "score": 0, "hp": 100})
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		var glass := SubViewport.new()          # his 422x195 screen's own shape; the test window is a square
+		glass.size = Vector2i(1168, 540)
+		root.add_child(glass)
+		glass.add_child(g)
+		await process_frame
+		g.set_process(false)
+		g.arena.process_mode = Node.PROCESS_MODE_DISABLED
+		for s in g.get_children():
+			if s.is_in_group("sheet"):
+				s.free()
+		check(g.where == "quarry", "Rook's own arena")
+		var cam: Camera3D = g.arena.rig.cam
+		var warn: Label3D = g.arena._warn
+		var boss: Node3D = g.arena.dummy
+		var view: Vector2 = g.get_viewport().get_visible_rect().size
+		check(view == Vector2(1168, 540), "a wide phone (%s)" % view)
+		for b: Button in [g.counter_btn, g.dodge_btn]:
+			b.visible = true
+		warn.text = "!\nBATTERING RAM"
+		warn.font_size = 62
+		warn.visible = true
+		for i in g.arena._foes.size():
+			g.arena._foes[i].actor.global_position = Vector3(0, 0, 60)
+		var brute: Node3D = g.arena._foes[0].actor
+		var covered := 0
+		var moved := 0
+		var far := 0.0
+		var worst := ""
+		for iy in 13:
+			for ix in 21:
+				var want := Vector2(view.x * (ix + 0.5) / 21.0, view.y * (iy + 0.5) / 13.0)
+				boss.global_position = cam.project_position(want, 11.0) - Vector3(0, warn.position.y, 0)
+				brute.global_position = boss.global_position + cam.global_basis.x * 1.2
+				g._clear_names()
+				var r: Rect2 = g._name_rect(cam, warn)
+				var slid: Vector2 = Vector2(warn.offset.x, -warn.offset.y) * g._name_scale(cam, warn)
+				r.position += slid
+				moved += 1 if slid.length() > 1.0 else 0
+				far = maxf(far, slid.length())
+				var under: Array = []
+				for c in g.get_children():
+					if c is Button and c.visible and c.get_global_rect().intersects(r):
+						under.append(c.name)
+				for l: Label in [g.hud, g.profile_label]:
+					if g._ink(l).intersects(r):
+						under.append(l.name)
+				for bar: Node3D in [g.arena._boss_bar, g.arena._foes[0].bar]:
+					var at := cam.unproject_position(bar.global_position)
+					var end := cam.unproject_position(bar.global_position + cam.global_basis.x * float(bar.get_meta("width")) * 0.5)
+					if r.intersects(Rect2(at, Vector2.ZERO).grow_individual(end.x - at.x, 2.0, end.x - at.x, 2.0)):
+						under.append("a red bar")
+				if r.position.x < 0.0 or r.position.y < 0.0 or r.end.x > view.x or r.end.y > view.y:
+					under.append("the edge")
+				if not under.is_empty():
+					covered += 1
+					worst = "%s at %s" % [under, want.round()]
+		check(covered == 0, "%d of 273 warnings covered, left-handed %s (%s)" % [covered, left, worst])
+		check(moved > 0, "some had to slide (%d of 273, %.0f at most)" % [moved, far])
+		check(warn.render_priority > 1 and g.arena._foes[0].warn.render_priority > 1, "the letters print over a red bar")
+		print("  warnings: %d of 273 slid, %.0f units at most" % [moved, far])
+		glass.free()
+		await process_frame
+	settings.values["left_handed"] = hand
+	save.clear()
+	save.path = "user://run.json"
+
+
 ## Vig, build 176: Vesper's line lay over the fight by the far wall. A line in a box steps down to the strip between
 ## the buttons while a fighter stands under it, both hands, and never lands on a button.
 func test_lines_step_off_the_fighters() -> void:

@@ -352,12 +352,9 @@ func _clear_names() -> void:
 	var foes: Variant = arena.get("_foes")
 	for w: Label3D in [arena._warn] + ((foes as Array).map(func(f): return f.warn) if foes is Array else []):
 		if is_instance_valid(w) and w.is_visible_in_tree() and not cam.is_position_behind(w.global_position):
-			var r := _name_rect(cam, w)
-			var push := Vector2(_inside(r), 0.0)      # cut off at the side of the screen, or printed through
-			r.position.x += push.x                    # the HP lines, a warning slides to where it can be read
-			var off := _off_hud(r)
-			r.position += off
-			push += off
+			var r := _name_rect(cam, w)               # cut off, or printed under a button or through a line,
+			var push := _warning_slide(cam, r, marks) # a warning slides to the nearest place it reads whole
+			r.position += push
 			w.offset = Vector2(push.x, -push.y) / _name_scale(cam, w)
 			marks.append(r)
 	_step_down(cam)
@@ -509,42 +506,82 @@ func _push(r: Rect2, taken: Array[Rect2]) -> float:
 	return INF
 
 
-## How far a warning has to slide to be whole: only for someone who is on the screen himself.
-func _inside(r: Rect2) -> float:
-	var wide := get_viewport().get_visible_rect().size.x
-	var x := r.get_center().x
-	if x < 0.0 or x > wide or r.size.x > wide:
-		return 0.0
-	return maxf(0.0, 8.0 - r.position.x) - maxf(0.0, r.end.x - wide + 8.0)
+## How far a warning slides so nothing covers a letter of it: onto the screen, off the HP lines, every button, both
+## thumbs' rings and the red bars over heads. It stays put when it's clear. When it has to move it keeps off the
+## fighters too, unless that would take it too far from its owner. Why (Dec 24 2026): Vig's play of build 182, while
+## Rook charged, BATTERING RAM ran through a red bar and under COUNTER. Before, only the top edge was looked at.
+const WARN_EDGE := 8.0
+const WARN_GAP := 6.0
+const WARN_FAR := 260.0                       # screen units of 540 tall; further than this it stops looking like his
 
 
-## The shortest slide that takes a warning off the HP lines and the buttons along the top: sideways or down.
-func _off_hud(r: Rect2) -> Vector2:
-	var top: Array[Rect2] = []
+func _warning_slide(cam: Camera3D, r: Rect2, others: Array[Rect2]) -> Vector2:
+	var view := get_viewport().get_visible_rect()
+	var free := view.grow(-WARN_EDGE)
+	if not view.has_point(r.get_center()) or r.size.x > free.size.x or r.size.y > free.size.y:
+		return Vector2.ZERO                   # its owner is off the screen, or it fits nowhere
+	var hud_: Array[Rect2] = others.duplicate()
 	for c in get_children():
 		if c.name == "Readout" or c.name == "Tally":
 			for l: Label in c.get_children():
 				if l.text != "" and l.visible:
-					top.append(_ink(l))
-		elif c is Button and c.visible and c.anchor_bottom == 0.0:
-			top.append(c.get_global_rect())
-	var in_view := maxf(0.0, 4.0 - r.position.y)      # its top line first: all of it on the screen
-	var down := in_view
-	for i in top.size():                              # each step down can land it on the next line
-		for t in top:
-			if t.intersects(Rect2(r.position + Vector2(0, down), r.size)):
-				down = t.end.y + 4.0 - r.position.y
-	var view := get_viewport().get_visible_rect().size
-	var up := Rect2(r.position + Vector2(0, in_view), r.size)
-	var row := top.filter(func(t: Rect2): return t.position.y < up.end.y and t.end.y > up.position.y)
-	if down > in_view and not row.is_empty():      # beside them keeps it over his head
-		var right: float = row.map(func(t: Rect2): return t.end.x if t.get_center().x < view.x * 0.5 else -INF).max() + 6.0 - r.position.x
-		var left: float = row.map(func(t: Rect2): return t.position.x if t.get_center().x >= view.x * 0.5 else INF).min() - 6.0 - r.end.x
-		for side: float in ([right, left] if absf(right) < absf(left) else [left, right]):
-			var there := Rect2(up.position + Vector2(side, 0), r.size)
-			if absf(side) <= r.size.x and there.position.x >= 0.0 and there.end.x <= view.x and not top.any(func(t: Rect2): return t.intersects(there)):
-				return Vector2(side, in_view)
-	return Vector2(0, down if down < view.y * 0.35 else 0.0)
+					hud_.append(_ink(l))
+		elif c is Button and c.visible:
+			hud_.append(c.get_global_rect())
+	for ring in [stick, pad]:
+		if ring != null:
+			hud_.append(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(SwipePad.RING))
+	var bars := hud_ + _hp_bars(cam)
+	var home := Rect2(r.position.clamp(free.position, free.end - r.size), r.size)
+	if not bars.any(func(t: Rect2): return t.intersects(home)):
+		return home.position - r.position
+	var people := bars + _fighters(cam) if arena.has_method("seen_people") else bars
+	for tries: Array in [[people, WARN_FAR], [bars, WARN_FAR], [hud_, INF]]:
+		var at := _nearest_gap(home, tries[0], free, tries[1])
+		if at.is_finite():
+			return at - r.position
+	return home.position - r.position
+
+
+## The nearest spot for r that touches nothing taken, or INF when there's none within far: every place it could
+## stand flush against an edge of something.
+func _nearest_gap(r: Rect2, taken: Array[Rect2], free: Rect2, far: float) -> Vector2:
+	var xs: Array[float] = [r.position.x]
+	var ys: Array[float] = [r.position.y]
+	for t in taken:
+		xs.append_array([t.position.x - WARN_GAP - r.size.x, t.end.x + WARN_GAP])
+		ys.append_array([t.position.y - WARN_GAP - r.size.y, t.end.y + WARN_GAP])
+	var best := Vector2.INF
+	var best_d := far * far
+	for x in xs:
+		if x < free.position.x or x + r.size.x > free.end.x:
+			continue
+		for y in ys:
+			var d := Vector2(x, y).distance_squared_to(r.position)
+			if d >= best_d or y < free.position.y or y + r.size.y > free.end.y:
+				continue
+			var there := Rect2(Vector2(x, y), r.size)
+			if not taken.any(func(t: Rect2): return t.intersects(there)):
+				best = there.position
+				best_d = d
+	return best
+
+
+## The red bars over heads, as they stand on the screen.
+func _hp_bars(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var bars: Array = [arena.get("_boss_bar")]
+	var foes: Variant = arena.get("_foes")
+	if foes is Array:
+		bars.append_array((foes as Array).map(func(f): return f.get("bar")))
+	for bar: Variant in bars:
+		if not is_instance_valid(bar) or not bar.is_visible_in_tree() or cam.is_position_behind(bar.global_position):
+			continue
+		var at := cam.unproject_position(bar.global_position)
+		var one := cam.unproject_position(bar.global_position + cam.global_basis.x).distance_to(at)
+		var size := Vector2(float(bar.get_meta("width")) + 0.06, 0.13) * one
+		out.append(Rect2(at - size / 2.0, size))
+	return out
 
 
 ## Where a name in the world prints on screen before any slide, its outline included.
