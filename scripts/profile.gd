@@ -15,6 +15,8 @@ const SafeFile = preload("res://scripts/safe_file.gd")
 ## 1 = Hunter M3 (Nov 23).
 const VERSION := 2
 var path := "user://profile.json"
+## START FRESH's new file, until the damaged one is out of its way.
+const NEW := ".new"
 var file := SafeFile.new()
 var data: Dictionary = {}
 ## The file is there but won't open (Vig, build 152). It may still hold everything the player kept, so nothing
@@ -31,6 +33,8 @@ func _ready() -> void:
 func load_profile() -> void:
 	data = LairRules.blank()
 	unreadable = false
+	if not FileAccess.file_exists(path) and FileAccess.file_exists(path + NEW):
+		unreadable = not file.move(path + NEW, path)     # START FRESH stopped halfway: finish it, or keep asking
 	if not FileAccess.file_exists(path):
 		return
 	var j := JSON.new()
@@ -53,20 +57,31 @@ func save() -> bool:
 	return ok
 
 
-## The player's own choice, never ours: the damaged file is set aside under a name nothing else uses.
+## The player's own choice, never ours: the damaged file is set aside under a name nothing else uses. The new file
+## is written first, so on a full phone this fails with nothing changed. False = still not done, try again.
 func start_fresh() -> bool:
 	if not unreadable:
 		return true
-	var aside := path + ".damaged"
-	var n := 2
-	while FileAccess.file_exists(aside):
-		aside = "%s.damaged%d" % [path, n]
-		n += 1
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(aside)) != OK:
+	var blank := LairRules.blank()
+	blank["_version"] = VERSION
+	if not file.put(path + NEW, JSON.stringify(blank)):
 		return false
-	unreadable = false
-	data = LairRules.blank()
-	return save()
+	if FileAccess.file_exists(path):
+		var aside := path + ".damaged"
+		var n := 2
+		while FileAccess.file_exists(aside):
+			aside = "%s.damaged%d" % [path, n]
+			n += 1
+		if not file.move(path, aside):
+			return false
+		if not file.move(path + NEW, path):
+			file.move(aside, path)     # back where it was; if even that fails, load_profile finishes the job
+			return false
+	elif not file.move(path + NEW, path):
+		return false
+	load_profile()
+	changed.emit()
+	return not unreadable
 
 
 ## Tests and the dev menu only. A player never loses the profile.

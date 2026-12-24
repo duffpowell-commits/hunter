@@ -214,7 +214,7 @@ score against 8.5. No one-fix-per-PR loops.
 ## Log (newest first; one line per chunk of work)
 - 2026-12-23 Claude (Vig's play of build 152): a profile file that won't open is never written over. `profile.gd unreadable`
   blocks saves and an old run's rewards wait; the title shows a card (`profile_sheet.gd`): TRY AGAIN, LATER, or START FRESH
-  (two taps, sets the file aside as `.damaged`). The run save has no such card: an unreadable run still reads as no run.
+  (two taps, sets the file aside as `.damaged`; the new file is written first as `.new`, so a full phone changes nothing). The run save has no such card: an unreadable run still reads as no run.
 - 2026-12-23 Claude (Codex on 6cfcaa5): rewards in a very old run (Save v3) reach the profile once, whichever file fails to
   save. The run keeps carrying them until the profile is saved, and the profile remembers each old run it took (`carried`).
   Cleared too early, the old run waits as `run.json.owed`; if it can't even be moved, its file stays, hidden, until the

@@ -28,8 +28,8 @@ static func open(parent: Node, on_fixed: Callable) -> VBoxContainer:
 			fresh.text = SURE
 			status.text = "You'd start with no cash, trophies or voices. The old file is set aside, not erased."
 			return
-		if not prof.start_fresh() and prof.unreadable:
-			status.text = "That didn't work. Your phone may be full."
+		if not prof.start_fresh():
+			status.text = "That didn't work, and nothing is lost. Your phone may be full. Free some space, then tap again."
 			return
 		UI.close_sheet(box)
 		on_fixed.call())

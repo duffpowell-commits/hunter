@@ -12,7 +12,7 @@ func put(path: String, text: String) -> bool:
 		why = "can't write"
 	elif FileAccess.get_file_as_string(tmp) != text:
 		why = "the file came out short"
-	elif _rename(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path)) != OK:
+	elif not move(tmp, path):
 		why = "can't put it in place"
 	if why == "":
 		return true
@@ -20,6 +20,11 @@ func put(path: String, text: String) -> bool:
 	if FileAccess.file_exists(tmp):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 	return false
+
+
+## One rename: it happens whole or not at all, and needs no free space.
+func move(from: String, to: String) -> bool:
+	return _rename(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to)) == OK
 
 
 func _write(to: String, text: String) -> bool:

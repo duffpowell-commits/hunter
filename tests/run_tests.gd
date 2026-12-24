@@ -3983,11 +3983,12 @@ func test_a_failed_save_keeps_the_last_one() -> void:
 
 
 ## A stand-in for the phone's storage: "swap" can't put the new file in place, "short" runs out of room halfway
-## and still answers true, as Godot does, "shut" can't open the file at all.
+## and still answers true, as Godot does, "shut" can't open the file at all. `skip` renames work before "swap" bites.
 func _faulty_storage() -> GDScript:
 	var broken := GDScript.new()
-	broken.source_code = "\n".join(["extends \"res://scripts/safe_file.gd\"", "var fault := \"\"",
-		"func _rename(a: String, b: String) -> Error:", "\treturn ERR_CANT_CREATE if fault == \"swap\" else super(a, b)",
+	broken.source_code = "\n".join(["extends \"res://scripts/safe_file.gd\"", "var fault := \"\"", "var skip := 0",
+		"func _rename(a: String, b: String) -> Error:", "\tif fault == \"swap\":", "\t\tskip -= 1", "\t\tif skip < 0:",
+		"\t\t\treturn ERR_CANT_CREATE", "\treturn super(a, b)",
 		"func _write(to: String, text: String) -> bool:", "\tif fault == \"shut\":", "\t\treturn false",
 		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)", ""])
 	check(broken.reload() == OK, "the stand-in compiles")
@@ -4175,6 +4176,81 @@ func test_title_offers_a_way_past_a_damaged_profile() -> void:
 	check(FileAccess.get_file_as_string(prof.path + ".damaged") == "{cut off", "a second one never replaces the first")
 	for n in ["", "2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(prof.path + ".damaged" + n))
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## Codex on 9bc9342: START FRESH set the damaged file aside, then a full phone couldn't save the new one, and the card
+## closed as if it had worked. Whichever step fails, the card stays, the damaged bytes survive, and a second try finishes.
+func test_start_fresh_finishes_or_changes_nothing() -> void:
+	var prof := _fresh_profile("test_prof_half_fresh")
+	var broken := _faulty_storage()
+	var prof_file = prof.file
+	var aside: String = prof.path + ".damaged"
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_half_fresh_run.json"
+	save.clear()
+	var button := func(from: Node, starts: String) -> Button:
+		for b: Button in from.find_children("*", "Button", true, false):
+			if b.text.begins_with(starts) and not b.is_queued_for_deletion():
+				return b
+		return null
+	for step: Array in [["short", 0], ["shut", 0], ["swap", 0], ["swap", 1], ["swap", 2]]:
+		for reopen in [false, true]:
+			var what := "%s after %d, %s" % [step[0], step[1], "game closed" if reopen else "same card"]
+			for left in [aside, aside + "2", prof.path + ".new"]:
+				if FileAccess.file_exists(left):
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+			var f := FileAccess.open(prof.path, FileAccess.WRITE)
+			f.store_string("{cut off")
+			f.close()
+			prof.file = broken.new()
+			prof.load_profile()
+			var t: Control = load("res://scenes/title.tscn").instantiate()
+			root.add_child(t)
+			await process_frame
+			prof.file.fault = step[0]
+			prof.file.skip = step[1]
+			button.call(t, "START FRESH").pressed.emit()
+			button.call(t, "TAP AGAIN").pressed.emit()
+			await process_frame
+			check(button.call(t, "TRY AGAIN") != null, what + ": the card stays up")
+			button.call(t, "TRY AGAIN").pressed.emit()
+			await process_frame
+			check(button.call(t, "TRY AGAIN") != null, what + ": TRY AGAIN doesn't pretend it worked")
+			var bytes := ""
+			for at in [prof.path, aside]:
+				if FileAccess.file_exists(at) and FileAccess.get_file_as_string(at) == "{cut off":
+					bytes = at
+			check(bytes != "", what + ": the damaged file is whole somewhere")
+			prof.file.fault = ""
+			if reopen:
+				t.free()
+				prof.load_profile()
+				t = load("res://scenes/title.tscn").instantiate()
+				root.add_child(t)
+				await process_frame
+				if step[1] == 2:       # both files were already in place but the last move: opening the game finishes it
+					check(button.call(t, "TRY AGAIN") == null, what + ": opening the game finished it")
+				else:
+					check(button.call(t, "TRY AGAIN") != null, what + ": the card is back next time")
+					button.call(t, "START FRESH").pressed.emit()
+			var again: Button = button.call(t, "TAP AGAIN")
+			if again != null:
+				again.pressed.emit()
+			await process_frame
+			check(button.call(t, "TRY AGAIN") == null and not prof.unreadable, what + ": with room, the second try finishes")
+			t.free()
+			prof.data.cash = 7
+			check(prof.save(), what + ": and progress saves")
+			prof.load_profile()
+			check(not prof.unreadable and int(prof.data.cash) == 7, what + ": and comes back")
+			check(FileAccess.get_file_as_string(aside) == "{cut off" and not FileAccess.file_exists(aside + "2"),
+				what + ": the damaged file was set aside once")
+	for left in [aside, prof.path + ".new"]:
+		if FileAccess.file_exists(left):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+	prof.file = prof_file
 	save.path = "user://run.json"
 	_restore_profile(prof)
 
