@@ -229,6 +229,10 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-23 Claude: PR #53 joined with main d63be59 (#51 and #50 in). No clash in the fight code. With it: a line in a box
+  (`explainer.gd`, `voice_box.gd`) hides while it would cover an enemy's "!" and waits its time out, the fox test starts the fox
+  from a known spot, and the move tests run up to 4x faster at the game's own 1/60 s step (`run_tests.gd _hurry`): all tests
+  89 s -> 72 s here, and CI stops them at 120 s.
 - 2026-12-23 Claude (Vig's play of build 155): CONTINUE's first drawn frame is the settled one. The camera is on Cain where
   the save left him (`game.gd` snaps the rig after `restore_state`), and every mesh is posed: `tree.advance(0.0)` only poses
   the bones, so `character3d.gd` and `fox_pet.gd` also tell the skeleton to update at once. Autoplay: FIRST FRAME PASS.

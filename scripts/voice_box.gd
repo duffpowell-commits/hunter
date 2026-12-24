@@ -101,6 +101,8 @@ func _place() -> void:
 
 func _process(dt: float) -> void:
 	_place()
+	if modulate.a == 0.0:              # stepped aside for a "!" (game.gd, _clear_names)
+		return
 	_left -= dt
 	if _left <= 0.0:
 		queue_free()

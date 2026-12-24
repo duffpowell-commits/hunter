@@ -604,8 +604,19 @@ func _ticks(k: int) -> void:
 		await physics_frame
 
 
+## The move tests watch real seconds of moves go by. On: up to four times as fast, with the step the game has
+## (1/60 s) and never more than one of them in a frame, so nothing they look at is skipped however slow the machine.
+func _hurry(on: bool) -> void:
+	var fast := 4 if on else 1
+	Engine.time_scale = fast
+	Engine.physics_ticks_per_second = 60 * fast
+	Engine.max_physics_steps_per_frame = 1 if on else 8
+	Engine.max_fps = 0 if on else ProjectSettings.get_setting("application/run/max_fps", 0)
+
+
 ## A hero on a floor, ticked by the engine, for the move tests below.
 func _fighter() -> Character3D:
+	_hurry(true)
 	var floor_body := StaticBody3D.new()
 	floor_body.collision_layer = 1 | 2
 	var shape := CollisionShape3D.new()
@@ -626,6 +637,7 @@ func _fighter() -> Character3D:
 
 
 func _free_fighter(c: Character3D) -> void:
+	_hurry(false)
 	c.get_meta("floor").queue_free()
 	c.queue_free()
 	await process_frame
@@ -2336,6 +2348,7 @@ func test_fox_pet_follows_and_sees() -> void:
 	fox.yipped = true
 	fox.place_behind()                     # where a slow first frame let it wander doesn't matter here
 	var d0: float = fox.global_position.distance_to(a.hero.global_position)
+	fox.global_position = a.hero.global_position      # not wherever a slow first frame let it walk to: 5 m is close to run_at
 	a.hero.global_position += Vector3(5.0, 0, 0)
 	fox._process(0.1)
 	check(fox.clip == "Run" and fox.speed > fox.cfg().walk_speed, "far behind: it runs (clip %s)" % fox.clip)
@@ -4523,6 +4536,34 @@ func test_hints_give_way_to_the_fight() -> void:
 	mark.global_position = cam.project_position(g._ink(other).get_center(), 9.0)
 	g._clear_names()
 	check(_alpha(other) == 0.0, "a minion's ! on the prompt: the prompt gives way")
+	# Vig's play of build 146: the ! can meet the words. A line in a box covered it outright: the one-line
+	# explainers and a voice both sit on that strip.
+	other.free()
+	mark.visible = false
+	g.explainer.queue.clear()
+	g.explainer.queue.append("wear")
+	g.explainer._left = 0.0
+	g.explainer._process(0.0)
+	var voice: Control = preload("res://scripts/voice_box.gd").make("vesper", "Kneel, little ledger.")
+	for box: Control in [g.explainer, voice]:
+		if box == voice:
+			g.add_child(voice)
+		await process_frame
+		await process_frame
+		g._clear_names()
+		check(box.is_visible_in_tree() and box.modulate.a == 1.0, "%s: up while nothing warns" % box.name)
+		for m: Label3D in [g.arena._warn, mark]:
+			m.global_position = cam.project_position(box.get_global_rect().get_center(), 9.0)
+			m.visible = true
+			g._clear_names()
+			check(box.modulate.a == 0.0, "%s: gives way to a !" % box.name)
+			var left: float = box._left
+			box._process(0.5)
+			check(box._left == left, "%s: its seconds wait too, so the line can still be read" % box.name)
+			m.visible = false
+			g._clear_names()
+			check(box.modulate.a == 1.0, "%s: back once the ! is gone" % box.name)
+	voice.free()
 	g.queue_free()
 	await process_frame
 	save.clear()
