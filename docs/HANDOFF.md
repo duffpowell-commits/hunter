@@ -216,7 +216,7 @@ score against 8.5. No one-fix-per-PR loops.
   in the middle of a save can't make the browser's copy fail (NEW GAME was already safe: it saves at once). An empty file is no run (`SafeFile.there`). CI's web job
   plays it: `tools/web_save_check.mjs` -> `WEB SAVE PASS`. Never remove a file the game has just written in a browser.
   If emptying fails the file stays and `Save.clear()` says false (Codex on c052784); it's never removed instead. An old run's
-  owed rewards are written to `.owed` from memory in a browser, not renamed or copied. The check runs in its own read-only CI job, `web_save`.
+  owed rewards are written to `.owed` from memory, before anything else, even if the run's own file is short, empty or gone. The check runs in its own read-only CI job, `web_save`.
 - 2026-12-23 Claude (Vig's play of build 155): CONTINUE's first drawn frame is the settled one. The camera is on Cain where
   the save left him (`game.gd` snaps the rig after `restore_state`), and every mesh is posed: `tree.advance(0.0)` only poses
   the bones, so `character3d.gd` and `fox_pet.gd` also tell the skeleton to update at once. Autoplay: FIRST FRAME PASS.

@@ -4356,8 +4356,9 @@ func test_a_browser_empties_an_ended_run() -> void:
 				save.read()
 				save.write({"where": "pews", "hp": 10})
 			check(int(prof.data.cash) == 10, "%s, %s: its rewards arrive once ($%s)" % [what, fault, prof.data.cash])
-		# Codex on aba55b8: the old file comes back short when the run ends. What's owed was read whole before, so it's safe.
-		if web:
+		# Codex on aba55b8 and 426902a: the old file is short, empty or gone when the run ends. What's owed was read whole
+		# before, so it's safe.
+		for gone: String in ["short", "empty", "missing"]:
 			prof.reset()
 			save.file.fault = ""
 			save._owed = {}
@@ -4367,8 +4368,15 @@ func test_a_browser_empties_an_ended_run() -> void:
 			prof.file.fault = "short"
 			save.read()
 			var note := FileAccess.get_file_as_string(save.path)
-			file_of.call(save.path, note.left(note.length() / 2))
-			check(save.clear() and not save.exists(), what + ": a short old file still ends")
+			file_of.call(save.path, note.left(note.length() / 2) if gone == "short" else "")
+			if gone == "missing":
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(save.path))
+			save.file.fault = "short"
+			if web or gone != "short":
+				check(not save.clear(), "%s, %s file, no room: clear says the rewards aren't safe yet" % [what, gone])
+				check(not save.exists(), "%s, %s file, no room: and there's no run" % [what, gone])
+			save.file.fault = ""
+			check(save.clear() and not save.exists(), "%s, %s file: with room, the run ends" % [what, gone])
 			prof.file.fault = ""
 			for restart in 2:
 				prof.load_profile()
@@ -4376,7 +4384,7 @@ func test_a_browser_empties_an_ended_run() -> void:
 				save._cleared = false
 				save.read()
 				save.write({"where": "pews", "hp": 10})
-			check(int(prof.data.cash) == 10, "%s: and its rewards still arrive once ($%s)" % [what, prof.data.cash])
+			check(int(prof.data.cash) == 10, "%s, %s file: and its rewards still arrive once ($%s)" % [what, gone, prof.data.cash])
 		save.file.empties = false
 		save.clear()
 		prof.reset()

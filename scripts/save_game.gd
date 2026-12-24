@@ -63,22 +63,25 @@ func read() -> Dictionary:
 func clear() -> bool:
 	_hand_over()
 	_cleared = false
-	if not SafeFile.there(path):
-		return true
 	if _owed.is_empty():
-		_cleared = not file.drop(path)
+		_cleared = SafeFile.there(path) and not file.drop(path)
 		return not _cleared
+	# Rewards still owed come first, even if the run's own file is empty or gone by now (Codex on 426902a). They're written
+	# from memory, never copied from a file that might read short; put reads them back. A phone with no room for that can
+	# still rename the old file, which needs none, as long as it holds them.
 	var left := path + LEFT
-	# On a phone a rename needs no room. In a browser the old name can't go missing (safe_file.gd drop), so what's owed is
-	# written out from memory, never copied from a file that might read short (Codex on aba55b8). put reads it back.
 	var note := JSON.stringify({"_version": VERSION, "carry": _owed.carry, "carry_id": _owed.carry_id})
-	if SafeFile.there(left) or not (file.put(left, note) if file.empties else file.move(path, left)):
+	if SafeFile.there(left) or not (file.put(left, note) or _set_aside(left)):
 		push_warning("kept %s: its old rewards aren't saved anywhere else yet" % path)
-		_cleared = true
+		_cleared = SafeFile.there(path)
 		return false
 	_owed = {}     # the next write picks them up from there
 	_cleared = not file.drop(path)     # still here as well: its rewards have one id, so they arrive once
 	return not _cleared
+
+
+func _set_aside(left: String) -> bool:
+	return not file.empties and SafeFile.there(path) and _parse(FileAccess.get_file_as_string(path)).has("carry") and file.move(path, left)
 
 
 func _parse(text: String) -> Dictionary:
