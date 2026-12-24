@@ -53,6 +53,8 @@ func _ready() -> void:
 	model = MODEL.instantiate()
 	add_child(model)
 	model.scale = Vector3.ONE * float(cfg().scale)
+	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		m.mesh = _with_normals(m.mesh)
 	var mats: Array[ShaderMaterial] = Character3D.apply_toon(model, Color.WHITE, float(cfg().rim), float(cfg().outline_px))
 	for m in mats:
 		m.set_shader_parameter("albedo", Color.WHITE)
@@ -67,6 +69,21 @@ func _ready() -> void:
 	var prof := get_node_or_null("/root/Profile")
 	if prof != null:
 		band = LairRules.corruption_band(int(prof.data.corruption), GameData.load_json("lair"))
+
+
+## fox.glb comes without surface normals, so light and rim saw one flat side: facing away from the camera, the whole fox
+## lit up in the rim's orange (Vig's play of build 160). Work them out once, smooth, and share the mesh.
+static var _smooth: ArrayMesh
+static func _with_normals(mesh: Mesh) -> Mesh:
+	if mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL] != null:
+		return mesh
+	if _smooth == null:
+		var st := SurfaceTool.new()
+		st.create_from(mesh, 0)
+		st.generate_normals()
+		_smooth = st.commit()
+		_smooth.surface_set_material(0, mesh.surface_get_material(0))
+	return _smooth
 
 
 ## The third eye: an upright ember slit on the forehead, riding the head bone.

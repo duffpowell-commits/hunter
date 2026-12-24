@@ -221,6 +221,9 @@ score against 8.5. No one-fix-per-PR loops.
   the save left him (`game.gd` snaps the rig after `restore_state`), and every mesh is posed: `tree.advance(0.0)` only poses
   the bones, so `character3d.gd` and `fox_pet.gd` also tell the skeleton to update at once. Autoplay: FIRST FRAME PASS.
   START FRESH's card also says a reward still on its way from the last run will arrive.
+- 2026-12-23 Claude (Vig's play of build 160): the fox is black from every side. `fox.glb` has no surface normals, so the rim
+  light lit his whole body orange in most directions; `fox_pet.gd _with_normals` works them out at load. Now the rim is the thin
+  ember edge it was meant to be (`docs/renders/fox_every_facing_before_after.png`). FIRST FRAME PASS also checks his colour and place.
 - 2026-12-23 Claude (Vig's play of build 152): a profile file that won't open is never written over. `profile.gd unreadable`
   blocks saves and an old run's rewards wait; the title shows a card (`profile_sheet.gd`): TRY AGAIN, LATER, or START FRESH
   (two taps, sets the file aside as `.damaged`; the new file is written first as `.new`, so a full phone changes nothing;

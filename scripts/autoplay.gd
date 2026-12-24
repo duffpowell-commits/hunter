@@ -1994,11 +1994,16 @@ func _first_frame_check() -> void:
 	var first := cam.global_position
 	var at := cam.unproject_position(game.arena.hero.global_position) / get_viewport().get_visible_rect().size
 	var plate: bool = game.pick_btn.visible
+	var fox: Node3D = game.arena.fox
+	var fox_far: float = fox.global_position.distance_to(game.arena.hero.global_position)
+	var fox_on := cam.unproject_position(fox.global_position) / get_viewport().get_visible_rect().size
+	await RenderingServer.frame_post_draw
+	var ember := _ember_share(get_viewport().get_texture().get_image(), fox_on)
 	await _shot("continue_first_frame")
 	await _frames(20)
 	var moved: float = cam.global_position.distance_to(first)
-	_check(stiff.is_empty() and moved < 0.5 and at.x > 0.3 and at.x < 0.7 and at.y > 0.3 and at.y < 0.8 and not plate,
-		"FIRST FRAME PASS (CONTINUE opens on Cain, everyone posed; the camera then moves %.2f m; stiff: %s)" % [moved, stiff])
+	_check(stiff.is_empty() and moved < 0.5 and at.x > 0.3 and at.x < 0.7 and at.y > 0.3 and at.y < 0.8 and not plate and fox_far < 2.0 and ember < 0.02,
+		"FIRST FRAME PASS (CONTINUE opens on Cain, everyone posed; the camera then moves %.2f m; stiff: %s; the fox is %.1f m off, orange %.1f%%)" % [moved, stiff, fox_far, ember * 100.0])
 	get_tree().change_scene_to_file("res://scenes/title.tscn")
 	await _wait_scene("Title")
 	await _frames(5)
@@ -2009,17 +2014,30 @@ func _first_frame_check() -> void:
 	await _frames(3)
 
 
+## How much of the picture around a point is the rim light's flat orange. The fox once lit up whole.
+func _ember_share(im: Image, on: Vector2) -> float:
+	var half := im.get_height() / 7
+	var mid := Vector2i(on * Vector2(im.get_size()))
+	var hit := 0
+	var seen := 0
+	for y in range(maxi(mid.y - half, 0), mini(mid.y + half, im.get_height()), 2):
+		for x in range(maxi(mid.x - half, 0), mini(mid.x + half, im.get_width()), 2):
+			var c := im.get_pixel(x, y)
+			seen += 1
+			if c.r > 0.85 and c.g > 0.4 and c.g < 0.8 and c.b < 0.35:
+				hit += 1
+	return float(hit) / maxf(seen, 1.0)
+
+
 func _at_rest(who: Node) -> bool:
-	var bones := 0
 	for m: MeshInstance3D in who.find_children("*", "MeshInstance3D", true, false):
 		var ref := m.get_skin_reference()
 		if ref == null:
 			continue
 		for i in RenderingServer.skeleton_get_bone_count(ref.get_skeleton()):
-			bones += 1
 			if not RenderingServer.skeleton_bone_get_transform(ref.get_skeleton(), i).is_equal_approx(Transform3D.IDENTITY):
 				return false
-	return bones > 0
+	return true     # nothing drawn from bones at all is no better
 
 
 ## A damaged profile, by real taps: LATER keeps it, PROGRESS FILE brings the card back, START FRESH twice sets it aside.
