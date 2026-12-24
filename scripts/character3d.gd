@@ -20,7 +20,11 @@ signal hit_taken(power: float)
 signal died
 
 const MODEL_DEFAULT := "res://assets/models/ual1_standard.glb"
-const EXTRA_CLIPS := {"ual2": "res://assets/models/ual2_standard.glb"}   # same skeleton, more clips
+## Extra clip libraries on the same skeleton: a .glb (its clips) or a baked AnimationLibrary.
+## `kaykit/` = KayKit Character Animations retargeted onto this rig by tools/retarget_kaykit.gd
+## (Dec 17, 2026 animation pass: block, kick, directional dodges, sneak, spellcast).
+const EXTRA_CLIPS := {"ual2": "res://assets/models/ual2_standard.glb",
+	"kaykit": "res://assets/anim/kaykit_ual.res"}
 const TOON = preload("res://shaders/toon.gdshader")
 const OUTLINE = preload("res://shaders/outline.gdshader")
 const FootIK = preload("res://scripts/foot_ik.gd")
@@ -100,7 +104,7 @@ var last_ledge := {}                    # what jump() found last (tests read thi
 var _col: CollisionShape3D
 var _cap: CapsuleShape3D
 var _mats: Array[ShaderMaterial] = []
-var _coyote := 0.0
+var _coyote := COYOTE                    # a new body hasn't touched the floor yet: not a fall (arms out on CONTINUE)
 var _stop_t := 0.0
 var _flash := 0.0
 var _climb := {}
@@ -136,7 +140,11 @@ func _ready() -> void:
 	for lib in EXTRA_CLIPS:
 		if anim.has_animation_library(lib):
 			continue
-		var src: Node = (load(EXTRA_CLIPS[lib]) as PackedScene).instantiate()
+		var res: Resource = load(EXTRA_CLIPS[lib])
+		if res is AnimationLibrary:
+			anim.add_animation_library(lib, res)
+			continue
+		var src: Node = (res as PackedScene).instantiate()
 		var ap: AnimationPlayer = src.find_children("*", "AnimationPlayer", true, false)[0]
 		anim.add_animation_library(lib, ap.get_animation_library(""))
 		src.free()
@@ -289,6 +297,10 @@ func _build_tree() -> void:
 	tree.set("parameters/state/transition_request", "alive")
 	tree.set("parameters/mode/transition_request", "ground")
 	tree.set("parameters/air/transition_request", "fall")
+	# A pose before the first frame is drawn, not the rest pose (arms out). The bones alone aren't enough: the mesh
+	# only follows them at the skeleton's next update, which comes after that frame (Vig, build 155).
+	tree.advance(0.0)
+	skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 
 
 func _build_modifiers() -> void:

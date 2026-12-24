@@ -95,6 +95,8 @@ func _run() -> void:
 	var vp_h: int = ProjectSettings.get_setting("display/window/size/viewport_height")
 	_check(_has_label("THE DEVIL YOU OWE") and vp_w == 1280 and vp_h == 720,
 		"HUNTER PASS (title shows THE DEVIL YOU OWE, base canvas %dx%d)" % [vp_w, vp_h])
+	await _damaged_profile_check(title_scene)
+	await _first_frame_check()
 	await _click("NEW GAME")
 	# Why (Nov 24 review): Game loads in the background with the title still current; that counts as play.
 	var upd: Node = get_node("/root/Updater")
@@ -1512,8 +1514,59 @@ func _arena_checks(game: Node) -> void:
 		await _frames(2)
 	_check(tele_seen and a.hero_hits_taken > hits_before_enemy and a.hp < hp1, "ENEMY PASS (red ! telegraph, then the swing took %d HP)" % (hp1 - a.hp))
 	await _freeflow_checks(game)
+	await _combat_set_checks(a)
 	a.enemy_attack_every = float(a.enemy.attack_every)
 	a._enemy_t = a.enemy_attack_every
+
+
+## Dec 17 animation pass: every clip in data/anim_combat_set.json (UAL 1, UAL 2, retargeted
+## KayKit) plays on the live hero's rig in the real arena, rendered frames and all, then the hero's
+## own AnimationTree takes over again.
+func _combat_set_checks(a: Node) -> void:
+	var hero: Node = a.hero
+	var ap: AnimationPlayer = hero.anim
+	var sk: Skeleton3D = hero.skeleton
+	var data := GameData.load_json("anim_combat_set")
+	data.erase("_why")
+	var played := 0
+	var missing: Array = []
+	var kaykit := 0
+	hero.tree.active = false
+	hero.set_physics_process(false)        # its tick advances the tree and steers; hold it still
+	for role in data:
+		for clip in data[role]:
+			if not ap.has_animation(clip):
+				missing.append(clip)
+				continue
+			ap.play(clip)
+			ap.seek(0.0, true)
+			await _frames(1)
+			var p0 := _pose(sk)
+			ap.seek(ap.get_animation(clip).length * 0.5, true)
+			await _frames(1)
+			var turn := 0.0
+			var p1 := _pose(sk)
+			for b in p0.size():
+				turn += p0[b].angle_to(p1[b])
+			if turn > 0.05 or role == "idle":
+				played += 1
+				kaykit += 1 if str(clip).begins_with("kaykit/") else 0
+			else:
+				missing.append(clip + " (still)")
+	ap.stop()
+	hero.set_physics_process(true)
+	hero.tree.active = true
+	await _frames(5)
+	_check(missing.is_empty() and kaykit >= 10 and data.size() == 10,
+		"ANIM COMBAT SET PASS (%d clips in %d roles on the hero, %d retargeted KayKit)%s" % [played, data.size(), kaykit,
+		"" if missing.is_empty() else " missing " + str(missing)])
+
+
+func _pose(sk: Skeleton3D) -> Array[Quaternion]:
+	var out: Array[Quaternion] = []
+	for b in sk.get_bone_count():
+		out.append(sk.get_bone_pose_rotation(b))
+	return out
 
 
 ## Nov 26 free-flow pass, with real taps: a strike lunges 4 m, COUNTER on the "!" cancels the
@@ -1918,6 +1971,100 @@ func _tune_checks(ct: Node) -> void:
 	_check(moved and kept and shared and all_kinds and dm.tune_panel == null
 		and is_equal_approx(ct.hero.max_speed, was) and Tune.saved("character3d", "max_speed") == null,
 		"TUNE PASS (live sliders for hero, camera, feel; saved, shared, reset)")
+
+
+## CONTINUE's very first drawn frame is the settled one (Vig, build 155): the camera is on Cain where the save left him,
+## and nobody's mesh is still in its rest pose, arms out. At rest every bone the renderer holds is an identity.
+func _first_frame_check() -> void:
+	var save: Node = get_node("/root/Save")
+	var was: String = save.path
+	var trained := training_arena
+	training_arena = false
+	save.path = "user://autoplay_first.json"
+	save.write({"where": "pews", "hp": 84, "realm": {"hero_at": [0.0, 0.0, -5.4], "studied": 19.7}})
+	get_node("/root/Loader").go("res://scenes/game.tscn")
+	while get_tree().current_scene == null or get_tree().current_scene.name != "Game":
+		await RenderingServer.frame_pre_draw
+	var game: Node = get_tree().current_scene
+	var stiff := []
+	for who: Node in get_tree().get_nodes_in_group("characters") + [game.arena.fox]:
+		if _at_rest(who):
+			stiff.append(str(who.name))
+	var cam: Camera3D = game.arena.rig.cam
+	var first := cam.global_position
+	var at := cam.unproject_position(game.arena.hero.global_position) / get_viewport().get_visible_rect().size
+	var plate: bool = game.pick_btn.visible
+	var fox: Node3D = game.arena.fox
+	var fox_far: float = fox.global_position.distance_to(game.arena.hero.global_position)
+	var fox_on := cam.unproject_position(fox.global_position) / get_viewport().get_visible_rect().size
+	await RenderingServer.frame_post_draw
+	var ember := _ember_share(get_viewport().get_texture().get_image(), fox_on)
+	await _shot("continue_first_frame")
+	await _frames(20)
+	var moved: float = cam.global_position.distance_to(first)
+	_check(stiff.is_empty() and moved < 0.5 and at.x > 0.3 and at.x < 0.7 and at.y > 0.3 and at.y < 0.8 and not plate and fox_far < 2.0 and ember < 0.02,
+		"FIRST FRAME PASS (CONTINUE opens on Cain, everyone posed; the camera then moves %.2f m; stiff: %s; the fox is %.1f m off, orange %.1f%%)" % [moved, stiff, fox_far, ember * 100.0])
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+	await _wait_scene("Title")
+	await _frames(5)
+	save.clear()
+	save.path = was
+	training_arena = trained
+	get_tree().current_scene._build()
+	await _frames(3)
+
+
+## How much of the picture around a point is the rim light's flat orange. The fox once lit up whole.
+func _ember_share(im: Image, on: Vector2) -> float:
+	var half := im.get_height() / 7
+	var mid := Vector2i(on * Vector2(im.get_size()))
+	var hit := 0
+	var seen := 0
+	for y in range(maxi(mid.y - half, 0), mini(mid.y + half, im.get_height()), 2):
+		for x in range(maxi(mid.x - half, 0), mini(mid.x + half, im.get_width()), 2):
+			var c := im.get_pixel(x, y)
+			seen += 1
+			if c.r > 0.85 and c.g > 0.4 and c.g < 0.8 and c.b < 0.35:
+				hit += 1
+	return float(hit) / maxf(seen, 1.0)
+
+
+func _at_rest(who: Node) -> bool:
+	for m: MeshInstance3D in who.find_children("*", "MeshInstance3D", true, false):
+		var ref := m.get_skin_reference()
+		if ref == null:
+			continue
+		for i in RenderingServer.skeleton_get_bone_count(ref.get_skeleton()):
+			if not RenderingServer.skeleton_bone_get_transform(ref.get_skeleton(), i).is_equal_approx(Transform3D.IDENTITY):
+				return false
+	return true     # nothing drawn from bones at all is no better
+
+
+## A damaged profile, by real taps: LATER keeps it, PROGRESS FILE brings the card back, START FRESH twice sets it aside.
+func _damaged_profile_check(title: Node) -> void:
+	var prof: Node = get_node("/root/Profile")
+	var was: String = prof.path
+	prof.path = "user://autoplay_damaged.json"
+	var f := FileAccess.open(prof.path, FileAccess.WRITE)
+	f.store_string("{cut off")
+	f.close()
+	prof.load_profile()
+	title.ProfileSheet.open(title, title._build)
+	title._build()
+	await get_tree().process_frame
+	await _shot("progress_wont_open")
+	await _click("LATER")
+	var kept: bool = not prof.save() and FileAccess.get_file_as_string(prof.path) == "{cut off"
+	await _click("PROGRESS FILE")
+	await _click("START FRESH")
+	await _shot("start_fresh_sure")
+	await _click("TAP AGAIN")
+	var aside: bool = FileAccess.get_file_as_string(prof.path + ".damaged") == "{cut off" and prof.save()
+	_check(kept and aside and _find("PROGRESS FILE") == null, "DAMAGED PROGRESS PASS (LATER leaves the file as it is, START FRESH twice sets it aside)")
+	prof.reset()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(prof.path + ".damaged"))
+	prof.path = was
+	prof.load_profile()
 
 
 func _check(ok: bool, line: String) -> void:
