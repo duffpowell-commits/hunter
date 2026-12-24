@@ -16,3 +16,6 @@ KayKit sources (not shipped, `kaykit_src/` has `.gdignore`):
 | `../anim/cain_moves.res` | Nine clips baked from the packs above by `tools/bake_cain_moves.gd` (guard, hook, knockdown, get-up, dash, block x3, kick); library `cain/` | CC0 sources |
 
 List every new model or clip pack here.
+
+Custom clips on the same skeleton live in `assets/anims/` (listed in `assets/anims/README.md`):
+`cain_let_it_out.glb` (Cain_LetItOut, original keyframes on the UAL1 rig, Dec 18, 2026).

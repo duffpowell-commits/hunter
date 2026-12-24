@@ -12,6 +12,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const SwipePad = preload("res://scripts/swipe_pad.gd")
 const VirtualStick = preload("res://scripts/virtual_stick.gd")
 const Arena = preload("res://scripts/arena.gd")
+const C3DScript = preload("res://scripts/character3d.gd")
 const Character3D = preload("res://scripts/character3d.gd")
 
 var n := 0
@@ -603,8 +604,20 @@ func _ticks(k: int) -> void:
 		await physics_frame
 
 
+## The move tests watch real seconds of moves go by. On: up to four times as fast, with the step the game has
+## (1/60 s) and never more than one of them in a frame, so nothing they look at is skipped however slow the machine.
+func _hurry(on: bool) -> void:
+	var fast := 4 if on else 1
+	Engine.time_scale = fast
+	Engine.physics_ticks_per_second = 60 * fast
+	Engine.max_physics_steps_per_frame = 1 if on else 8
+	root.get_node("Battery").set_process(not on)      # nobody touches the screen here, and its saver would cap this at 30 fps
+	Engine.max_fps = 0 if on else ProjectSettings.get_setting("application/run/max_fps", 0)
+
+
 ## A hero on a floor, ticked by the engine, for the move tests below.
 func _fighter() -> Character3D:
+	_hurry(true)
 	var floor_body := StaticBody3D.new()
 	floor_body.collision_layer = 1 | 2
 	var shape := CollisionShape3D.new()
@@ -625,6 +638,7 @@ func _fighter() -> Character3D:
 
 
 func _free_fighter(c: Character3D) -> void:
+	_hurry(false)
 	c.get_meta("floor").queue_free()
 	c.queue_free()
 	await process_frame
@@ -2576,6 +2590,10 @@ func test_fox_pet_follows_and_sees() -> void:
 	check(fox.follow_distance() < float(fox.cfg().fight_distance), "Vesper dead: it comes back to Cain's side")
 	check(preload("res://scripts/settings_sheet.gd").FOX_CREDIT.contains("CC-BY"), "the fox's CC-BY credit is in the game")
 	check(fox.pet_name() == "Vig", "the fox is called Vig (Duff, Nov 26)")
+	for m: MeshInstance3D in fox.model.find_children("*", "MeshInstance3D", true, false):
+		if m.get_skin_reference() != null:
+			var arrays := m.mesh.surface_get_arrays(0)
+			check(arrays[Mesh.ARRAY_NORMAL] != null and arrays[Mesh.ARRAY_BONES] != null, "its body has normals (light and rim need them) and still has bones")
 	a.hero.global_position += Vector3(40.0, 0, 0)
 	fox._process(0.1)
 	check(fox.global_position.distance_to(a.hero.global_position) < 6.0, "left far behind, it catches up at once")
@@ -2749,6 +2767,83 @@ func test_gus_dice_minion_does_not_break_vesper_heal() -> void:
 	check(a._boss_move == "laying_of_hands" and a.heals_broken == 0, "a minion-only hit must not interrupt Vesper's prayer")
 	a.queue_free()
 	await process_frame
+
+
+## Custom clip (Duff, Dec 17): Cain's LET IT OUT transformation. Same skeleton as the rig Cain plays
+## on today (C3DScript.MODEL_DEFAULT): every bone, parent and rest pose matches. One clip of
+## 2.5-3.5 s, timing map ordered HUMAN < HORNS < DEMON inside the clip, and both feet stay planted
+## on every keyed frame (no lift, no slide). A walk clip must fail the same planted check.
+func test_let_it_out_clip() -> void:
+	var ev: Dictionary = GameData.load_json("anim_events").get("cain_let_it_out", {})
+	check(not ev.is_empty(), "anim_events.json has cain_let_it_out")
+	if ev.is_empty():
+		return
+	var scene: Node = (load(str(ev.file)) as PackedScene).instantiate()
+	var rig: Node = (load(C3DScript.MODEL_DEFAULT) as PackedScene).instantiate()
+	var sk: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+	var sk_rig: Skeleton3D = rig.find_children("*", "Skeleton3D", true, false)[0]
+	check(sk.get_bone_count() == sk_rig.get_bone_count(), "let it out: same bone count as Cain's rig")
+	var same := true
+	for i in sk_rig.get_bone_count():
+		var b := sk_rig.get_bone_name(i)
+		var j := sk.find_bone(b)
+		if j < 0:
+			check(false, "let it out: has bone " + b)
+			same = false
+			continue
+		var par := sk_rig.get_bone_parent(i)
+		var par_name := sk_rig.get_bone_name(par) if par >= 0 else ""
+		var jp := sk.get_bone_parent(j)
+		var jp_name := sk.get_bone_name(jp) if jp >= 0 else ""
+		if par_name != jp_name or not sk.get_bone_rest(j).is_equal_approx(sk_rig.get_bone_rest(i)):
+			check(false, "let it out: %s parent/rest matches Cain's rig" % b)
+			same = false
+	check(same, "let it out: skeleton hierarchy and rest pose match Cain's rig")
+	var ap: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
+	check(ap.has_animation(str(ev.clip)), "let it out: clip " + str(ev.clip))
+	if ap.has_animation(str(ev.clip)):
+		var len_s := ap.get_animation(str(ev.clip)).length
+		check(len_s >= 2.5 and len_s <= 3.5, "let it out: 2.5-3.5 s (%.2f)" % len_s)
+		check(absf(len_s - float(ev.frames) / float(ev.fps)) < 0.05, "let it out: frames/fps match the clip")
+		var fr := [int(ev.human[0]), int(ev.human[1]), int(ev.horns[0]), int(ev.horns_full), int(ev.horns[1]), int(ev.demon[0]), int(ev.demon[1])]
+		var ordered := true
+		for k in fr.size() - 1:
+			ordered = ordered and fr[k] < fr[k + 1]
+		check(ordered and fr[6] == int(ev.frames) and int(ev.ember_burst) == int(ev.demon[0]), "let it out: timing map ordered and inside the clip")
+		root.add_child(scene)
+		var drift := _feet_drift(ap, sk, str(ev.clip), float(ev.fps))
+		check(drift < 0.03, "let it out: both feet planted on every frame (max drift %.3f m)" % drift)
+		var walk := _feet_drift(ap, sk, "Walk", float(ev.fps)) if ap.has_animation("Walk") else -1.0
+		if walk < 0.0:
+			# the clip file carries only its own clip; borrow the rig's walk to prove the check bites
+			rig.free()
+			rig = (load(C3DScript.MODEL_DEFAULT) as PackedScene).instantiate()
+			root.add_child(rig)
+			walk = _feet_drift(rig.find_children("*", "AnimationPlayer", true, false)[0],
+				rig.find_children("*", "Skeleton3D", true, false)[0], "Walk", float(ev.fps))
+			root.remove_child(rig)
+		check(walk > 0.10, "planted-feet check catches a walk (drift %.3f m)" % walk)
+		root.remove_child(scene)
+	scene.free()
+	rig.free()
+
+
+## Largest distance either foot (ankle and toe) moves from where it was on frame 0, in X, Y or Z,
+## sampled on every keyed frame of the clip.
+func _feet_drift(ap: AnimationPlayer, sk: Skeleton3D, clip: String, fps: float) -> float:
+	ap.play(clip)
+	var frames := int(round(ap.get_animation(clip).length * fps))
+	var start := {}
+	var worst := 0.0
+	for f in frames + 1:
+		ap.seek(f / fps, true)
+		for b in ["foot_l", "foot_r", "ball_l", "ball_r"]:
+			var p := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))).origin
+			if f == 0:
+				start[b] = p
+			worst = maxf(worst, (p - start[b]).abs()[(p - start[b]).abs().max_axis_index()])
+	ap.stop()
+	return worst
 
 
 # ---------------------------------------------------------------- M6: the spine (Dec 16)
@@ -4496,6 +4591,34 @@ func test_hints_give_way_to_the_fight() -> void:
 	mark.global_position = cam.project_position(g._ink(other).get_center(), 9.0)
 	g._clear_names()
 	check(_alpha(other) == 0.0, "a minion's ! on the prompt: the prompt gives way")
+	# Vig's play of build 146: the ! can meet the words. A line in a box covered it outright: the one-line
+	# explainers and a voice both sit on that strip.
+	other.free()
+	mark.visible = false
+	g.explainer.queue.clear()
+	g.explainer.queue.append("wear")
+	g.explainer._left = 0.0
+	g.explainer._process(0.0)
+	var voice: Control = preload("res://scripts/voice_box.gd").make("vesper", "Kneel, little ledger.")
+	for box: Control in [g.explainer, voice]:
+		if box == voice:
+			g.add_child(voice)
+		await process_frame
+		await process_frame
+		g._clear_names()
+		check(box.is_visible_in_tree() and box.modulate.a == 1.0, "%s: up while nothing warns" % box.name)
+		for m: Label3D in [g.arena._warn, mark]:
+			m.global_position = cam.project_position(box.get_global_rect().get_center(), 9.0)
+			m.visible = true
+			g._clear_names()
+			check(box.modulate.a == 0.0, "%s: gives way to a !" % box.name)
+			var left: float = box._left
+			box._process(0.5)
+			check(box._left == left, "%s: its seconds wait too, so the line can still be read" % box.name)
+			m.visible = false
+			g._clear_names()
+			check(box.modulate.a == 1.0, "%s: back once the ! is gone" % box.name)
+	voice.free()
 	g.queue_free()
 	await process_frame
 	save.clear()
@@ -4539,3 +4662,417 @@ func test_every_symbol_has_a_glyph() -> void:
 
 func _circle_clear(r: Rect2, c: Vector2, radius: float) -> bool:
 	return c.clamp(r.position, r.end).distance_to(c) >= radius
+
+
+## Vig's play of builds 136 and 137: a tab closed mid-hunt came back at the door, 89 HP healed to 100 and the study
+## gone. Nothing was saved between the start of a hunt and a kill, a phase or PAUSE. No checkpoint() here on purpose.
+func test_a_hunt_saves_itself() -> void:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_autosave.json"
+	save.clear()
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	g.arena.process_mode = Node.PROCESS_MODE_DISABLED
+	check(is_equal_approx(float(save.read().realm.studied), 0.0), "a hunt starts unstudied")
+	g.arena.rules.studied = 19.0
+	g.arena.hero.position += Vector3(0.5, 0, -1.0)
+	var stood: Vector3 = g.arena.hero.position
+	for i in 3:
+		g._process(1.0)
+	check(roundi(save.read().realm.studied) == 19, "three seconds on, the study is saved (%s)" % save.read().realm.studied)
+	g.arena.hp = 89
+	g._process(0.016)
+	check(int(save.read().hp) == 89, "a hit is saved the moment it lands (%s HP)" % save.read().hp)
+	# The tab is gone: no pause, no quit, nothing said goodbye.
+	g.leaving = true
+	g.free()
+	var back: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(back)
+	await process_frame
+	check(back.arena.hp == 89 and roundi(back.arena.rules.studied) == 19, "CONTINUE: 89 HP and 19%% studied (%d, %d)" % [back.arena.hp, roundi(back.arena.rules.studied)])
+	check(back.arena.hero.position.distance_to(stood) < 0.6, "and where you stood (%s, was %s)" % [back.arena.hero.position, stood])
+	# A dead hero is still never saved, and neither is a hunt you've left.
+	back.set_process(false)
+	back.arena.hp = 0
+	for i in 3:
+		back._process(1.0)
+	check(int(save.read().hp) == 89, "no save at 0 HP (%s)" % save.read().hp)
+	back.arena.hp = 50
+	back.leaving = true
+	for i in 3:
+		back._process(1.0)
+	check(int(save.read().hp) == 89, "and none on the way out (%s)" % save.read().hp)
+	back.free()
+	save.clear()
+	save.path = "user://run.json"
+
+
+## The save takes the old one's place in one step. With a hunt saving itself every couple of seconds, a kill between
+## "remove the old" and "put the new" would have lost the run.
+func test_a_failed_save_keeps_the_last_one() -> void:
+	var broken := _faulty_storage()
+	for fault: String in ["swap", "short", "shut"]:
+		var s: Node = load("res://scripts/save_game.gd").new()
+		s.path = "user://test_swap.json"
+		s.file = broken.new()
+		check(s.write({"hp": 70}), "%s: first save" % fault)
+		s.file.set("fault", fault)
+		check(not s.write({"hp": 60}), "%s: a save that failed says so" % fault)
+		check(int(s.read().get("hp", -1)) == 70, "%s: the last good one is still there (%s)" % [fault, s.read().get("hp", "gone")])
+		check(not FileAccess.file_exists(s.path + ".tmp"), "%s: no scrap left behind" % fault)
+		s.file.set("fault", "")
+		check(s.write({"hp": 50}) and int(s.read().get("hp", -1)) == 50, "%s: and the next one works" % fault)
+		s.clear()
+		s.free()
+		# Same for the profile: cash, trophies and voices must survive it too.
+		var p: Node = load("res://scripts/profile.gd").new()
+		p.path = "user://test_swap_profile.json"
+		p.file = broken.new()
+		p.load_profile()
+		p.data.cash = 70
+		check(p.save(), "%s: first profile save" % fault)
+		p.file.set("fault", fault)
+		p.data.cash = 60
+		check(not p.save(), "%s: a profile save that failed says so" % fault)
+		p.load_profile()
+		check(int(p.data.cash) == 70, "%s: the last good profile is still there (%s)" % [fault, p.data.cash])
+		p.reset()
+		p.free()
+
+
+## A stand-in for the phone's storage: "swap" can't put the new file in place, "short" runs out of room halfway
+## and still answers true, as Godot does, "shut" can't open the file at all. `skip` renames work before "swap" bites.
+func _faulty_storage() -> GDScript:
+	var broken := GDScript.new()
+	broken.source_code = "\n".join(["extends \"res://scripts/safe_file.gd\"", "var fault := \"\"", "var skip := 0",
+		"func _rename(a: String, b: String) -> Error:", "\tif fault == \"swap\":", "\t\tskip -= 1", "\t\tif skip < 0:",
+		"\t\t\treturn ERR_CANT_CREATE", "\treturn super(a, b)",
+		"func _write(to: String, text: String) -> bool:", "\tif fault == \"shut\":", "\t\treturn false",
+		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)", ""])
+	check(broken.reload() == OK, "the stand-in compiles")
+	return broken
+
+
+## Codex on 6cfcaa5: an old v3 run hands its rewards to the profile, two files, so either write can fail alone.
+## Whatever fails, and whenever the game is closed, they arrive once: never lost, never twice.
+func test_old_rewards_arrive_once_whatever_fails() -> void:
+	var save: Node = root.get_node("Save")
+	var prof := _fresh_profile("test_prof_carry")
+	var broken := _faulty_storage()
+	var save_file = save.file
+	var prof_file = prof.file
+	save.path = "user://test_carry.json"
+	var restart := func() -> void:      # what a closed app leaves: only the two files
+		prof.load_profile()
+		save._owed = {}
+		save._cleared = false
+	# which file fails, then what the player does before closing the game
+	for bad_file: String in ["none", "profile", "run", "both"]:
+		for then: String in ["close", "play on", "new game"]:
+			var what := "%s fails, %s" % [bad_file, then]
+			save.file = broken.new()
+			prof.file = broken.new()
+			prof.reset()
+			var f := FileAccess.open(save.path, FileAccess.WRITE)
+			f.store_string(JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"phase": 2,
+				"cash": 10, "parts": 8, "inventory": {"candle": 1}, "trophies": ["vesper"], "extra_special_slots": {"vesper": 1}}}))
+			f.close()
+			if bad_file in ["profile", "both"]:
+				prof.file.fault = "short"
+			if bad_file in ["run", "both"]:
+				save.file.fault = "short"
+			var d: Dictionary = save.read()
+			check(int(d.get("hp", 0)) == 80 and not d.has("carry"), what + ": the run itself still loads")
+			if then == "play on":
+				save.write({"where": "pews", "hp": 55})
+			elif then == "new game":
+				save.clear()
+				check(not save.exists(), what + ": NEW GAME still clears the run")
+			restart.call()
+			save.file.fault = ""
+			prof.file.fault = ""
+			for i in 2:                 # room again: two more launches
+				save.read()
+				save.write({"where": "pews", "hp": 50})
+				restart.call()
+			check(int(prof.data.cash) == 10 and int(prof.data.parts) == 8 and int(prof.data.inventory.get("candle", 0)) == 1
+				and prof.data.trophies == ["vesper"] and int(prof.data.voice_levels.get("vesper", 0)) == 1,
+				"%s: the old rewards are there once (cash %d, parts %d)" % [what, int(prof.data.cash), int(prof.data.parts)])
+			check(not FileAccess.get_file_as_string(save.path).contains("carry"), what + ": and the run stops carrying them")
+			save.clear()
+			check(not FileAccess.file_exists(save.path + ".owed"), what + ": nothing left over")
+	save.file = save_file
+	prof.file = prof_file
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## Codex on bc7e1c9: with the profile unsaved and the old run stuck in place, clear() used to delete the only copy.
+## A folder sitting where the old run would go makes the phone refuse the move for real.
+func test_clear_never_deletes_the_only_copy() -> void:
+	var save: Node = root.get_node("Save")
+	var prof := _fresh_profile("test_prof_stuck")
+	var broken := _faulty_storage()
+	var prof_file = prof.file
+	prof.file = broken.new()
+	save.path = "user://test_stuck.json"
+	var left: String = save.path + ".owed"
+	var old := JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"cash": 10, "parts": 8}})
+	for blocker: String in ["folder", "another old run"]:
+		prof.reset()
+		if blocker == "folder":
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(left + "/in_the_way"))
+		else:
+			var o := FileAccess.open(left, FileAccess.WRITE)
+			o.store_string(JSON.stringify({"_version": 3, "hp": 1, "pews": {"cash": 5}}))
+			o.close()
+		var f := FileAccess.open(save.path, FileAccess.WRITE)
+		f.store_string(old)
+		f.close()
+		prof.file.set("fault", "short")
+		save.read()
+		check(not save.clear(), blocker + ": clear says it couldn't")
+		check(FileAccess.get_file_as_string(save.path).contains("cash"), blocker + ": the old run is still there")
+		check(not save.exists() and save.read().is_empty(), blocker + ": but NEW GAME starts a new one")
+		if blocker == "folder":
+			check(save.write({"where": "pews", "hp": 90}) and int(save.read().get("hp", 0)) == 90, "the new run saves")
+		prof.load_profile()          # the game closes
+		save._owed = {}
+		save._cleared = false
+		prof.file.set("fault", "")
+		if blocker == "folder":
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(left + "/in_the_way"))
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+		save.read()
+		check(save.clear() and not save.exists(), blocker + ": with room again, it clears")
+		prof.load_profile()
+		var want := 10 if blocker == "folder" else 15
+		check(int(prof.data.cash) == want, "%s: every old reward is there once (cash %d)" % [blocker, int(prof.data.cash)])
+		check(not FileAccess.file_exists(left), blocker + ": nothing left over")
+	prof.file = prof_file
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## Vig's play of build 152: a damaged profile loaded as a blank one, and the next save wrote over it ($10 and eight
+## parts became $5 and none). Its bytes stay as they are until it opens again or the player starts fresh, and an old
+## run's rewards wait.
+func test_a_damaged_profile_is_never_replaced() -> void:
+	var save: Node = root.get_node("Save")
+	var prof := _fresh_profile("test_prof_damaged")
+	save.path = "user://test_damaged.json"
+	save.clear()
+	prof.data.cash = 10
+	prof.data.parts = 8
+	prof.save()
+	var good := FileAccess.get_file_as_string(prof.path)
+	var put := func(to: String, text: String) -> void:
+		var f := FileAccess.open(to, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	var restart := func() -> void:
+		save._owed = {}
+		save._cleared = false
+		prof.load_profile()
+	for damaged: String in [good.left(good.length() / 2), "", "[1, 2]"]:
+		var what := "'%s...'" % damaged.left(6)
+		put.call(prof.path, damaged)
+		put.call(save.path, JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"cash": 5}}))
+		for i in 2:
+			restart.call()
+			check(prof.get("unreadable") == true, what + ": it knows the file won't open")
+			save.read()
+			save.write({"where": "pews", "hp": 60})
+			prof.data.cash = 999
+			check(not prof.save(), what + ": a save over it says no")
+			check(FileAccess.get_file_as_string(prof.path) == damaged, what + ": the file is byte for byte what it was")
+			check(FileAccess.get_file_as_string(save.path).contains("carry"), what + ": the old run still carries its rewards")
+		put.call(prof.path, good)          # it opens again
+		for i in 2:
+			restart.call()
+			save.read()
+		check(int(prof.data.cash) == 15 and int(prof.data.parts) == 8,
+			"%s: everything is back, the old rewards once (cash %d, parts %d)" % [what, int(prof.data.cash), int(prof.data.parts)])
+		save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## The title says so, and START FRESH takes two taps and sets the damaged file aside instead of erasing it.
+func test_title_offers_a_way_past_a_damaged_profile() -> void:
+	var prof := _fresh_profile("test_prof_fresh")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_fresh_run.json"
+	save.clear()
+	for n in ["", "2"]:
+		if FileAccess.file_exists(prof.path + ".damaged" + n):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(prof.path + ".damaged" + n))
+	var button := func(from: Node, starts: String) -> Button:
+		for b: Button in from.find_children("*", "Button", true, false):
+			if b.text.begins_with(starts) and not b.is_queued_for_deletion():
+				return b
+		return null
+	for round_ in ["", "2"]:
+		var f := FileAccess.open(prof.path, FileAccess.WRITE)
+		f.store_string("{cut off" + round_)
+		f.close()
+		prof.load_profile()
+		var t: Control = load("res://scenes/title.tscn").instantiate()
+		root.add_child(t)
+		await process_frame
+		check(button.call(t, "TRY AGAIN") != null, "the card is up by itself")
+		button.call(t, "TRY AGAIN").pressed.emit()
+		check(prof.unreadable, "still damaged, still locked")
+		button.call(t, "START FRESH").pressed.emit()
+		check(prof.unreadable and FileAccess.get_file_as_string(prof.path) == "{cut off" + round_, "one tap changes nothing")
+		button.call(t, "TAP AGAIN").pressed.emit()
+		await process_frame
+		check(not prof.unreadable and prof.save(), "two taps: progress saves again")
+		check(FileAccess.get_file_as_string(prof.path + ".damaged" + round_) == "{cut off" + round_, "the damaged file is kept aside")
+		check(button.call(t, "TRY AGAIN") == null and button.call(t, "PROGRESS FILE") == null, "the card and its button are gone")
+		t.free()
+	check(FileAccess.get_file_as_string(prof.path + ".damaged") == "{cut off", "a second one never replaces the first")
+	for n in ["", "2"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(prof.path + ".damaged" + n))
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## Codex on 9bc9342: START FRESH set the damaged file aside, then a full phone couldn't save the new one, and the card
+## closed as if it had worked. Whichever step fails, the card stays, the damaged bytes survive, and a second try finishes.
+func test_start_fresh_finishes_or_changes_nothing() -> void:
+	var prof := _fresh_profile("test_prof_half_fresh")
+	var broken := _faulty_storage()
+	var prof_file = prof.file
+	var aside: String = prof.path + ".damaged"
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_half_fresh_run.json"
+	save.clear()
+	var button := func(from: Node, starts: String) -> Button:
+		for b: Button in from.find_children("*", "Button", true, false):
+			if b.text.begins_with(starts) and not b.is_queued_for_deletion():
+				return b
+		return null
+	for step: Array in [["short", 0], ["shut", 0], ["swap", 0], ["swap", 1], ["swap", 2]]:
+		for reopen in [false, true]:
+			var what := "%s after %d, %s" % [step[0], step[1], "game closed" if reopen else "same card"]
+			for left in [aside, aside + "2", prof.path + ".new"]:
+				if FileAccess.file_exists(left):
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+			var f := FileAccess.open(prof.path, FileAccess.WRITE)
+			f.store_string("{cut off")
+			f.close()
+			prof.file = broken.new()
+			prof.load_profile()
+			var t: Control = load("res://scenes/title.tscn").instantiate()
+			root.add_child(t)
+			await process_frame
+			prof.file.fault = step[0]
+			prof.file.skip = step[1]
+			button.call(t, "START FRESH").pressed.emit()
+			button.call(t, "TAP AGAIN").pressed.emit()
+			await process_frame
+			check(button.call(t, "TRY AGAIN") != null, what + ": the card stays up")
+			button.call(t, "TRY AGAIN").pressed.emit()
+			await process_frame
+			check(button.call(t, "TRY AGAIN") != null, what + ": TRY AGAIN doesn't pretend it worked")
+			var bytes := ""
+			for at in [prof.path, aside]:
+				if FileAccess.file_exists(at) and FileAccess.get_file_as_string(at) == "{cut off":
+					bytes = at
+			check(bytes != "", what + ": the damaged file is whole somewhere")
+			prof.file.fault = ""
+			if reopen:
+				t.free()
+				prof.load_profile()
+				t = load("res://scenes/title.tscn").instantiate()
+				root.add_child(t)
+				await process_frame
+				if step[1] == 2:       # both files were already in place but the last move: opening the game finishes it
+					check(button.call(t, "TRY AGAIN") == null, what + ": opening the game finished it")
+				else:
+					check(button.call(t, "TRY AGAIN") != null, what + ": the card is back next time")
+					button.call(t, "START FRESH").pressed.emit()
+			var again: Button = button.call(t, "TAP AGAIN")
+			if again != null:
+				again.pressed.emit()
+			await process_frame
+			check(button.call(t, "TRY AGAIN") == null and not prof.unreadable, what + ": with room, the second try finishes")
+			t.free()
+			prof.data.cash = 7
+			check(prof.save(), what + ": and progress saves")
+			prof.load_profile()
+			check(not prof.unreadable and int(prof.data.cash) == 7, what + ": and comes back")
+			check(FileAccess.get_file_as_string(aside) == "{cut off" and not FileAccess.file_exists(aside + "2"),
+				what + ": the damaged file was set aside once")
+	for left in [aside, prof.path + ".new"]:
+		if FileAccess.file_exists(left):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+	prof.file = prof_file
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## Codex on fed9e0f: START FRESH's new file is only ever a blank one, so a leftover never becomes the profile, with or
+## without a live one beside it, and it never costs a backup.
+func test_a_leftover_new_file_is_never_the_profile() -> void:
+	var prof := _fresh_profile("test_prof_leftover")
+	var aside: String = prof.path + ".damaged"
+	var put := func(to: String, text: String) -> void:
+		var f := FileAccess.open(to, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	for live: String in ["", "{\"_version\": 2, \"cash\": 10}", "{cut off"]:
+		for leftover: String in ["{\"_version\": 2, \"cash\": 99}", "{half"]:
+			var what := "live '%s', leftover '%s'" % [live.left(8), leftover.left(8)]
+			prof.reset()
+			if live != "":
+				put.call(prof.path, live)
+			put.call(prof.path + ".new", leftover)
+			put.call(aside, "an older backup")
+			prof.load_profile()
+			check(int(prof.data.cash) == (10 if live.contains("10") else 0), "%s: only the live file counts (cash %d)" % [what, int(prof.data.cash)])
+			check(prof.unreadable == (live == "{cut off"), what + ": and only the live file can be damaged")
+			check(not FileAccess.file_exists(prof.path + ".new"), what + ": the leftover is cleared away")
+			check(FileAccess.get_file_as_string(aside) == "an older backup", what + ": the backup isn't touched")
+			check(live == "" or FileAccess.get_file_as_string(prof.path) == live, what + ": nor is the live file")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(aside))
+	_restore_profile(prof)
+
+
+## Vig's play of build 137: a brief T-pose on CONTINUE. It was the falling pose, arms out: the hero hadn't touched
+## the floor yet on his first tick, so every scene opened with him in the air for a moment.
+func test_hero_starts_on_his_feet() -> void:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_first_frames.json"
+	for where: String in ["lair", "pews"]:
+		save.write({"where": where})
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		root.add_child(g)
+		var hero: Node = g.arena.hero
+		var sk: Skeleton3D = hero.skeleton
+		var l := sk.find_bone("hand_l")
+		var r := sk.find_bone("hand_r")
+		var spans: Array[float] = []
+		var aired := 0
+		for i in 40:
+			spans.append(sk.get_bone_global_pose(l).origin.distance_to(sk.get_bone_global_pose(r).origin))
+			await physics_frame
+			aired += 1 if hero.mode == "air" else 0
+		var idle := spans[-1]
+		check(aired == 0, "%s: never in the air (%d ticks)" % [where, aired])
+		check(spans.max() < idle * 1.2, "%s: arms down from the first frame (standing %.2f, widest %.2f)" % [where, idle, spans.max()])
+		g.free()
+		save.clear()
+	save.path = "user://run.json"
+	# Off a real ledge he still falls: the benefit of the doubt is only COYOTE long.
+	var c: Node = C3DScript.new()
+	c.position.y = 30.0
+	root.add_child(c)
+	for i in 30:
+		await physics_frame
+	check(c.mode == "air", "nothing under him: he falls (%s)" % c.mode)
+	c.queue_free()
+	await process_frame

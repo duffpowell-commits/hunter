@@ -141,6 +141,7 @@ func _ready() -> void:
 		arena.connect("furfur_line", Callable(self, "furfur_says"))
 	if arena.has_method("restore_state"):
 		arena.call("restore_state", d.get("realm", {}))
+	arena.rig.snap()     # he's where the save left him now: the first frame shows him, not where he was built
 	_build()
 	checkpoint()
 	get_node("/root/Audio").music_layers("music_loop", "music_combat")
@@ -157,10 +158,27 @@ func state() -> Dictionary:
 	return result
 
 
+## A hunt saves itself this often, and at once when you're hit. Before, a tab closed or an app killed without a
+## goodbye went back to the last kill, phase or PAUSE: often the door (Vig's play of builds 136 and 137).
+const AUTOSAVE_S := 2.0
+var _save_t := 0.0
+var _saved_at_hp := -1
+
+
+func _autosave(dt: float) -> void:
+	if not Realms.is_hunt(where):
+		return
+	_save_t += dt
+	if _save_t >= AUTOSAVE_S or arena.hp < _saved_at_hp:
+		checkpoint()
+
+
 ## Never saves a dead hero: dying escaped GAME OVER through PAUSE -> QUIT -> CONTINUE (review of 95847e0).
 func checkpoint() -> void:
 	if leaving or dying or over or (arena != null and (arena.hp <= 0 or arena.hero.dead)):
 		return
+	_save_t = 0.0
+	_saved_at_hp = arena.hp if arena != null else -1
 	_save.write(state())
 
 
@@ -349,7 +367,10 @@ func _clear_names() -> void:
 			# self_modulate, because the prompt pulses and fades itself with modulate, some of it after this.
 			c.self_modulate.a = 0.0 if marks.any(func(m: Rect2): return m.intersects(words)) else 1.0
 		elif (c is Button or c is VoiceBox or c is Explainer or c.name == "Legend") and c.visible:
-			taken.append((c as Control).get_global_rect())
+			var box := (c as Control).get_global_rect()
+			taken.append(box)
+			if c is VoiceBox or c is Explainer:      # a line in a box covers a "!" outright: it waits till that's gone
+				c.modulate.a = 0.0 if marks.any(func(m: Rect2): return m.intersects(box)) else 1.0
 	for mark: Node3D in get_tree().get_nodes_in_group("place_mark"):      # NEXT HUNT's arrow, off the money line
 		if is_ancestor_of(mark):
 			var at := cam.unproject_position(mark.global_position)
@@ -585,6 +606,7 @@ func _process(_dt: float) -> void:
 		pad.swipe_min = arena.swipe_min
 		pad.double_tap = arena.double_tap
 	_refresh_hud()
+	_autosave(_dt)
 
 
 func _on_gesture(kind: String, v: Vector2) -> void:
