@@ -142,6 +142,7 @@ var guard := false                      # true = fists up when standing still (t
 var pose_blend: PoseBlend
 var low_reach: LowReach
 var _low := ""                          # the action playing as its kneeling twin ("" = none)
+var _swapped := false                   # this swing changed between high and low on the way (re_aim)
 var _down_t := -1.0                    # seconds since he was thrown off his feet; -1 = standing
 var _acting := {}                       # action -> seconds it still counts (RULE_TIME or its clip's length)
 var _swing := {}                        # {"what", "t", "contact"} while a timed wind-up plays
@@ -799,6 +800,7 @@ func _fire(what: String, hit_in := -1.0, floored: CharacterBody3D = null) -> voi
 	elif what != "getup":
 		_down_t = -1.0
 	_acting[what] = _action_length(what)
+	_swapped = false
 	_show(what, hit_in, floored)
 
 
@@ -842,6 +844,7 @@ func re_aim(what: String, at: CharacterBody3D) -> void:
 		if left > 0.0:
 			_show(what, left, at if down else null)
 			_blend_req = minf(_blend_req, left)     # the old pose is gone by the time the hit counts
+			_swapped = true
 	elif down and not low_reach.is_on(at):
 		low_reach.turn_to(at)
 
@@ -853,15 +856,17 @@ func land_on(what: String, at: CharacterBody3D) -> void:
 	if not LOW.has(actions.get(what, "")) or not is_acting(what):
 		return
 	var down: bool = at.floored_in(0.0)
-	if down == (_low == what) and (not down or low_reach.weight() > 0.5):
-		if down and not low_reach.is_on(at):
-			low_reach.turn_to(at)
-		return
-	_show(what, CONTACT_NOW, at if down else null)
+	if down != (_low == what) or (down and low_reach.weight() <= 0.5):
+		_show(what, CONTACT_NOW, at if down else null)
+	elif (low_reach.is_on(at) if down else low_reach.weight() == 0.0) and not _swapped:
+		return                                 # already the right punch, whole, on the right man
+	# Whatever is left of another punch would hang there through the hit-stop: the hand letting go of the last man,
+	# the old pose fading (Codex review of eb97cd2). All of it goes, and what's right is all there.
 	if down:
-		low_reach.step(CONTACT_NOW)
+		low_reach.arrive(at)
 	else:
 		low_reach.stop()
+	_swapped = false
 	_blend_req = 0.0
 	pose_blend.reset()
 	tree.advance(0.0)

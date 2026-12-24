@@ -1269,6 +1269,87 @@ func test_kill_scene_gives_way_to_pause() -> void:
 	save.path = "user://run.json"
 
 
+## Codex review of eb97cd2: a late change has to be whole when it lands. Hero time stops on the hit, so anything left
+## of the old punch (the steering letting go, the old pose fading) would hang there for all to see. Real ticks and the
+## skeleton's own update; the wrist is read after every modifier has run.
+func test_a_late_change_is_whole_when_it_lands() -> void:
+	var prof := _fresh_profile("test_late_profile")
+	var a: Node = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(a)
+	await process_frame
+	a.process_mode = Node.PROCESS_MODE_DISABLED
+	for i in range(1, a._foes.size()):
+		a._foes[i].dead = true
+	a.encounter_started = true
+	a.hero.process_mode = Node.PROCESS_MODE_ALWAYS          # only he moves
+	var ground := StaticBody3D.new()                        # the arena's own is switched off with it
+	ground.collision_layer = 1 | 2
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	ground.add_child(shape)
+	root.add_child(ground)
+	var boss: Character3D = a.dummy
+	var minion: Character3D = a._foes[0].actor
+	var near_at := Vector3(0.45, 0.0077, -1.0)
+	var seen := {}
+	a.hero.skeleton.skeleton_updated.connect(func():
+		for b in ["hand_r", "Head"]:
+			seen[b] = a.hero.global_transform.affine_inverse() * (a.hero.skeleton.global_transform * a.hero.skeleton.get_bone_global_pose(a.hero.skeleton.find_bone(b)).origin))
+	var m: Dictionary = a.moves.light[1].merged({"kind": "light"})
+	var ticks := int(round(float(m.hit_at) * 60.0))
+	var plain := {}                         # what a cross that was right from the start looks like, high and low
+	for row: Array in [[true, -1], [false, -1], [true, 2], [false, 2], [true, 1], [false, 1], [true, 0], [false, 0], [true, -6], [false, -6]]:
+		var to_low: bool = not row[0]
+		var from_start: bool = row[1] == -1
+		var what := "to %s, %s" % ["low" if to_low else "high", "from the start" if from_start else "%d ticks before it lands" % row[1]]
+		a.hero._clear_actions()
+		a.hero.pose_blend.reset()
+		a.hero.time_scale = 1.0
+		a.hero.velocity = Vector3.ZERO
+		a.hero.global_position = Vector3(0, 0.01, 0)
+		a._face(Vector3(0, 0, -1))
+		await _ticks(12)
+		a.hero.global_position = Vector3(0, 0.01, 0)
+		a.dummy_hp = 200.0
+		boss.dead = false
+		boss._down_t = 0.55 if to_low else -1.0
+		minion._down_t = -1.0 if to_low else 0.55
+		minion.global_position = Vector3(0, 0.01, -1.0)
+		boss.global_position = near_at if from_start else Vector3(6, 0.01, 0)
+		a._landed = false
+		a._lunge = {}
+		a._move = m
+		a._move_age = 0.0
+		a.hero.act("cross", float(m.hit_at), boss if from_start else minion)
+		var n_ticks := ticks + (6 if row[1] == -6 else 0)
+		for i in n_ticks:
+			if not from_start and row[1] > 0 and i == n_ticks - row[1]:
+				boss.global_position = near_at
+				a._re_aim()
+			await _ticks(1)
+			a._move_age += 1.0 / 60.0
+		boss.global_position = near_at
+		a._move_age = maxf(a._move_age, float(m.hit_at))
+		var hp: float = a.dummy_hp
+		a._check_hit()
+		check(a.dummy_hp < hp, what + ": the boss takes it")
+		for wait in [0, 1, 2]:                      # the frame it counts, and on into the hit-stop
+			if wait > 0:
+				await process_frame
+			check(a.hero.low_reach.weight() == (1.0 if to_low else 0.0) or (from_start and to_low), "%s: steering all on or all off (%.2f)" % [what, a.hero.low_reach.weight()])
+			check(a.hero.pose_blend.weight() == 0.0 or from_start, "%s: nothing left of the old pose (%.2f)" % [what, a.hero.pose_blend.weight()])
+			if from_start:
+				plain[to_low] = seen.duplicate()
+			else:
+				for b: String in seen:
+					var off: float = seen[b].distance_to(plain[to_low][b])
+					check(off < 0.06, "%s: %s where a plain one has it (%.2f m off, frame %d)" % [what, b, off, wait])
+	a.queue_free()
+	ground.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
 ## Codex review of babe9f4: calling the punch off has to let go of the body too, or a dodge, a counter's
 ## dash or a death keeps an arm stretched at someone who's behind him by now.
 func test_a_called_off_low_strike_lets_go() -> void:

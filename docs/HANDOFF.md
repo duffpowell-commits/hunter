@@ -228,6 +228,9 @@ score against 8.5. No one-fix-per-PR loops.
   (`scripts/kill_scene.gd`; clips `assets/anim/cain_kills.res`, baked by `tools/bake_cain_kills.gd`), then EAT. Looks only:
   the rewards are booked first, a tap or a pause ends it. It picks its own spot and camera from what's drawn in the room.
   `_fit()` keeps his hands on a bigger boss. Not used yet: SILENT KILL and TAKEDOWN still swing the heavy. DECISIONS 2026-12-24.
+- 2026-12-24 Claude (Codex on eb97cd2): a punch that changed between high and low just before it lands is whole when it does:
+  `land_on()` drops what's left of the old steering and pose, or the hit-stop froze it there. `test_a_late_change_is_whole_when_it_lands`
+  reads the wrist after every modifier, over real ticks. Gotcha: a switched-off arena takes its floor with it.
 - 2026-12-24 Claude (Codex on 16a674c): the punch that shows is always for the one who's hit, right up to the frame it counts.
   `character3d.gd re_aim()` has no cut-off any more, and `land_on()` (called by `arena.gd _land_hit`) has the last word. Looks only.
 - 2026-12-24 Claude (Codex on 5b02ea2): a voice's line that's hidden behind a "!" takes no taps (`game.gd _clear_names`). One
