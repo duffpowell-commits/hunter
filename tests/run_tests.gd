@@ -1104,6 +1104,53 @@ func test_low_strikes_follow_the_one_they_hurt() -> void:
 		check((clip.call("hook") in lows) == not low_first, "the boss steps in: %s" % clip.call("hook"))
 		check(is_equal_approx(a.hero._swing.contact - a.hero._swing.t, float(m.hit_at) - 0.1) and a.hero._acting["hook"] == acting, "still out when the hit counts, and the rules' clock didn't move")
 		a.hero._clear_actions()
+	# Codex review of 16a674c: the last tick counts too. The boss steps in with 0.03 s left (time to swing round),
+	# on the contact frame itself (no time at all), or walks into a swing that's already out.
+	for low_first: bool in [true, false]:
+		for left: float in [0.03, 0.0, -0.1]:
+			var what := "%s, boss in at %.2f s" % ["low to high" if low_first else "high to low", left]
+			place.call()
+			down.call(minion, low_first)
+			down.call(boss, not low_first)
+			boss.global_position = Vector3(6, 0.01, 0)
+			if left < 0.0:                          # nobody there when it first counts
+				minion.global_position = Vector3(-6, 0.01, 0)
+				minion.dead = true
+			a._landed = false
+			var m: Dictionary = a.moves.light[1].merged({"kind": "light"})
+			a._start(m)
+			if left < 0.0:                          # it was meant for someone who's out of reach by now
+				a._lunge = {}
+				a._move = m
+				a._face(Vector3(0, 0, -1))
+				a.hero.act("cross", float(m.hit_at), minion)
+			check((clip.call("cross") in lows) == low_first, "%s: starts %s" % [what, clip.call("cross")])
+			a.hero.tree.advance(0.0)
+			var at: float = float(m.hit_at) - left
+			for i in int(round(at * 60.0)):
+				a.hero._tick_actions(1.0 / 60.0)
+				a.hero.tree.advance(1.0 / 60.0)
+				a.hero.low_reach.step(1.0 / 60.0)
+			a._move_age = at
+			boss.global_position = Vector3(sin(deg_to_rad(40.0)), 0.0077, -cos(deg_to_rad(40.0))) * 1.3
+			if left > 0.0:
+				a._re_aim()
+				check((clip.call("cross") in lows) == not low_first, "%s: changes in time" % what)
+				for i in 2:
+					a.hero._tick_actions(left / 2.0)
+					a.hero.tree.advance(left / 2.0)
+					a.hero.low_reach.step(left / 2.0)
+				a._move_age = float(m.hit_at)
+			var hp := [a.dummy_hp, a._foes[0].hp]
+			a._check_hit()
+			check(a.dummy_hp < hp[0] and a._foes[0].hp == hp[1], "%s: the boss takes it" % what)
+			check((clip.call("cross") in lows) == not low_first, "%s: and the punch that shows is the one that hits him (%s)" % [what, clip.call("cross")])
+			check(a.hero.low_reach.is_on(boss) == not low_first and not a.hero.low_reach.is_on(minion), "%s: no hand left on the other" % what)
+			var head := _bone(a.hero, "Head").y
+			check(head < 1.35 if not low_first else head > 1.4, "%s: on that very frame he's %s (head at %.2f m)" % [what, "standing" if low_first else "down there", head])
+			a.hero._clear_actions()
+			a.hero.time_scale = 1.0
+			minion.dead = false
 	# From one man on the floor to another: the same punch, a new body.
 	place.call()
 	down.call(minion, true)

@@ -390,7 +390,8 @@ func _victim(m: Dictionary) -> Character3D:
 
 ## A punch goes down only to the one it will really land on. That can change while he winds up: someone
 ## steps in first, or the one he's after goes down or gets up. (Codex review of babe9f4: aimed at the
-## nearest, it knelt over a floored minion while Vesper, standing, took the damage.)
+## nearest, it knelt over a floored minion while Vesper, standing, took the damage.) The last word is
+## _land_hit()'s: it knows who was hit, and hero.land_on() shows that.
 func _re_aim() -> void:
 	if _move.is_empty() or _landed or _move_age >= float(_move.get("hit_at", 0.0)):
 		return
@@ -437,6 +438,8 @@ func _land_hit(target: Character3D) -> Dictionary:
 	hits_landed += 1
 	var feel: Node = get_node("/root/Feel")
 	var low := target.floored_in(0.0)          # before the hit: a hook can throw him down again
+	if r.kind == "light":
+		hero.land_on(_move.action, target)
 	target.hit(hero.global_position + Vector3(0, 1.2, 0), float(r.power))
 	hero.hit_stop(0.06 * feel.stop_scale)
 	feel.impact(_floor_spot(target) if low else target.global_position + Vector3(0, 1.3, 0), float(r.power), self)
