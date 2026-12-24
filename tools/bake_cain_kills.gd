@@ -135,10 +135,11 @@ func _brutal_boss(t: float) -> void:
 	var neck := kneel.lerp(high, lift)
 	neck = neck.lerp(top, fly).lerp(floor_, fly) if fly > 0.0 else neck
 	neck.y += 0.09 * bounce
+	neck.z -= 0.13 * sin(PI * clampf(lift * 1.15, 0.0, 1.0))              # held off at arm's length on the way up, not nose to nose
 	var tip := deg_to_rad(10.0) * (1.0 - lift) - deg_to_rad(6.0) * lift * (1.0 - down) - deg_to_rad(88.0) * fly
 	turn(["pelvis"], Vector3.RIGHT, tip)
 	turn(SPINE, Vector3.RIGHT, deg_to_rad(6.0) * (1.0 - lift) - deg_to_rad(5.0) * bounce + deg_to_rad(6.0) * jolt)
-	turn(["neck_01", "Head"], Vector3.RIGHT, deg_to_rad(16.0) * (1.0 - smoothstep(0.1, GRAB + 0.1, t)) - deg_to_rad(9.0) * lift * (1.0 - fly) + deg_to_rad(10.0) * jolt)
+	turn(["neck_01", "Head"], Vector3.RIGHT, deg_to_rad(16.0) * (1.0 - smoothstep(0.1, GRAB, t)) - deg_to_rad(12.0) * _bump(GRAB - 0.06, 0.5, t) - deg_to_rad(9.0) * lift * (1.0 - fly) + deg_to_rad(10.0) * jolt)
 	turn(["Head"], Vector3.UP, deg_to_rad(38.0) * limp)
 	put("pelvis", at("pelvis") + neck - at("neck_01"))
 	var p := at("pelvis")
@@ -173,8 +174,9 @@ func _brutal_cain(t: float) -> void:
 	var rise := smoothstep(FIST + 0.42, BRUTAL_LEN - 0.12, t)
 	var low := over * (1.0 - rise)
 	var dig := _bump(GRAB, 0.4, t)                                          # he sinks to take the weight
-	put("pelvis", calm_pelvis + Vector3(0.0, -0.09 * dig - 0.04 * hold - 0.44 * low + 0.10 * wind, 0.10 * hold + 0.40 * low - 0.05 * wind))
-	turn(SPINE, Vector3.RIGHT, deg_to_rad(7.0 * dig - 4.0 * hold + 17.0 * low - 10.0 * wind + 5.0 * blow))
+	var into := smoothstep(0.02, GRAB, t) * (1.0 - smoothstep(GRAB + 0.02, GRAB + 0.3, t))      # and steps in to get him
+	put("pelvis", calm_pelvis + Vector3(0.0, -0.09 * dig - 0.04 * hold - 0.44 * low + 0.10 * wind - 0.07 * into, 0.10 * hold + 0.17 * into + 0.40 * low - 0.05 * wind))
+	turn(SPINE, Vector3.RIGHT, deg_to_rad(4.0 * dig + 7.0 * into - 4.0 * hold + 17.0 * low - 10.0 * wind + 5.0 * blow))
 	turn(SPINE, Vector3.UP, deg_to_rad(8.0 * hold + 5.0 * low - 9.0 * wind + 9.0 * blow))
 	turn(["neck_01", "Head"], Vector3.RIGHT, deg_to_rad(-9.0 * hold - 6.0 * low + 8.0 * rise * (1.0 - smoothstep(BRUTAL_LEN - 0.3, BRUTAL_LEN, t))))
 	var stance := smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(FIST + 0.75, BRUTAL_LEN - 0.12, t))

@@ -2446,6 +2446,10 @@ func _realm_checks() -> void:
 		await _frames(8)
 		await _shot(id + "_finish")
 		await _click("CLEAN")
+		if id == "quarry":
+			await _watch_kill(game, "CLEAN")     # Rook is a quarter bigger than the clips were made for
+		else:
+			await _skip_kill(game)
 		await _frames(8)
 		await _click_node(game.pick_btn)                 # EAT
 		await _frames(8)

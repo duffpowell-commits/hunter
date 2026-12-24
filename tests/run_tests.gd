@@ -1181,6 +1181,81 @@ func test_low_strikes_follow_the_one_they_hurt() -> void:
 	_restore_profile(prof)
 
 
+## Dec 23: CLEAN and BRUTAL play a kill. Looks only, so it can end at any moment and nothing is lost.
+func test_kill_scene_hands_meet_him() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	var prof := _fresh_profile("test_kill_profile")
+	for size: float in [1.0, 1.28]:                 # everyone, and Rook
+		for method: String in ["CLEAN", "BRUTAL"]:
+			var a: Node = preload("res://scripts/pews_arena.gd").new()
+			root.add_child(a)
+			await process_frame
+			a.process_mode = Node.PROCESS_MODE_DISABLED
+			a.dummy.model.scale = Vector3.ONE * size
+			a.debug_defeat()
+			var got: Dictionary = a.choose_finisher(method)
+			check(not got.is_empty() and prof.data.trophies.has("vesper") == (method == "CLEAN" or prof.data.trophies.has("vesper")), "paid out first")
+			var k: Node = a.play_kill(method)
+			var what := "%s, size %.2f" % [method, size]
+			check(a.in_kill_scene() and a.context_label() == "" and k.cam.current, what + ": on, and no button under it")
+			var at := func(c: Character3D, bone: String) -> Vector3:
+				return c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone(bone)).origin
+			# [when, whose hand, on which bone, how close the wrist is]
+			var holds := [[Kill.SNAP - 0.1, "hand_l", "Head", 0.3], [Kill.SNAP - 0.1, "hand_r", "Head", 0.3]] if method == "CLEAN" \
+				else [[Kill.GRAB, "hand_r", "neck_01", 0.2], [Kill.HELD, "hand_r", "neck_01", 0.2], [Kill.SLAM, "hand_r", "neck_01", 0.35], [Kill.FIST, "hand_r", "spine_03", 0.25]]
+			for h: Array in holds:
+				k._pose(h[0])
+				var d: float = at.call(a.hero, h[1]).distance_to(at.call(a.dummy, h[2]))
+				check(d < h[3], "%s: %s on his %s at %.2f s (%.2f m)" % [what, h[1], h[2], h[0], d])
+			if method == "BRUTAL":
+				k._pose(Kill.HELD + 0.2)
+				var foot: float = minf(at.call(a.dummy, "foot_l").y, at.call(a.dummy, "foot_r").y) - a.hero.global_position.y
+				check(foot > (0.2 if size == 1.0 else 0.05), "%s: he hangs clear of the floor (%.2f m)" % [what, foot])
+			k._pose(float(Kill.LENGTH[method]))
+			for b in ["pelvis", "spine_03", "Head"]:
+				var y: float = at.call(a.dummy, b).y - a.hero.global_position.y
+				check(y > 0.0 and y < 0.45 * size, "%s: he ends up on the floor, not in it (%s %.2f m)" % [what, b, y])
+			check(at.call(a.hero, "Head").y - a.hero.global_position.y > 1.5, what + ": and Cain ends up standing")
+			var over := [0]
+			k.over.connect(func(): over[0] += 1)
+			k.skip()
+			k.skip()
+			check(over[0] == 1 and not a.in_kill_scene() and a.context_label() == "EAT", what + ": over once, then EAT")
+			check(a.hero.tree.active and a.hero.is_physics_processing() and a.hero.pose_blend.active and a.rig.cam.current, what + ": Cain and the camera are back in the player's hands")
+			check(a.dummy.dead and not a.dummy.tree.active and at.call(a.dummy, "Head").y < 0.6, what + ": he stays down")
+			a.queue_free()
+			await process_frame
+	_restore_profile(prof)
+
+
+## A pause (a call, the back button) in the middle of it: the menu has the screen, and the run goes on after.
+func test_kill_scene_gives_way_to_pause() -> void:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_kill.json"
+	save.clear()
+	var prof := _fresh_profile("test_kill_pause_profile")
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.arena.debug_defeat()
+	g._on_finish_requested()
+	for b: Button in g.find_children("*", "Button", true, false):
+		if b.text == "BRUTAL":
+			b.pressed.emit()
+			break
+	check(g.arena.in_kill_scene() and g.modulate.a == 0.0, "BRUTAL plays it and the HUD steps aside")
+	await process_frame
+	g.pause()
+	check(not g.arena.in_kill_scene() and g.modulate.a == 1.0 and g.paused, "PAUSE ends it and the menu can be seen")
+	g.resume()
+	check(g.arena.context_label() == "EAT" and int(prof.data.voice_levels.get("vesper", 0)) == 1, "then EAT, with BRUTAL's reward")
+	g.queue_free()
+	await process_frame
+	_restore_profile(prof)
+	save.clear()
+	save.path = "user://run.json"
+
+
 ## Codex review of babe9f4: calling the punch off has to let go of the body too, or a dodge, a counter's
 ## dash or a death keeps an arm stretched at someone who's behind him by now.
 func test_a_called_off_low_strike_lets_go() -> void:

@@ -50,6 +50,7 @@ var _size := 1.0
 var _boss_y := 0.0
 var _ui: CanvasLayer
 var _hid := []
+var _things: Array[AABB] = []          # everything in the room that could stand in front of the camera
 
 
 static func play(arena_: Node3D, method_: String) -> Node:
@@ -72,7 +73,7 @@ func _ready() -> void:
 	for n: Node3D in _bystanders():
 		n.visible = false
 		_hid.append(n)
-	_labels(1.0)
+	_labels(false)
 	cam = Camera3D.new()
 	cam.fov = FOV
 	add_child(cam)
@@ -143,7 +144,7 @@ func finish() -> void:
 	for n in _hid:
 		if is_instance_valid(n):
 			n.visible = true
-	_labels(0.0)
+	_labels(true)
 	arena.rig.cam.make_current()
 	arena.rig.snap()
 	over.emit()
@@ -235,16 +236,32 @@ func _floor_free(at: Transform3D) -> bool:
 
 ## The first camera with nothing between it and either of them. Even = as listed, odd = its mirror image.
 func _find_cam(at: Transform3D) -> int:
-	var space := arena.get_world_3d().direct_space_state
 	for i in CAMS[method].size() * 2:
-		var eye := at * _cam_spot(i)
 		var clear := true
-		for p in [LOOK[method], Vector3(0, 1.55, 0.0), Vector3(0, 0.3, ROOM[method] - 0.4)]:
-			var ray := PhysicsRayQueryParameters3D.create(at * p, eye + (eye - at * p).normalized() * 0.25, 1)
-			clear = clear and space.intersect_ray(ray).is_empty()
+		for when in [0.0, float(LENGTH[method])]:      # where it starts and where it ends up
+			var eye := at * _eye(_cam_spot(i), LOOK[method], when)
+			var see := [LOOK[method], Vector3(0, 1.55, 0.0)] if when == 0.0 \
+				else [Vector3(0, 1.55, 0.0), Vector3(0, 0.15, 0.6), Vector3(0, 0.15, float(ROOM[method]) - 0.2)]
+			for p: Vector3 in see:
+				clear = clear and not _hidden(at * p, eye + (eye - at * p).normalized() * 0.3)
 		if clear:
 			return i
 	return -1
+
+
+## Is something drawn between these two points? Not a physics ray: the altar's cloth and the candles have no body.
+func _hidden(from: Vector3, to: Vector3) -> bool:
+	if _things.is_empty():
+		var people := [_hero, _boss, arena.get("fox")]
+		var foes: Variant = arena.get("_foes")
+		if foes is Array:
+			people.append_array(foes.map(func(f): return f.actor))
+		for m: MeshInstance3D in arena.find_children("*", "MeshInstance3D", true, false):
+			var box := m.global_transform * m.get_aabb()
+			if m.is_visible_in_tree() and box.end.y > _hero.global_position.y + 0.12 and not box.has_point(_hero.global_position + Vector3.UP) \
+					and not people.any(func(p): return is_instance_valid(p) and p.is_ancestor_of(m)):
+				_things.append(box)
+	return _things.any(func(b: AABB): return b.intersects_segment(from, to))
 
 
 func _cam_spot(i: int) -> Vector3:
@@ -252,22 +269,21 @@ func _cam_spot(i: int) -> Vector3:
 	return c * Vector3(-1, 1, 1) if i % 2 == 1 else c
 
 
-## Anyone else standing in the picture steps out of it. The fox may stay.
+## Nobody else is in the picture. The fox may stay.
 func _bystanders() -> Array:
 	var out := []
 	var foes: Variant = arena.get("_foes")
 	if foes is Array:
 		for f in foes:
-			if is_instance_valid(f.actor) and f.actor.visible and (_stage.affine_inverse() * f.actor.global_position).length() < 3.5:
+			if is_instance_valid(f.actor) and f.actor.visible:
 				out.append(f.actor)
 	return out
 
 
 ## VAULT, MIRROR and the like are for finding your way, not for this. (game.gd owns their `visible`.)
-func _labels(gone: float) -> void:
-	for l in get_tree().get_nodes_in_group("place_name"):
-		if l is GeometryInstance3D:
-			l.transparency = gone
+func _labels(on: bool) -> void:
+	for l: Label3D in arena.find_children("*", "Label3D", true, false):
+		l.layers = 1 if on else 0
 
 
 # ---------------------------------------------------------------- camera, beats, screen
@@ -277,15 +293,23 @@ func _frame(dt: float) -> void:
 	if method == "BRUTAL":                 # up with him, then down with him
 		look.y += 0.28 * smoothstep(GRAB, HELD, t) * (1.0 - smoothstep(SLAM - 0.1, SLAM + 0.15, t)) - 0.35 * smoothstep(SLAM - 0.1, SLAM + 0.2, t) * (1.0 - smoothstep(FIST + 0.5, LENGTH[method], t))
 	else:
-		look.y -= 0.10 * smoothstep(SNAP + 0.3, SNAP + 1.0, t)
-	# A slow push in up to the blow, then back out, so the one standing and the one lying down are both in it.
-	var blow: float = SNAP if method == "CLEAN" else FIST
-	var eye := _cam_at.lerp(look, 0.12 * smoothstep(0.0, blow, t) - (0.34 if method == "CLEAN" else 0.2) * smoothstep(blow + 0.25, blow + 1.1, t))
+		look += Vector3(0, -0.2, 0.25) * smoothstep(SNAP + 0.3, SNAP + 1.1, t)
+	var eye := _eye(_cam_at, look, t)
 	var rig: Node3D = arena.rig
 	var s: float = rig.trauma * rig.trauma * 0.22
 	cam.global_position = _stage * eye + Vector3(sin(_real * 71.0), sin(_real * 83.0 + 1.0), 0) * s
 	cam.look_at(_stage * look, Vector3.UP)
 	cam.rotate_object_local(Vector3.BACK, sin(_real * 67.0) * s * 0.15)
+
+
+## A slow push in up to the blow, then back out and up, so the one standing and the one lying down are both in it.
+func _eye(from: Vector3, look: Vector3, at: float) -> Vector3:
+	var blow: float = SNAP if method == "CLEAN" else FIST
+	var out := smoothstep(blow + 0.25, blow + 1.1, at)
+	var eye := from.lerp(look, 0.12 * smoothstep(0.0, blow, at) - (0.32 if method == "CLEAN" else 0.2) * out)
+	if method == "CLEAN":
+		eye.y += 0.45 * out
+	return eye
 
 
 func _beat(b: Array) -> void:
