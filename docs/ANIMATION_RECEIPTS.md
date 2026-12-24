@@ -107,4 +107,4 @@ only the combat-set checklist and the proof that each clip plays.
 - Made by `tools/bake_cain_kills.gd`, all of it posed in code. From Set 1 (Quaternius, CC0) it takes two still poses:
   the first frame of `Idle` and the closed fists of `Punch_Jab`. Nothing downloaded.
 - Played only by `scripts/kill_scene.gd`, which also holds the shared timings. Honest limits: made for two bodies of
-  one size (`_fit()` corrects the hands on Rook), faces don't move, and the boss lands in the same pose every time.
+  one size (`kill_grip.gd` sets the hands on the bodies as drawn), faces don't move, and the boss lands in the same pose every time.

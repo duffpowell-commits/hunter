@@ -6,13 +6,13 @@ extends Node
 ##
 ## Looks only: the arena books the finisher's rewards before this starts, so a skipped scene, a pause or a closed
 ## tab costs nothing. Both bodies play a matched pair of clips (tools/bake_cain_kills.gd, library `kills/`) on one
-## stage, off this node's own clock. A tap skips it. Bigger bosses (Rook) are handled by _fit().
+## stage, off this node's own clock. A tap skips it. Bodies of other sizes are handled by _hold().
 ##   var k := KillScene.play(arena, "CLEAN"); await k.over
 
 signal over
 
 const LIB := "res://assets/anim/cain_kills.res"
-const FootIK = preload("res://scripts/foot_ik.gd")
+const Grip = preload("res://scripts/kill_grip.gd")
 # The stage: Cain at the origin facing +Z, the boss here. Shared with the bake.
 const BOSS_AT := {"CLEAN": Vector3(0, 0, 0.5), "BRUTAL": Vector3(0, 0, 0.62)}
 const LENGTH := {"CLEAN": 3.1, "BRUTAL": 3.7}
@@ -32,6 +32,7 @@ const CAMS := {"CLEAN": [Vector3(1.75, 1.45, 3.0), Vector3(2.9, 1.5, 1.6), Vecto
 	"BRUTAL": [Vector3(3.1, 1.35, 1.7), Vector3(2.6, 1.5, 2.7), Vector3(2.7, 2.8, 2.4)]}
 const LOOK := {"CLEAN": Vector3(0, 0.98, 0.4), "BRUTAL": Vector3(0, 1.05, 0.55)}
 const FOV := 40.0
+const SKIN := {"neck_01": 0.12, "Head": 0.2, "spine_03": 0.15}      # wrist to the middle of the bone (m)
 const NO_SKIP := 0.35                  # the tap that picked the finisher can't skip it too
 const ROOM := {"CLEAN": 2.3, "BRUTAL": 1.7}      # clear floor ahead of Cain (the boss ends up lying on it)
 
@@ -47,6 +48,8 @@ var _stage := Transform3D()
 var _cam_at := Vector3.ZERO
 var _real := 0.0
 var _size := 1.0
+var _drawn := {}                       # the boss's bones as they're drawn (world), after everything has shaped him
+var _grip: Grip
 var _boss_at := Vector3.ZERO           # where his model sits on his feet
 var _ui: CanvasLayer
 var _hid := []
@@ -70,6 +73,12 @@ func _ready() -> void:
 	_set_stage()
 	_seat(_hero, _stage)
 	_seat(_boss, _stage * Transform3D(Basis(Vector3.UP, PI if method == "BRUTAL" else 0.0), BOSS_AT[method]))
+	_boss.skeleton.skeleton_updated.connect(_see_boss)
+	_grip = Grip.new()
+	_grip.name = "KillGrip"
+	_hero.skeleton.add_child(_grip)          # last in line, so after the painted body
+	if arena.get("hero_body") != null:
+		arena.hero_body.clip_hands = true
 	for n: Node3D in _bystanders():
 		n.visible = false
 		_hid.append(n)
@@ -132,6 +141,10 @@ func finish() -> void:
 	done = true
 	beats_hit = BEATS[method].size()
 	_pose(LENGTH[method])
+	_boss.skeleton.skeleton_updated.disconnect(_see_boss)
+	_grip.queue_free()
+	if arena.get("hero_body") != null:
+		arena.hero_body.clip_hands = false
 	_hero.anim.stop(true)
 	_boss.anim.pause()                     # he stays where he fell
 	_boss.model.position.y = _boss_at.y
@@ -155,47 +168,55 @@ func finish() -> void:
 
 func _pose(at: float) -> void:
 	_boss.model.position = _boss_at
-	_hero.anim.seek(at, true)
 	_boss.anim.seek(at, true)
-	if _size > 1.02:
-		_fit(at)
+	_boss.skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)      # fills _drawn
+	_hero.anim.seek(at, true)
+	_hold(at)
+	_hero.skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 
 
-## The clips are made for two men of one size. On a bigger one, Cain's hands go to where his neck or head really
-## is; while he hangs by the throat, his throat stays where the arm can hold it, so his feet hang lower instead.
-func _fit(at: float) -> void:
-	var hold := {}
+## The clips are made for two men of one size, and nobody here is exactly that: painted people have their own arms
+## and shoulders, and Rook is a quarter bigger. Each hand keeps its place next to the bone the clip has it on, but
+## the bone as drawn. While a boss hangs by the throat, the throat stays where Cain's arm can hold it and his feet hang
+## lower instead; coming down, he lands that much nearer.
+func _hold(at: float) -> void:
+	var on := {}
 	if method == "BRUTAL":
 		var up := smoothstep(GRAB, HELD, at) * (1.0 - smoothstep(SLAM - 0.1, SLAM, at))
-		var down := smoothstep(SLAM - 0.24, SLAM, at)      # and he comes down that much nearer, or the arm falls short
-		_boss.model.position -= _over("neck_01") * Vector3(down, up, down)
-		hold["r"] = ["neck_01", smoothstep(0.06, GRAB, at) * (1.0 - smoothstep(SLAM + 0.16, SLAM + 0.34, at))]
-		if at > SLAM + 0.3:
-			hold["r"] = ["spine_03", smoothstep(FIST - 0.12, FIST, at) * (1.0 - smoothstep(FIST + 0.34, FIST + 0.62, at))]
-		hold["l"] = ["spine_03", smoothstep(SLAM + 0.05, SLAM + 0.3, at) * (1.0 - smoothstep(FIST + 0.3, FIST + 0.55, at))]
+		var down := smoothstep(SLAM - 0.24, SLAM, at)
+		var shift := (_clip(_boss, "neck_01") - (_drawn["neck_01"] as Vector3)) * Vector3(down, up, down)
+		on["r"] = ["neck_01", smoothstep(0.06, GRAB, at) * (1.0 - smoothstep(SLAM + 0.16, SLAM + 0.34, at))]
+		if at > SLAM + 0.34:
+			on["r"] = ["spine_03", smoothstep(FIST - 0.12, FIST, at) * (1.0 - smoothstep(FIST + 0.34, FIST + 0.62, at))]
+		on["l"] = ["spine_03", smoothstep(SLAM + 0.05, SLAM + 0.3, at) * (1.0 - smoothstep(FIST + 0.3, FIST + 0.55, at))]
+		_set_grip(on, shift)
+		_boss.model.position += shift
+		for b in _drawn:
+			_drawn[b] += shift
 	else:
-		var on := smoothstep(0.08, GRIP, at) * (1.0 - smoothstep(SNAP + 0.18, SNAP + 0.5, at))
-		hold = {"l": ["Head", on], "r": ["Head", on]}
-	var sk: Skeleton3D = _hero.skeleton
-	for s: String in hold:
-		var w: float = hold[s][1]
-		if w <= 0.0:
-			continue
-		var arm := ["upperarm_", "lowerarm_", "hand_"].map(func(b): return sk.find_bone(b + s))
-		var to: Vector3 = sk.global_transform * sk.get_bone_global_pose(arm[2]).origin + _over(hold[s][0]) * w
-		FootIK._two_bone(sk, arm, sk.global_transform.affine_inverse() * to, Vector3.ZERO)
-		for b: int in arm:                     # the solver only turns bones, but its rounding adds up: no clip puts
-			sk.set_bone_pose_position(b, sk.get_bone_rest(b).origin)      # these back, and in two seconds his arm was a metre longer
-			sk.set_bone_pose_scale(b, Vector3.ONE)
+		var both := smoothstep(0.08, GRIP, at) * (1.0 - smoothstep(SNAP + 0.18, SNAP + 0.5, at))
+		_set_grip({"l": ["Head", both], "r": ["Head", both]}, Vector3.ZERO)
 
 
-## How far a bone of his is from where it would be on a man of normal size.
-func _over(bone: String) -> Vector3:
+func _set_grip(on: Dictionary, shift: Vector3) -> void:
+	_grip.holds = {}
+	for s: String in on:
+		# The clip says which side of the bone the hand comes from, this how close: a palm, or a fist, on the skin.
+		var beside := (_clip(_hero, "hand_" + s) - _clip(_boss, on[s][0])).limit_length(float(SKIN[on[s][0]])) * _size
+		_grip.holds[s] = [(_drawn[on[s][0]] as Vector3) + shift + beside, on[s][1]]
+
+
+## Where the clip alone puts a bone, on a man of normal size: before any modifier, before any scale.
+func _clip(c: CharacterBody3D, bone: String) -> Vector3:
+	var sk: Skeleton3D = c.skeleton
+	var foot: Vector3 = c.global_position + c.model.position
+	return foot + (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin - foot) / c.model.scale.y
+
+
+func _see_boss() -> void:
 	var sk: Skeleton3D = _boss.skeleton
-	var p := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin
-	var foot: Vector3 = _boss.global_position + _boss_at
-	var off: Vector3 = p - foot - (_boss.model.position - _boss_at)
-	return p - (foot + off / _size)
+	for b in ["neck_01", "Head", "spine_03"]:
+		_drawn[b] = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin
 
 
 # ---------------------------------------------------------------- the stage

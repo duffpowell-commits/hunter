@@ -11,6 +11,8 @@ Duff's yes on the film comes before any merge. Claude's calls, all easy to chang
    loses nothing. The HUD steps aside and EAT waits for it (3.1 and 3.7 s).
 4. *Both bodies play one matched pair of clips* on a shared stage, off one clock, with the ragdoll and every solver
    off. The scene looks for clear floor and a camera nothing drawn stands in front of; a boxed-in kill plays from high up.
+   Painted people have their own arms and shoulders, so Cain's hands are set last of all, on the boss as drawn
+   (`scripts/kill_grip.gd`); where an arm falls short, his hips go with it and his feet stay planted.
 5. *Not done:* SILENT KILL and TAKEDOWN on minions keep the heavy swing. A short neck snap for SILENT KILL is the
    obvious next one, if Duff wants it.
 

@@ -24,6 +24,7 @@ var _bones: Array = []                 # [bone id, position]
 var _relax: Array = []                 # [bone id, rotation]
 var _pelvis := -1
 var _pelvis_shift := Vector3.ZERO
+var clip_hands := false                # the clip's own fingers, whatever he's doing (scripts/kill_scene.gd)
 var _scale := 1.0
 var turned := false: set = _set_turned  # a boss whose fight has turned: nothing hidden any more
 var _extras: Array = []                # [config, MeshInstance3D]
@@ -164,6 +165,8 @@ func _before_ragdoll() -> void:
 
 
 func _fist() -> bool:
+	if clip_hands:
+		return true
 	if hero.dead:
 		return false
 	if holding or hero.guard or hero.dash_t > 0.0 or hero.speed() > RUNNING:
