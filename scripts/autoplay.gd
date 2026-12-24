@@ -1100,37 +1100,54 @@ func _furfur_checks() -> void:
 	await _wait_scene("Title")
 
 
-## Cain right behind a quarry pillar, as drawn: with the pillar there he must look the same as with it gone. The
-## control shuts the holes, and then the pillar has to hide him (Vig's play of build 176).
+## Cain behind one quarry pillar and Rook, mid-warning, behind the other, as drawn: with the pillar there each must
+## look the same as with it gone, warning included. The control shuts the holes, and then the pillar has to hide
+## them (Vig's play of build 176).
 func _occluder_check(arena: Node) -> void:
 	var room: Node = arena.get_node("PaintedRoom")
-	var pillar: MeshInstance3D = room.tall.filter(func(m): return str(m.name).begins_with("Pillar"))[0]
-	var was: Vector3 = arena.hero.global_position
-	arena._boss_cd = 999.0
-	_place(arena.hero, pillar.global_position + Vector3(0, 0.05, -1.4), 0.0)
-	arena.rig.snap()
-	await _frames(3)
-	var cam: Camera3D = arena.rig.cam
-	get_tree().paused = true
-	var chest := cam.unproject_position(arena.hero.global_position + Vector3(0, 1.1, 0))
-	var tall := cam.unproject_position(arena.hero.global_position).distance_to(cam.unproject_position(arena.hero.global_position + Vector3(0, 1.8, 0)))
-	var spot := Rect2(chest, Vector2.ZERO).grow_individual(tall * 0.2, tall * 0.35, tall * 0.2, tall * 0.35)
-	var seen: Array = arena.seen_people()
-	room.see(seen)
-	var open := await _picture()
-	await _shot("quarry_pillar")
-	room.see([])
-	var shut := await _picture()
-	pillar.visible = false
-	var gone := await _picture()
-	pillar.visible = true
-	room.see(seen)
-	get_tree().paused = false
-	var hidden_open := _differs(open, gone, spot)
-	var hidden_shut := _differs(shut, gone, spot)
-	_check(hidden_open < 0.1 and hidden_shut > 0.2,
-		"OCCLUDER PASS (behind a pillar %.0f%% of Cain is hidden; without the hole %.0f%%)" % [hidden_open * 100.0, hidden_shut * 100.0])
-	_place(arena.hero, was, PI)
+	var pillars: Array = room.tall.filter(func(m): return str(m.name).begins_with("Pillar"))
+	var was := [arena.hero.global_position, arena.dummy.global_position]
+	for turn in 2:
+		var who: Node3D = arena.hero if turn == 0 else arena.dummy
+		var pillar: MeshInstance3D = pillars[turn]
+		var behind := pillar.global_position + Vector3(0, 0.05, -1.4)
+		_place(who, behind, 0.0)
+		if turn == 1:
+			_place(arena.hero, behind + Vector3(-2.6, 0, 1.2), PI)
+			arena._warn.visible = true          # held up for the picture: the words are his own from the tell
+		arena.rig.snap()
+		await _frames(1)
+		_place(who, behind, 0.0)
+		get_tree().paused = true
+		var cam: Camera3D = arena.rig.cam
+		var tall := cam.unproject_position(behind).distance_to(cam.unproject_position(behind + Vector3(0, 1.8, 0)))
+		var spots := [Rect2(cam.unproject_position(behind + Vector3(0, 1.1, 0)), Vector2.ZERO).grow_individual(tall * 0.2, tall * 0.35, tall * 0.2, tall * 0.35)]
+		if turn == 1:
+			get_tree().current_scene._clear_names()
+			var words: Rect2 = get_tree().current_scene._name_rect(cam, arena._warn)
+			words.position += Vector2(arena._warn.offset.x, -arena._warn.offset.y) * get_tree().current_scene._name_scale(cam, arena._warn)
+			spots.append(words)
+		var seen: Array = arena.seen_people()
+		room.see(seen)
+		var open := await _picture()
+		await _shot("quarry_pillar" if turn == 0 else "quarry_pillar_warning")
+		room.see([])
+		var shut := await _picture()
+		pillar.visible = false
+		var gone := await _picture()
+		pillar.visible = true
+		room.see(seen)
+		get_tree().paused = false
+		var hidden := spots.map(func(r): return _differs(open, gone, r))
+		var control := _differs(shut, gone, spots[0])
+		if turn == 0:
+			_check(hidden[0] < 0.1 and control > 0.2,
+				"OCCLUDER PASS (behind a pillar %.0f%% of Cain is hidden; without the hole %.0f%%)" % [hidden[0] * 100.0, control * 100.0])
+		else:
+			_check(hidden.max() < 0.1 and control > 0.2 and arena._warn.is_visible_in_tree(),
+				"OCCLUDER WARNING PASS (%s: %.0f%% of him and %.0f%% of the warning hidden; without the hole %.0f%% of him)" % [arena._warn.text.replace("\n", " "), hidden[0] * 100.0, hidden[1] * 100.0, control * 100.0])
+	_place(arena.hero, was[0], PI)
+	_place(arena.dummy, was[1], 0.0)
 	arena.rig.snap()
 	await _frames(2)
 

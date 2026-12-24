@@ -32,7 +32,8 @@ Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour
 9. *Nothing painted hides a fight* (Dec 24, Vig's play of build 176). Pieces taller than 1.3 m use
    `shaders/paint_wall.gdshader` and open a soft hole in front of Cain, the boss and anyone standing
    (`PaintedRoom.see`, fed by `hunt_arena.gd` `seen_people()`). A voice or tip box steps down between the buttons
-   while a fighter stands under it (`game.gd` `_step_down`). In a big moment the camera steps in and a light finds
+   while a fighter stands under it (`game.gd` `_step_down`), and lets taps through down there. A boss's warning
+   slides off the HP lines and back from the screen's edge (`_off_hud`, `_inside`). In a big moment the camera steps in and a light finds
    Cain while he stands still. All looks only.
 
 **Still plain:** ending cards, item pictures, buttons, the training dummy, warning rings.

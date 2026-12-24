@@ -2517,6 +2517,14 @@ func test_the_demon_shows_in_big_moments_only() -> void:
 	a.hero._physics_process(0.02)
 	a.hero._physics_process(0.02)
 	check(not a.hero._shot_on("let_it_out"), "walking off ends the clip: it never holds the player")
+	a._tick_big_moment(0.01)
+	check(a.rig.closer == 1.0 and absf(a.hero.get_node("HeroLight").light_energy - 0.9) < 0.01 and not a.hero.hold_turn, "and the camera, light and facing let go with him mid-moment")
+	a.hero.move_input = Vector2.ZERO
+	a._tick_big_moment(0.01)
+	check(a.rig.closer < 0.7, "standing again, the camera comes back in")
+	a.hero.act("dodge")
+	a._tick_big_moment(0.01)
+	check(a.rig.closer == 1.0 and not a.hero.hold_turn and a.hero.shown_turn == 0.0, "a roll mid-moment lets go too")
 	a.free()
 	_restore_profile(prof)
 
@@ -4571,6 +4579,52 @@ func test_lines_step_off_the_fighters() -> void:
 		for c in g.get_children():
 			if c is Button and c.visible:
 				check(not c.get_global_rect().intersects(box.get_global_rect()), "clear of %s (left-handed %s)" % [str(c.text).replace("\n", " "), left])
+		# A long warning at the side of the screen slides in whole.
+		var warn: Label3D = g.arena._warn
+		var stood: Vector3 = g.arena.dummy.global_position
+		for side: float in [30.0, 930.0]:
+			warn.text = "BATTERING RAM"
+			warn.visible = true
+			warn.global_position = cam.project_position(Vector2(side, 200), 11.0)
+			g._clear_names()
+			var where: Rect2 = g._name_rect(cam, warn)
+			where.position.x += warn.offset.x * g._name_scale(cam, warn)
+			check(where.position.x >= 0.0 and where.end.x <= 960.0, "a warning at %d px is whole (%s)" % [int(side), where])
+		warn.global_position = cam.project_position(g.hud.get_global_rect().get_center(), 11.0)
+		check(g._name_rect(cam, warn).intersects(g._ink(g.hud)), "a warning over the HP line (control)")
+		g._clear_names()
+		var low_down: Rect2 = g._name_rect(cam, warn)
+		low_down.position += Vector2(warn.offset.x, -warn.offset.y) * g._name_scale(cam, warn)
+		for l: Label in [g.hud, g.profile_label]:
+			check(not low_down.intersects(g._ink(l)), "it slides below %s (%s)" % [l.name, low_down])
+		warn.visible = false
+		warn.position = Vector3(0, 2.4, 0)
+		g.arena.dummy.global_position = stood
+		# Down there the glass belongs to the thumbs: a press on the line still moves or strikes (Codex, 6f73809).
+		g._clear_names()
+		for x: float in [box.get_global_rect().position.x + 8.0, box.get_global_rect().end.x - 8.0]:
+			var at := Vector2(x, box.get_global_rect().get_center().y)
+			var half: Control = g.stick if g.stick.get_global_rect().has_point(at) else g.pad
+			for down in [true, false]:
+				var e := InputEventMouseButton.new()
+				e.button_index = MOUSE_BUTTON_LEFT
+				e.pressed = down
+				e.position = at
+				e.global_position = at
+				root.push_input(e, true)
+				if down:
+					check(half._finger != -1, "a press on the lowered line reaches %s (left-handed %s)" % ["the stick" if half == g.stick else "STRIKE", left])
+			check(is_instance_valid(box) and not box.is_queued_for_deletion(), "and the line stays up")
+		# The fight moves on, under the line's new place: it goes back up, once it has stood a moment.
+		var feet: Vector2 = box.get_global_rect().get_center() + Vector2(0, 30)
+		g.arena.hero.global_position = cam.project_position(feet, 9.0)
+		g.arena.dummy.global_position = g.arena.hero.global_position
+		g._step_down(cam)
+		check(box.low != Vector3.ZERO, "it doesn't jump back at once")
+		box.moved_ms -= 2000
+		g._step_down(cam)
+		await process_frame
+		check(box.low == Vector3.ZERO and not over.call(), "the fight moved under it: back on top")
 		g.free()
 	settings.values["left_handed"] = hand
 	save.clear()

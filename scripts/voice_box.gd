@@ -11,6 +11,7 @@ var voice_id := ""
 var line := ""
 var _left := 0.0
 var low := Vector3.ZERO                # a place along the bottom while a fighter stands under the top one (game.gd)
+var moved_ms := 0                      # when it last changed places
 
 
 static func make(id: String, text: String) -> PanelContainer:

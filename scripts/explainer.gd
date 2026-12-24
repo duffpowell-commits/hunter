@@ -22,6 +22,7 @@ var _showing := ""
 var _label: Label
 var queue: Array[String] = []
 var low := Vector3.ZERO                # a place along the bottom while a fighter stands under the top one (game.gd)
+var moved_ms := 0                      # when it last changed places
 var hush := false                      # a big moment is on the screen: this strip would cover it
 var shown: Array[String] = []          # ids explained this session (autoplay reads it)
 
