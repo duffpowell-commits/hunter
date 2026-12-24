@@ -36,6 +36,11 @@ Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour
    slides off the HP lines and back from the screen's edge (`_off_hud`, `_inside`). In a big moment the camera steps in and a light finds
    Cain while he stands still. All looks only.
 
+10. *The boss heads, second go* (Duff, Dec 24: "The portraits still need work", then "Yes, do the others", then yes to
+   putting them in). The first heads had healed and blurred most of Cain's painted face away and put the iris under the
+   real eye. These keep the paint, then get their own bones, age, hair in separate locks and one thing that is only
+   theirs. 9,500 to 14,000 triangles each in play. Ines's cowl is violet now; the pale one washed out.
+
 **Still plain:** ending cards, item pictures, buttons, the training dummy, warning rings.
 
 ## 2026-12-22: smoother combat moves (Claude; Duff on the combat film: "Fix all seven")
