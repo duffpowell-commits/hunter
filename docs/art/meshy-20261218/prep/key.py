@@ -2,13 +2,17 @@ import sys, numpy as np
 from PIL import Image
 from scipy import ndimage
 src, dst, mode = sys.argv[1], sys.argv[2], sys.argv[3]
-im = np.asarray(Image.open(src).convert('RGB')).astype(np.float32)
+srcim = Image.open(src)
+im = np.asarray(srcim.convert('RGB')).astype(np.float32)
 r,g,b = im[...,0], im[...,1], im[...,2]
 if mode == 'green':
     spill = g - np.maximum(r, b)              # 255 on pure key
     a = 1.0 - np.clip((spill - 40) / (200 - 40), 0, 1)
     bgmask = spill > 40
-else:  # black
+elif mode == 'alpha':  # source already ships a clean cutout: keep its own alpha
+    a = np.asarray(srcim.convert('RGBA'))[..., 3].astype(np.float32) / 255.0
+    bgmask = a < 0.5
+else:  # black (unused: border flood eats dark shadows that touch the background)
     lum = np.maximum(np.maximum(r,g),b)
     a = np.clip((lum - 6) / (30 - 6), 0, 1)
     bgmask = lum < 30
@@ -16,6 +20,8 @@ else:  # black
 lab, n = ndimage.label(bgmask)
 border = set(np.unique(np.concatenate([lab[0],lab[-1],lab[:,0],lab[:,-1]]))) - {0}
 conn = np.isin(lab, list(border))
+if mode == 'alpha':
+    conn = np.ones_like(bgmask)  # trust the source alpha everywhere
 # grow by 2px so the soft edge band counts as connected
 conn = ndimage.binary_dilation(conn, iterations=2)
 if mode == 'green':
