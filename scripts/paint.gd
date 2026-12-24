@@ -2,11 +2,12 @@
 ## `look` = shader parameters from a data file; colours may be hex strings.
 
 const PAINT = preload("res://shaders/paint.gdshader")
+const WALL = preload("res://shaders/paint_wall.gdshader")
 
 
-static func material(mesh: Mesh, look: Dictionary = {}) -> ShaderMaterial:
+static func material(mesh: Mesh, look: Dictionary = {}, opens := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = PAINT
+	m.shader = WALL if opens else PAINT
 	var src := mesh.surface_get_material(0) as BaseMaterial3D
 	if src != null:
 		m.set_shader_parameter("color_tex", src.albedo_texture)

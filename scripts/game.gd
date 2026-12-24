@@ -352,7 +352,15 @@ func _clear_names() -> void:
 	var foes: Variant = arena.get("_foes")
 	for w: Label3D in [arena._warn] + ((foes as Array).map(func(f): return f.warn) if foes is Array else []):
 		if is_instance_valid(w) and w.is_visible_in_tree() and not cam.is_position_behind(w.global_position):
-			marks.append(_name_rect(cam, w))
+			var r := _name_rect(cam, w)
+			var push := Vector2(_inside(r), 0.0)      # cut off at the side of the screen, or printed through
+			r.position.x += push.x                    # the HP lines, a warning slides to where it can be read
+			var off := _off_hud(r)
+			r.position += off
+			push += off
+			w.offset = Vector2(push.x, -push.y) / _name_scale(cam, w)
+			marks.append(r)
+	_step_down(cam)
 	var taken: Array[Rect2] = marks.duplicate()
 	for c in get_children():
 		if c.name == "Readout" or c.name == "Tally":      # HP and money; hits and the weapon count
@@ -373,7 +381,8 @@ func _clear_names() -> void:
 				var aside := marks.any(func(m: Rect2): return m.intersects(box))
 				c.modulate.a = 0.0 if aside else 1.0
 				if c is VoiceBox:                    # unseen, it takes no taps: one would close a line nobody could read
-					c.mouse_filter = Control.MOUSE_FILTER_IGNORE if aside else Control.MOUSE_FILTER_STOP
+					# Stepped down, it lies on the thumbs' halves: the press goes through to the stick or STRIKE.
+					c.mouse_filter = Control.MOUSE_FILTER_IGNORE if aside or c.low != Vector3.ZERO else Control.MOUSE_FILTER_STOP
 	for mark: Node3D in get_tree().get_nodes_in_group("place_mark"):      # NEXT HUNT's arrow, off the money line
 		if is_ancestor_of(mark):
 			var at := cam.unproject_position(mark.global_position)
@@ -399,6 +408,86 @@ func _clear_names() -> void:
 			l.offset.x = push / _name_scale(cam, l)
 
 
+## A line in a box (a voice, a one-line tip) leaves the top of the screen for the strip along the bottom while a
+## fighter stands under it, and goes back when they stand under it there instead. It changes places at most once a
+## second. Why (Dec 24 2026): Vig's play of build 176, Vesper's line lay over the fight by the far wall.
+## Down there it takes no taps: that glass is the stick's and STRIKE's (_clear_names).
+const LINE_STAYS_MS := 1000
+
+
+func _step_down(cam: Camera3D) -> void:
+	if not arena.has_method("seen_people"):
+		return
+	var fighters := _fighters(cam)
+	var covered := func(r: Rect2) -> float: return fighters.reduce(func(sum: float, f: Rect2): return sum + f.intersection(r).get_area(), 0.0)
+	for c in get_children():
+		if not (c is VoiceBox or c is Explainer) or not c.visible or c.is_queued_for_deletion():
+			continue
+		if not get_tree().get_nodes_in_group("sheet").is_empty():
+			continue
+		if c.moved_ms != 0 and Time.get_ticks_msec() - c.moved_ms < LINE_STAYS_MS:
+			continue
+		var box: Rect2 = c.get_global_rect()
+		var now: float = covered.call(box)
+		if now <= 0.0:
+			continue
+		var to := Vector3.ZERO
+		var there: Rect2
+		if c.low == Vector3.ZERO:
+			var slot := _low_slot(box.size.y + 20.0)
+			if slot.y - slot.x < 300.0:
+				continue
+			var tall := box.size.y * maxf(1.0, box.size.x / (slot.y - slot.x)) + 20.0      # narrower, so more lines
+			to = _low_slot(tall)
+			if to.y - to.x < 300.0:
+				continue
+			there = Rect2(to.x, to.z - tall, to.y - to.x, tall)
+			c.set_meta("top", box)
+		else:
+			there = c.get_meta("top")
+		if covered.call(there) > now * 0.5:
+			continue                           # no better over there
+		c.low = to
+		c.moved_ms = Time.get_ticks_msec()
+		c._place()
+
+
+## Everyone in the fight as they stand on the screen.
+func _fighters(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for who: Node3D in arena.seen_people():
+		if cam.is_position_behind(who.global_position):
+			continue
+		var feet := cam.unproject_position(who.global_position)
+		var head := cam.unproject_position(who.global_position + Vector3(0, 1.9, 0))
+		var half := maxf(feet.distance_to(head) * 0.3, 14.0)
+		out.append(Rect2(head, Vector2.ZERO).expand(feet).grow_individual(half, 4.0, half, 4.0))
+	return out
+
+
+## The strip along the bottom: between the buttons of both thumbs, above a caption.
+func _low_slot(tall: float) -> Vector3:
+	var view := get_viewport().get_visible_rect().size
+	var subs := get_node("/root/Subs")
+	var end: float = view.y - 16.0 - (subs._bg.size.y + 8.0 if subs.showing() != "" else 0.0)
+	var from := 16.0
+	var to := view.x - 16.0
+	var blocks: Array[Rect2] = []
+	for c in get_children():
+		if (c is Button or c.name == "Legend") and c.visible:
+			blocks.append((c as Control).get_global_rect())
+	for ring in [stick, pad]:
+		if ring != null:
+			blocks.append(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(SwipePad.RING))
+	for b in blocks:
+		if b.end.y > end - tall and b.position.y < end:
+			if b.get_center().x < view.x / 2.0 - 1.0:
+				from = maxf(from, b.end.x + 12.0)
+			else:
+				to = minf(to, b.position.x - 12.0)
+	return Vector3(from, to, end)
+
+
 ## How far a name has to slide sideways to be clear: 0 where it stands, INF when up to half its width won't do
 ## it, or when it would be cut by the top edge. At huge text the money line hid NEXT HUNT and MAP ROOM even
 ## while you stood at the map.
@@ -418,6 +507,37 @@ func _push(r: Rect2, taken: Array[Rect2]) -> float:
 		if not taken.any(func(t: Rect2): return t.intersects(there)):
 			return x
 	return INF
+
+
+## How far a warning has to slide to be whole: only for someone who is on the screen himself.
+func _inside(r: Rect2) -> float:
+	var wide := get_viewport().get_visible_rect().size.x
+	var x := r.get_center().x
+	if x < 0.0 or x > wide or r.size.x > wide:
+		return 0.0
+	return maxf(0.0, 8.0 - r.position.x) - maxf(0.0, r.end.x - wide + 8.0)
+
+
+## The shortest slide that takes a warning off the HP lines and the buttons along the top: sideways or down.
+func _off_hud(r: Rect2) -> Vector2:
+	var top: Array[Rect2] = []
+	for c in get_children():
+		if c.name == "Readout" or c.name == "Tally":
+			for l: Label in c.get_children():
+				if l.text != "" and l.visible:
+					top.append(_ink(l))
+		elif c is Button and c.visible and c.anchor_bottom == 0.0:
+			top.append(c.get_global_rect())
+	var down := maxf(0.0, 4.0 - r.position.y)
+	for i in top.size():                              # each step down can land it on the next line
+		for t in top:
+			if t.intersects(Rect2(r.position + Vector2(0, down), r.size)):
+				down = t.end.y + 4.0 - r.position.y
+	var view := get_viewport().get_visible_rect().size
+	var side := _push(r, top)
+	if is_finite(side) and absf(side) < down and r.position.x + side >= 0.0 and r.end.x + side <= view.x:
+		return Vector2(side, 0)
+	return Vector2(0, down if down < view.y * 0.35 else 0.0)
 
 
 ## Where a name in the world prints on screen before any slide, its outline included.

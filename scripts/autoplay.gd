@@ -10,6 +10,7 @@ extends Node
 
 var shots := ""
 var clip := ""                          # --clip=DIR: save a gameplay clip's frames there
+const KillBlood = preload("res://scripts/blood.gd")
 const EndingRules = preload("res://scripts/ending_rules.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const UI_ = preload("res://scripts/ui.gd")
@@ -1098,6 +1099,81 @@ func _furfur_checks() -> void:
 	await _click("PAUSE")
 	await _click("QUIT TO TITLE")
 	await _wait_scene("Title")
+
+
+## Cain behind one quarry pillar and Rook, mid-warning, behind the other, as drawn: with the pillar there each must
+## look the same as with it gone, warning included. The control shuts the holes, and then the pillar has to hide
+## them (Vig's play of build 176).
+func _occluder_check(arena: Node) -> void:
+	var room: Node = arena.get_node("PaintedRoom")
+	var pillars: Array = room.tall.filter(func(m): return str(m.name).begins_with("Pillar"))
+	var was := [arena.hero.global_position, arena.dummy.global_position]
+	for turn in 2:
+		var who: Node3D = arena.hero if turn == 0 else arena.dummy
+		var pillar: MeshInstance3D = pillars[turn]
+		var behind := pillar.global_position + Vector3(0, 0.05, -1.4)
+		_place(who, behind, 0.0)
+		if turn == 1:
+			_place(arena.hero, behind + Vector3(-2.6, 0, 1.2), PI)
+			arena._warn.visible = true          # held up for the picture: the words are his own from the tell
+		arena.rig.snap()
+		await _frames(1)
+		_place(who, behind, 0.0)
+		get_tree().paused = true
+		var cam: Camera3D = arena.rig.cam
+		var tall := cam.unproject_position(behind).distance_to(cam.unproject_position(behind + Vector3(0, 1.8, 0)))
+		var spots := [Rect2(cam.unproject_position(behind + Vector3(0, 1.1, 0)), Vector2.ZERO).grow_individual(tall * 0.2, tall * 0.35, tall * 0.2, tall * 0.35)]
+		if turn == 1:
+			get_tree().current_scene._clear_names()
+			var words: Rect2 = get_tree().current_scene._name_rect(cam, arena._warn)
+			words.position += Vector2(arena._warn.offset.x, -arena._warn.offset.y) * get_tree().current_scene._name_scale(cam, arena._warn)
+			spots.append(words)
+		var seen: Array = arena.seen_people()
+		room.see(seen)
+		var open := await _picture()
+		await _shot("quarry_pillar" if turn == 0 else "quarry_pillar_warning")
+		room.see([])
+		var shut := await _picture()
+		pillar.visible = false
+		var gone := await _picture()
+		pillar.visible = true
+		room.see(seen)
+		get_tree().paused = false
+		var hidden := spots.map(func(r): return _differs(open, gone, r))
+		var control := _differs(shut, gone, spots[0])
+		if turn == 0:
+			_check(hidden[0] < 0.1 and control > 0.2,
+				"OCCLUDER PASS (behind a pillar %.0f%% of Cain is hidden; without the hole %.0f%%)" % [hidden[0] * 100.0, control * 100.0])
+		else:
+			_check(hidden.max() < 0.1 and control > 0.2 and arena._warn.is_visible_in_tree(),
+				"OCCLUDER WARNING PASS (%s: %.0f%% of him and %.0f%% of the warning hidden; without the hole %.0f%% of him)" % [arena._warn.text.replace("\n", " "), hidden[0] * 100.0, hidden[1] * 100.0, control * 100.0])
+	_place(arena.hero, was[0], PI)
+	_place(arena.dummy, was[1], 0.0)
+	arena.rig.snap()
+	await _frames(2)
+
+
+func _picture() -> Image:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	return get_viewport().get_texture().get_image()
+
+
+## Share of the pixels inside a canvas rectangle that differ between two pictures.
+func _differs(a: Image, b: Image, r: Rect2) -> float:
+	var k := Vector2(a.get_size()) / get_viewport().get_visible_rect().size
+	var n := 0
+	var off := 0
+	for y in range(int(r.position.y * k.y), int(r.end.y * k.y), 2):
+		for x in range(int(r.position.x * k.x), int(r.end.x * k.x), 2):
+			if x < 0 or y < 0 or x >= a.get_width() or y >= a.get_height():
+				continue
+			n += 1
+			var p := a.get_pixel(x, y)
+			var q := b.get_pixel(x, y)
+			if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.12:
+				off += 1
+	return float(off) / maxf(n, 1.0)
 
 
 ## Play on without drawing. A software renderer draws a painted fight at 3 to 5 frames a second, so the bot's
@@ -2343,16 +2419,20 @@ func _watch_kill(game: Node, method: String) -> void:
 		return
 	var seen := {"beats": 0}
 	k.over.connect(func(): seen.beats = k.beats_hit)
-	var shot: float = 1.0 if method == "CLEAN" else 2.52
+	var kind: String = k.kind
+	var all: int = k.BEATS[kind].size()
+	var shot: float = {"snap": 1.0, "hush": 1.4, "slam": 2.52, "heart": 2.5}[kind]
 	var until := Time.get_ticks_msec() + 30000
 	while arena.kill_scene != null and Time.get_ticks_msec() < until:
 		if shot > 0.0 and k.t >= shot:
 			shot = -1.0
-			_shot("kill_" + method.to_lower())
+			_shot("kill_" + kind)
 		await get_tree().process_frame
 	await _frames(2)
-	_check(seen.beats == 2 and arena.rig.cam.current and game.modulate.a == 1.0 and arena.call("context_label") == "EAT"
-		and arena.hero.is_physics_processing() and arena.hero.tree.active, "KILL SCENE OVER PASS (%s: both blows, then EAT)" % method)
+	_check(seen.beats == all and arena.rig.cam.current and game.modulate.a == 1.0 and arena.call("context_label") == "EAT"
+		and arena.hero.is_physics_processing() and arena.hero.tree.active, "KILL SCENE OVER PASS (%s, %s: every blow, then EAT)" % [method, kind])
+	var pools := arena.get_children().filter(func(n): return n is KillBlood and n.get_child_count() > 0).size()
+	_check((pools > 0) == (method == "BRUTAL"), "KILL BLOOD PASS (%s: %s)" % [method, "a pool stays on the floor" if method == "BRUTAL" else "not a drop"])
 
 
 func _skip_kill(game: Node) -> void:
@@ -2448,6 +2528,7 @@ func _realm_checks() -> void:
 			"%s TELL PASS (%s warns with a shape and a name: %s)" % [up, who, arena._warn.text])
 		await _shot(id + "_tell")
 		if id == "quarry":
+			await _occluder_check(arena)
 			arena._rock_t = 0.05
 			until = Time.get_ticks_msec() + 3000
 			_draw(false)

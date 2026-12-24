@@ -139,6 +139,7 @@ var _stop_t := 0.0
 var _flash := 0.0
 var _climb := {}
 var _buffer := {}                       # action -> seconds it stays queued
+var hold_turn := false                  # keep it turned for now (a big moment is still showing)
 var shown_turn := 0.0                   # looks only: how far the body on screen is turned off heading
 var dash_velocity := Vector3.ZERO       # a short scripted dash (Hunter's free-flow lunge, Nov 26)
 var dash_t := 0.0                       # seconds of dash left; it wins over the stick and root motion
@@ -510,7 +511,7 @@ func _do_walk(dt: float, rm: Vector3) -> void:
 	var stepped := clampf(diff, -rate * dt, rate * dt)
 	heading = wrapf(heading + stepped, -PI, PI)
 	turned += absf(stepped)
-	if not _shot_on("let_it_out"):         # the show is over: he turns back at his own pace
+	if not hold_turn and not _shot_on("let_it_out"):         # the show is over: he turns back at his own pace
 		shown_turn = move_toward(shown_turn, 0.0, turn_speed * 0.4 * dt)
 	model.rotation.y = heading + shown_turn
 	twist.yaw = clampf(wrapf(aim_h - heading, -PI, PI), -deg_to_rad(80), deg_to_rad(80)) if aim_target != null else 0.0
