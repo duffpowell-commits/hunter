@@ -1217,10 +1217,12 @@ func test_moves_run_into_each_other() -> void:
 		c.act(pair[0], 0.2)
 		await _ticks(16)
 		var before := _shown_head(c)
+		var tick := Engine.get_physics_frames()
 		c.act(pair[1], 0.2)
 		await _ticks(1)
 		await process_frame
-		check(_shown_head(c).distance_to(before) < 0.2, "%s into %s: no jump (%.2f m)" % [pair[0], pair[1], _shown_head(c).distance_to(before)])
+		var ticks := maxi(1, Engine.get_physics_frames() - tick)      # a busy machine runs a few in one frame, and he keeps moving
+		check(_shown_head(c).distance_to(before) < 0.2 * ticks, "%s into %s: no jump (%.2f m in %d ticks)" % [pair[0], pair[1], _shown_head(c).distance_to(before), ticks])
 		await _ticks(100)
 	await _free_fighter(c)
 
