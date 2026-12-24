@@ -201,6 +201,7 @@ func _ink_disc(at: Vector3, r: float, c: Color) -> MeshInstance3D:
 
 func _label(text: String, at: Vector3) -> void:
 	var l := Label3D.new()
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	l.text = text
 	l.font_size = 52
 	l.outline_size = 16
@@ -241,6 +242,7 @@ func _build_next_marker(at: Vector3) -> void:
 	next_marker.position = at + Vector3(0, 2.3, 0)
 	add_child(next_marker)
 	var l := Label3D.new()
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	l.text = "NEXT HUNT"
 	l.font_size = 60
 	l.outline_size = 18

@@ -4590,6 +4590,7 @@ func test_lines_step_off_the_fighters() -> void:
 			var where: Rect2 = g._name_rect(cam, warn)
 			where.position.x += warn.offset.x * g._name_scale(cam, warn)
 			check(where.position.x >= 0.0 and where.end.x <= 960.0, "a warning at %d px is whole (%s)" % [int(side), where])
+		check(warn.texture_filter == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and (ThemeDB.fallback_font as FontFile).generate_mipmaps, "small letters in the world keep their shape (Vig, build 179)")
 		warn.global_position = cam.project_position(g.hud.get_global_rect().get_center(), 11.0)
 		check(g._name_rect(cam, warn).intersects(g._ink(g.hud)), "a warning over the HP line (control)")
 		g._clear_names()

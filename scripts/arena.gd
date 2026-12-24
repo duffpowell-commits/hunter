@@ -176,6 +176,7 @@ func _ready() -> void:
 	add_child(dummy)
 	dummy.look_target = hero
 	_warn = Label3D.new()
+	_warn.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_warn.text = "!"
 	_warn.font_size = 160
 	_warn.outline_size = 36
@@ -945,6 +946,7 @@ func _make_mark(t: Character3D) -> Node3D:
 	var mk := Node3D.new()
 	mk.name = "SightMark"
 	var label := Label3D.new()
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.name = "Text"
 	label.font_size = 120
 	label.outline_size = 32
