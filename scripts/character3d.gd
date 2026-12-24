@@ -125,7 +125,7 @@ var last_ledge := {}                    # what jump() found last (tests read thi
 var _col: CollisionShape3D
 var _cap: CapsuleShape3D
 var _mats: Array[ShaderMaterial] = []
-var _coyote := 0.0
+var _coyote := COYOTE                    # a new body hasn't touched the floor yet: not a fall (arms out on CONTINUE)
 var _stop_t := 0.0
 var _flash := 0.0
 var _climb := {}
@@ -354,6 +354,10 @@ func _build_tree() -> void:
 	tree.set("parameters/state/transition_request", "alive")
 	tree.set("parameters/mode/transition_request", "ground")
 	tree.set("parameters/air/transition_request", "fall")
+	# A pose before the first frame is drawn, not the rest pose (arms out). The bones alone aren't enough: the mesh
+	# only follows them at the skeleton's next update, which comes after that frame (Vig, build 155).
+	tree.advance(0.0)
+	skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 
 
 func _build_modifiers() -> void:
