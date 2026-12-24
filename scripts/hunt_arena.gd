@@ -621,8 +621,8 @@ func _dice_shot_fx(forward: Vector3, reach: float) -> void:
 # ---------------------------------------------------------------- the kill
 
 ## CLEAN or BRUTAL was picked and paid out: show it. Nothing waits on this but the EAT button.
-func play_kill(method: String) -> Node:
-	kill_scene = KillScene.play(self, method)
+func play_kill(method: String, kind := "") -> Node:      # kind: which of the two; left out, they take turns
+	kill_scene = KillScene.play(self, method, kind)
 	kill_scene.over.connect(func(): kill_scene = null)
 	return kill_scene
 

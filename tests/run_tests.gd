@@ -1181,12 +1181,14 @@ func test_low_strikes_follow_the_one_they_hurt() -> void:
 	_restore_profile(prof)
 
 
-## Dec 23: CLEAN and BRUTAL play a kill. Looks only, so it can end at any moment and nothing is lost.
+## Dec 23: CLEAN and BRUTAL play a kill, two of each since Dec 24. Looks only, so it can end at any moment and nothing
+## is lost. Only the brutal ones bleed, and what they spill is there however the scene ends.
 func test_kill_scene_hands_meet_him() -> void:
 	const Kill = preload("res://scripts/kill_scene.gd")
 	var prof := _fresh_profile("test_kill_profile")
 	for size: float in [1.0, 1.28]:                 # everyone, and Rook
-		for method: String in ["CLEAN", "BRUTAL"]:
+		for kind: String in Kill.LENGTH:
+			var method: String = Kill.SORTS.find_key(Kill.SORTS.values().filter(func(two): return kind in two)[0])
 			var a: Node = preload("res://scripts/pews_arena.gd").new()
 			root.add_child(a)
 			await process_frame
@@ -1201,24 +1203,26 @@ func test_kill_scene_hands_meet_him() -> void:
 				c.skeleton.skeleton_updated.connect(func():
 					for b in ["hand_l", "hand_r", "lowerarm_l", "lowerarm_r", "upperarm_l", "upperarm_r", "neck_01", "Head", "spine_03", "pelvis", "foot_l", "foot_r"]:
 						drawn[[c, b]] = c.skeleton.get_bone_global_pose(c.skeleton.find_bone(b)).origin)
-			var k: Node = a.play_kill(method)
-			var what := "%s, size %.2f" % [method, size]
+			var k: Node = a.play_kill(method, kind)
+			var what := "%s, size %.2f" % [kind, size]
 			check(a.in_kill_scene() and a.context_label() == "" and k.cam.current, what + ": on, and no button under it")
 			var at := func(c: Character3D, bone: String) -> Vector3:
 				return c.skeleton.global_transform * (drawn[[c, bone]] as Vector3)
 			# [when, whose hand, on which bone, how close the wrist is]
-			var holds := [[Kill.SNAP - 0.1, "hand_l", "Head", 0.3], [Kill.SNAP - 0.1, "hand_r", "Head", 0.3]] if method == "CLEAN" \
-				else [[Kill.GRAB, "hand_r", "neck_01", 0.2], [Kill.HELD, "hand_r", "neck_01", 0.2], [Kill.SLAM, "hand_r", "neck_01", 0.35], [Kill.FIST, "hand_r", "spine_03", 0.25]]
+			var holds: Array = {"snap": [[Kill.SNAP - 0.1, "hand_l", "Head", 0.3], [Kill.SNAP - 0.1, "hand_r", "Head", 0.3]],
+				"hush": [[Kill.LOCK, "hand_r", "Head", 0.28], [Kill.LIMP - 0.1, "hand_r", "Head", 0.28], [Kill.LIMP - 0.1, "hand_l", "Head", 0.3]],
+				"slam": [[Kill.GRAB, "hand_r", "neck_01", 0.2], [Kill.HELD, "hand_r", "neck_01", 0.2], [Kill.SLAM, "hand_r", "neck_01", 0.35], [Kill.FIST, "hand_r", "spine_03", 0.25]],
+				"heart": [[Kill.STAB, "hand_r", "spine_03", 0.15], [Kill.RIP - 0.2, "hand_r", "spine_03", 0.15], [Kill.STAB, "hand_l", "upperarm_l", 0.25]]}[kind]
 			for h: Array in holds:
 				k._pose(h[0])
 				var d: float = at.call(a.hero, h[1]).distance_to(at.call(a.dummy, h[2]))
 				check(d < h[3], "%s: %s on his %s at %.2f s (%.2f m)" % [what, h[1], h[2], h[0], d])
-			if method == "BRUTAL":
+			if kind == "slam":
 				k._pose(Kill.HELD + 0.2)
 				var foot: float = minf(at.call(a.dummy, "foot_l").y, at.call(a.dummy, "foot_r").y) - a.hero.global_position.y
 				# Rook's too big to hang: Cain has him up on his toes.
 				check(foot > (0.2 if size == 1.0 else 0.0), "%s: he hangs clear of the floor (%.2f m)" % [what, foot])
-			k._pose(float(Kill.LENGTH[method]))
+			k._pose(float(Kill.LENGTH[kind]))
 			for b in ["pelvis", "spine_03", "Head"]:
 				var y: float = at.call(a.dummy, b).y - a.hero.global_position.y
 				check(y > 0.0 and y < 0.45 * size, "%s: he ends up on the floor, not in it (%s %.2f m)" % [what, b, y])
@@ -1229,7 +1233,7 @@ func test_kill_scene_hands_meet_him() -> void:
 			k._pose(0.0)
 			var long := {"l": arm.call("l"), "r": arm.call("r")}
 			var stretched := 0.0
-			for i in int(float(Kill.LENGTH[method]) * 60.0):
+			for i in int(float(Kill.LENGTH[kind]) * 60.0):
 				k._pose(i / 60.0)
 				for s in long:
 					stretched = maxf(stretched, absf(arm.call(s) - long[s]))
@@ -1239,11 +1243,24 @@ func test_kill_scene_hands_meet_him() -> void:
 			k.skip()
 			k.skip()
 			check(over[0] == 1 and not a.in_kill_scene() and a.context_label() == "EAT", what + ": over once, then EAT")
+			var spilled := a.get_children().filter(func(n): return n is Kill.Blood)
+			check(spilled.size() == (1 if method == "BRUTAL" else 0) and (method == "CLEAN" or spilled[0].get_child_count() >= 3), what + ": blood on the floor after a brutal one, none after a clean one")
+			check(a.hero.find_children("*", "MeshInstance3D", true, false).all(func(m): return m.material_overlay == null), what + ": and none left on Cain's model")
 			check(a.hero.tree.active and a.hero.is_physics_processing() and a.hero.pose_blend.active and a.rig.cam.current, what + ": Cain and the camera are back in the player's hands")
 			check(a.dummy.dead and not a.dummy.tree.active and at.call(a.dummy, "Head").y < 0.6, what + ": he stays down")
 			a.queue_free()
 			await process_frame
 	_restore_profile(prof)
+
+
+## Duff, Dec 24: "he should have more than one animation for each kill choice". So it's never the same one twice running.
+func test_kill_scene_takes_turns() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	for method: String in Kill.SORTS:
+		var got := []
+		for i in 4:
+			got.append(Kill.pick(root, method))
+		check(got[0] != got[1] and got[1] != got[2] and got[2] != got[3] and got[0] in Kill.SORTS[method] and got[1] in Kill.SORTS[method], "%s takes turns %s" % [method, got])
 
 
 ## A pause (a call, the back button) in the middle of it: the menu has the screen, and the run goes on after.
