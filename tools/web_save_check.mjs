@@ -1,4 +1,4 @@
-// Plays the browser build by touch and checks that starting over in the middle of a save doesn't trip the browser's copy.
+// Plays the browser build by touch and checks that a run ending in the middle of a save doesn't trip the browser's copy.
 // A browser keeps files in memory and copies the changed ones to its own storage a moment later. If a file it is about to
 // copy has been removed meanwhile, the copy fails ("Failed to save IDB file system") and the run you ended is still kept.
 // Found in Wildmade (pocket-fight 04a8858). CI runs this on the exported build, with the runner's own Chrome:
@@ -75,30 +75,46 @@ try {
     if (await kept()) break;
     await tap(481, 108, 2500);
   }
-  // The new run saves soon after it starts, which hides the gap, so let the copy go on at several moments after NEW GAME.
-  for (const gap of [60, 150, 250, 400, 600, 900, 1300]) {
-    await tap(65, 33, 2500);                   // PAUSE
-    const before = await until(kept, 20000, 'a saved run');
-    await shot(`paused_${gap}`);
-    await p.evaluate(() => { window.hold = true; });
-    await tap(320, 265, 300);                  // QUIT TO TITLE saves the run
-    await until(() => p.evaluate(() => window.held.length), 30000, 'the browser to start copying the save');
-    await nap(5000);
-    await shot(`title_${gap}`);
-    const ended = Date.now() / 1000;
-    await tap(481, 143, gap);                  // NEW GAME ends the old run while the copy is still waiting
-    await p.evaluate(() => window.letGo());
-    await nap(150);
-    const now = await kept();
-    const said = [...new Set(errors)].join(' | ');
-    console.log(`let go ${gap} ms after NEW GAME: ended run saved ${(ended - before._saved_at).toFixed(1)} s before, kept now: ${now ? (now._saved_at < ended ? 'THE ENDED RUN' : 'the new run') : 'no run'}${said ? ', the browser said: ' + said : ''}`);
-    if (errors.length) { fail = said + (now && now._saved_at < ended ? '\n  the run you ended is still kept' : ''); break; }
-    await until(async () => { const k = await kept(); return k && k._saved_at > ended; }, 60000, 'the new run to save');
-    await nap(1500);
-  }
+  // Dying is where the file goes and nothing takes its place. (NEW GAME saves the new run in the same moment: tried at
+  // seven moments from 60 to 1300 ms after the tap on the old code, CI run 51480190654, and every copy finished.)
+  await tap(65, 33, 3000);                     // PAUSE
+  await p.evaluate((file) => new Promise((done, no) => {      // the same run with 1 HP and Vesper after him, so it ends soon
+    window.hold = true;
+    const o = indexedDB.open('/userfs');
+    o.onsuccess = () => {
+      const t = o.result.transaction('FILE_DATA', 'readwrite'), st = t.objectStore('FILE_DATA'), q = st.get(file);
+      q.onsuccess = () => {
+        const e = q.result, d = JSON.parse(new TextDecoder().decode(e.contents));
+        d.hp = 1; d.realm.engaged = true;
+        e.contents = new TextEncoder().encode(JSON.stringify(d));
+        st.put(e, file);
+      };
+      t.oncomplete = () => { o.result.close(); done(); };
+      t.onerror = no;
+    };
+  }), FILE);
+  errors.length = 0;
+  await p.goto(url);
+  await nap(12000);
+  await shot('title');
+  await p.evaluate(() => { window.hold = true; });
+  for (let i = 0; i < 20 && !(await p.evaluate(() => window.held.length)); i++) await tap(481, 78, 2000);      // CONTINUE
+  await until(() => p.evaluate(() => window.held.length), 5000, 'the browser to start copying the save');
+  await shot('fight');
+  await nap(Number(process.env.DIE_MS || 75000));             // he stands still and dies while the copy waits
+  await shot('game_over');
+  await p.evaluate(() => window.letGo());
+  await nap(100);
+  const at_once = await kept();
+  await nap(3000);
+  const later = await kept();
+  const say = (k) => (k ? `a run with ${k.hp} HP` : 'no run');
+  console.log(`kept as the copy ends: ${say(at_once)}, 3 s later: ${say(later)}`);
+  if (later) fail = 'a run is still kept: he never died, or his run came back';
+  if (errors.length) fail = [fail, ...new Set(errors), at_once ? 'the ended run was still kept when the copy failed' : ''].filter(Boolean).join('\n  ');
 } catch (e) { fail = String(e); }
 await c.close();
 server.close();
 fs.rmSync(profile, { recursive: true, force: true });
-console.log(fail ? `WEB SAVE FAILED\n  ${fail}` : 'WEB SAVE PASS (NEW GAME in the middle of a save, seven times: every copy finishes)');
+console.log(fail ? `WEB SAVE FAILED\n  ${fail}` : 'WEB SAVE PASS (dying in the middle of a save: the copy finishes, and the run is gone)');
 process.exit(fail ? 1 : 0);
