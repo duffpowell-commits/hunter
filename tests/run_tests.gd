@@ -4282,6 +4282,54 @@ func test_a_leftover_new_file_is_never_the_profile() -> void:
 	_restore_profile(prof)
 
 
+## Wildmade's find (pocket-fight 04a8858): a browser copies changed files a moment later and trips over one that's gone.
+## So there an ended run is emptied, never removed, and an empty file is no run. tools/web_save_check.mjs plays it in CI.
+func test_a_browser_empties_an_ended_run() -> void:
+	var save: Node = root.get_node("Save")
+	var prof := _fresh_profile("test_prof_web")
+	var broken := _faulty_storage()
+	var save_file = save.file
+	var prof_file = prof.file
+	save.path = "user://test_web_run.json"
+	var left: String = save.path + ".owed"
+	var empty := func(at: String) -> bool:
+		return FileAccess.file_exists(at) and FileAccess.get_file_as_bytes(at).is_empty()
+	for web in [true, false]:
+		save.file = broken.new()
+		save.file.empties = web
+		prof.file = broken.new()
+		var what := "browser" if web else "phone"
+		save.write({"where": "pews", "hp": 50})
+		check(save.exists(), what + ": a run is saved")
+		check(save.clear(), what + ": clear works")
+		check(empty.call(save.path) == web and FileAccess.file_exists(save.path) == web, what + ": the file is emptied in a browser, removed on a phone")
+		check(not save.exists() and save.read().is_empty(), what + ": and either way there's no run")
+		check(save.clear() and not save.exists(), what + ": clearing twice is fine")
+		# an old run whose rewards the profile can't save yet is moved aside: its place mustn't go missing either
+		var f := FileAccess.open(save.path, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"cash": 10}}))
+		f.close()
+		prof.file.fault = "short"
+		save.read()
+		check(save.clear() and FileAccess.file_exists(left), what + ": the old run waits aside")
+		check(FileAccess.file_exists(save.path) == web and not save.exists(), what + ": and leaves its place the same way")
+		prof.file.fault = ""
+		save.write({"where": "pews", "hp": 40})
+		check(int(prof.data.cash) == 10 and FileAccess.file_exists(left) == web, what + ": then its rewards arrive")
+		save.write({"where": "pews", "hp": 30})
+		check(int(prof.data.cash) == 10 and int(save.read().get("hp", 0)) == 30, what + ": once")
+		save.file.empties = false
+		save.clear()
+		prof.reset()
+		for at in [save.path, left]:
+			if FileAccess.file_exists(at):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(at))
+	save.file = save_file
+	prof.file = prof_file
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
 ## Vig's play of build 137: a brief T-pose on CONTINUE. It was the falling pose, arms out: the hero hadn't touched
 ## the floor yet on his first tick, so every scene opened with him in the air for a moment.
 func test_hero_starts_on_his_feet() -> void:

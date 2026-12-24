@@ -4,6 +4,8 @@ extends RefCounted
 ## Why the read-back (Dec 23, Codex on b060e02): when a phone runs out of room halfway, Godot's store_string still
 ## answers true and get_error stays OK, because the bytes were only waiting to be written. The file is just short.
 
+var empties := OS.has_feature("web")
+
 
 func put(path: String, text: String) -> bool:
 	var tmp := path + ".tmp"
@@ -20,6 +22,24 @@ func put(path: String, text: String) -> bool:
 	if FileAccess.file_exists(tmp):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 	return false
+
+
+## Is there a file here with something in it?
+static func there(path: String) -> bool:
+	return FileAccess.file_exists(path) and FileAccess.get_size(path) > 0
+
+
+## Ends a file. In a browser it's emptied instead of removed: the browser copies changed files to its own storage a
+## moment later, and one that vanished in between makes that copy fail, so the old one is still kept (Wildmade, Dec 23).
+func drop(path: String) -> bool:
+	if empties:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f != null:
+			f.close()
+			return true
+	if not FileAccess.file_exists(path):
+		return true
+	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
 
 
 ## One rename: it happens whole or not at all, and needs no free space.

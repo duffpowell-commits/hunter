@@ -30,7 +30,7 @@ var _cleared := false
 
 
 func exists() -> bool:
-	return FileAccess.file_exists(path) and not _cleared
+	return SafeFile.there(path) and not _cleared
 
 
 func write(state: Dictionary) -> bool:
@@ -63,18 +63,19 @@ func read() -> Dictionary:
 func clear() -> bool:
 	_hand_over()
 	_cleared = false
-	if not FileAccess.file_exists(path):
+	if not SafeFile.there(path):
 		return true
-	var here := ProjectSettings.globalize_path(path)
 	if _owed.is_empty():
-		_cleared = DirAccess.remove_absolute(here) != OK
+		_cleared = not file.drop(path)
 		return not _cleared
 	var left := path + LEFT
-	if FileAccess.file_exists(left) or DirAccess.rename_absolute(here, ProjectSettings.globalize_path(left)) != OK:
+	if SafeFile.there(left) or not file.move(path, left):
 		push_warning("kept %s: its old rewards aren't saved anywhere else yet" % path)
 		_cleared = true
 		return false
 	_owed = {}     # a rename needs no room; the next write picks them up from there
+	if file.empties:
+		file.drop(path)     # an empty file keeps its place (safe_file.gd drop)
 	return true
 
 
@@ -100,11 +101,11 @@ func _hand_over() -> void:
 	var left := path + LEFT
 	if not _owed.is_empty() and _give(_owed):
 		_owed = {}
-	if FileAccess.file_exists(left):
+	if SafeFile.there(left):
 		var text := FileAccess.get_file_as_string(left)
 		var d := _parse(text)
 		if d.has("carry") and _give(_take_carry(d, text)):     # unreadable right now: leave it be
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+			file.drop(left)
 
 
 func _give(owed: Dictionary) -> bool:
