@@ -229,6 +229,28 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-23 Claude (Vig's play of build 155): CONTINUE's first drawn frame is the settled one. The camera is on Cain where
+  the save left him (`game.gd` snaps the rig after `restore_state`), and every mesh is posed: `tree.advance(0.0)` only poses
+  the bones, so `character3d.gd` and `fox_pet.gd` also tell the skeleton to update at once. Autoplay: FIRST FRAME PASS.
+  START FRESH's card also says a reward still on its way from the last run will arrive.
+- 2026-12-23 Claude (Vig's play of build 160): the fox is black from every side. `fox.glb` has no surface normals, so the rim
+  light lit his whole body orange in most directions; `fox_pet.gd _with_normals` works them out at load. Now the rim is the thin
+  ember edge it was meant to be (`docs/renders/fox_every_facing_before_after.png`). FIRST FRAME PASS also checks his colour and place.
+- 2026-12-23 Claude (Vig's play of build 152): a profile file that won't open is never written over. `profile.gd unreadable`
+  blocks saves and an old run's rewards wait; the title shows a card (`profile_sheet.gd`): TRY AGAIN, LATER, or START FRESH
+  (two taps, sets the file aside as `.damaged`; the new file is written first as `.new`, so a full phone changes nothing;
+  a leftover `.new` is blank by definition and is thrown away, never loaded). The run save has no such card: an unreadable run still reads as no run.
+- 2026-12-23 Claude (Codex on 6cfcaa5): rewards in a very old run (Save v3) reach the profile once, whichever file fails to
+  save. The run keeps carrying them until the profile is saved, and the profile remembers each old run it took (`carried`).
+  Cleared too early, the old run waits as `run.json.owed`; if it can't even be moved, its file stays, hidden, until the
+  next save carries the rewards on. All in `save_game.gd _hand_over` and `profile.gd absorb`.
+- 2026-12-23 Claude (Codex on b060e02): a phone that runs out of room mid-save no longer loses the last good save. The run and
+  the profile both write through `scripts/safe_file.gd` (temp file, read back, one rename). Checking `store_string` isn't
+  enough: with files capped at 1 KB it still answered true and both saves were lost. A test's stand-in goes in `file`.
+- 2026-12-23 Claude (Vig's play of builds 136 and 137): a hunt saves itself every 2 s and the moment you're hit
+  (`game.gd _autosave`), a save replaces the old one in one step (`save_game.gd`), and every scene opens with the
+  hero on his feet instead of in the falling pose (`character3d.gd _coyote`). The lair still saves at its own moments.
+- 2026-12-18 03:50 Claude: LET IT OUT clip (Cain HUMAN -> HORNS -> DEMON, 3.0 s) on a hunter branch, NOT wired into play yet. Clip `assets/anims/cain_let_it_out.glb` (+ FBX in `assets/anims/fbx/`), timing map `data/anim_events.json`, preview `tools/render_let_it_out.gd`, renders `docs/renders/let_it_out_*`. Waits on Duff's look before any merge.
 - 2026-12-16 Claude: Codex review of 4cec1e1 (CHANGES REQUESTED), both points fixed. (1) With `--until end` the bot's only PASS is now "credits rolled" (ending, credits, title); "nothing left to hunt" is a FAIL. Controls `--without price` and `--without nursery` fail as they must; `--until gus` still passes. (2) The bot equips the newest voice at the shrine and checks the loadout changed (`equipped=rook,ines,hollis` in the RESULT line); a full run that equips nothing fails. Found on the way: reopened sheets are renamed `Station_workshop2`, so the bot was closing the workshop early.
 - 2026-12-16 Claude: M9 finished: realm weapon tables, the Chiseler, mirror copies, and the bot scavenging and crafting. Tests 129, autoplay 197 lines, full run to credits on seeds 1-3 (seed 1 twice, identical). CI green on 67224b6 (test, android, web); that CI web build loads to the title in headless Chromium at 390x844 with real touch taps.
 - 2026-12-16 Claude: M9 part 1 (recipes for every realm's parts, new perk kinds, bag grid, hold-to-search) and M8 review fixes (a hit now really wakes a sleeping hero; asleep blocks DODGE, COUNTER and the context button; the fine-print slider acts; autoplay timer 600 s). One of the two M8 reviewers was cut off by a usage limit: the finale and ending path has had no second pair of eyes. Tests 126, autoplay 197 lines, full run to credits on seeds 1-3.

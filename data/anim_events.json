@@ -1,0 +1,14 @@
+{
+  "_why": "Frame markers the AnimationTree fires on custom clips. Frames are clip frames at the clip's fps. Clips are pure skeleton motion; horns, tint, rim and particles are game-side state switches fired here.",
+  "cain_let_it_out": {
+    "file": "res://assets/anims/cain_let_it_out.glb",
+    "clip": "Cain_LetItOut",
+    "fps": 24,
+    "frames": 72,
+    "human": [0, 25],
+    "horns": [26, 49],
+    "horns_full": 40,
+    "demon": [50, 72],
+    "ember_burst": 50
+  }
+}

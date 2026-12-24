@@ -6,6 +6,7 @@ const UI = preload("res://scripts/ui.gd")
 const Config = preload("res://scripts/config.gd")
 const SettingsSheet = preload("res://scripts/settings_sheet.gd")
 const BugReport = preload("res://scripts/bug_report.gd")
+const ProfileSheet = preload("res://scripts/profile_sheet.gd")
 
 const ART := 0.54                 # the key art and the game's name take this much of the width
 
@@ -16,6 +17,8 @@ func _ready() -> void:
 	get_node("/root/Settings").changed.connect(_on_setting)
 	get_node("/root/Audio").music("music_loop")
 	_build()
+	if get_node("/root/Profile").unreadable:
+		ProfileSheet.open(self, _build)
 
 
 func _on_setting(key: String) -> void:
@@ -96,6 +99,8 @@ func _build() -> void:
 		var at := "THE LAIR" if w == "lair" else str(preload("res://scripts/realms.gd").info(w).get("name", "THE PEWS"))
 		col.add_child(UI.button("CONTINUE  (%s)" % at, func(): _play(true), 88))
 	col.add_child(UI.button("NEW GAME", func(): _play(false), 88 if not save.exists() else UI.MIN_TOUCH))
+	if get_node("/root/Profile").unreadable:
+		col.add_child(UI.button("PROGRESS FILE", func(): ProfileSheet.open(self, _build)))
 	col.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
 	col.add_child(UI.button("REPORT A BUG", func(): BugReport.open(self)))
 	var ver := UI.label(Config.version_label(), 18, UI.DIM)
@@ -133,4 +138,4 @@ func _notification(what: int) -> void:
 
 
 func bug_state() -> String:
-	return "title, save=%s" % get_node("/root/Save").exists()
+	return "title, save=%s, profile=%s" % [get_node("/root/Save").exists(), "won't open" if get_node("/root/Profile").unreadable else "ok"]
