@@ -467,6 +467,10 @@ func _execute_boss_move() -> void:
 	_boss_cd = _cooldown_of(data)
 
 
+func _boss_in_play() -> bool:
+	return encounter_started
+
+
 func _check_hit() -> void:
 	var before := hits_landed
 	# Until the hunt starts, defensive attacks can hit minions only.

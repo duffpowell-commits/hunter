@@ -8,6 +8,7 @@ extends SkeletonModifier3D
 const FootIK = preload("res://scripts/foot_ik.gd")
 const MOST := 0.55                     # the furthest it may pull the hand from where the clip has it (m)
 const LEAN := 0.38                     # how far his hips may slide over the planted front foot to get there (m)
+const LET_GO := 0.08                   # seconds for a called-off punch to let go of him
 const WRIST := 0.15                    # wrist to the middle of the body, knuckles on the skin (m)
 const BODY := [["pelvis", "spine_03"], ["calf_l", "thigh_l"], ["calf_r", "thigh_r"]]   # chest first, then legs
 
@@ -15,6 +16,8 @@ var _foe: Node3D = null
 var _side := "l"
 var _contact := 0.0
 var _t := 0.0
+var _out := -1.0                       # seconds since it was called off; -1 = it wasn't
+var _held := 0.0
 var spot := Vector3.INF                # where on the body the fist lands (world), for the sparks
 
 
@@ -23,21 +26,49 @@ func start(foe: Node3D, side: String, hit_in: float) -> void:
 	_side = side
 	_contact = hit_in
 	_t = 0.0
+	_out = -1.0
 	spot = foe.chest()
 
 
+## Off at once (a new move, a death).
 func stop() -> void:
 	_foe = null
+	_out = -1.0
+
+
+## Called off half way: the hand comes off him over a few frames, and never reaches further.
+func let_go() -> void:
+	if weight() <= 0.0:
+		stop()
+	elif _out < 0.0:
+		_held = weight()
+		_out = 0.0
+
+
+## The swing will land on someone else on the floor.
+func turn_to(foe: Node3D) -> void:
+	_foe = foe
+	spot = foe.chest()
+
+
+func is_on(foe: Node3D) -> bool:
+	return _foe == foe and _out < 0.0 and weight() > 0.0
 
 
 func step(dt: float) -> void:
 	_t += dt
+	if _out >= 0.0:
+		_out += dt
+		if _out >= LET_GO:
+			stop()
 
 
 ## 1 = the hand is on him (the moment the hit counts), 0 = the clip's own pose. Tests read this.
 func weight() -> float:
 	if not is_instance_valid(_foe):
 		return 0.0
+	if _out >= 0.0:
+		return _held * (1.0 - smoothstep(0.0, LET_GO, _out))
 	return smoothstep(_contact * 0.35, _contact, _t) * (1.0 - smoothstep(_contact + 0.07, _contact + 0.22, _t))
 
 

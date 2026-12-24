@@ -335,6 +335,7 @@ func _process(dt: float) -> void:
 	if _move.get("kind", "") == "finisher":
 		_check_finisher()
 	else:
+		_re_aim()
 		_check_hit()
 	if not _queued.is_empty() and hero.dead:
 		_queued = {}
@@ -367,15 +368,35 @@ func _check_hit() -> void:
 		return
 	if _move_age < float(_move.get("hit_at", 0.0)):
 		return                               # contact lands mid-swing, not on the first frame
-	var to := dummy.global_position - hero.global_position
-	to.y = 0.0
-	var fwd := Vector3(sin(hero.heading), 0, cos(hero.heading))
-	var arc := float(_move.get("arc", 120))
-	var in_arc := arc >= 360.0 or fwd.dot(to.normalized()) > cos(deg_to_rad(arc / 2.0))
-	if to.length() > combat.reach(_move) or not in_arc:
+	if not _in_swing(dummy, _move):
 		return
 	var r := _land_hit(dummy)
 	_damage_dummy(r)
+
+
+## Is `t` close enough and far enough in front for this swing to land on him right now?
+func _in_swing(t: Character3D, m: Dictionary) -> bool:
+	var to := t.global_position - hero.global_position
+	to.y = 0.0
+	var fwd := Vector3(sin(hero.heading), 0, cos(hero.heading))
+	var arc := float(m.get("arc", 120))
+	return to.length() <= combat.reach(m) and (arc >= 360.0 or fwd.dot(to.normalized()) > cos(deg_to_rad(arc / 2.0)))
+
+
+## Who this swing would hit if it landed now: the same order and the same test as _check_hit(). Looks only.
+func _victim(m: Dictionary) -> Character3D:
+	return dummy if not dummy.dead and _in_swing(dummy, m) else null
+
+
+## A punch goes down only to the one it will really land on. That can change while he winds up: someone
+## steps in first, or the one he's after goes down or gets up. (Codex review of babe9f4: aimed at the
+## nearest, it knelt over a floored minion while Vesper, standing, took the damage.)
+func _re_aim() -> void:
+	if _move.is_empty() or _landed or _move_age >= float(_move.get("hit_at", 0.0)):
+		return
+	var v := _victim(_move)
+	if v != null:
+		hero.re_aim(_move.action, v)
 
 
 ## The dummy (or a boss using it) takes a landed hit. The Pews keeps its boss rules in sync.
@@ -396,9 +417,10 @@ func _is_boss(target: Character3D) -> bool:
 	return target == dummy
 
 
-## Sparks fly where the fist meets someone on the floor (a kick or a spin has no spot: his chest).
+## Sparks fly where the fist meets someone on the floor (a heavy, or a punch that was after someone else,
+## has no spot on him: his chest).
 func _floor_spot(target: Character3D) -> Vector3:
-	return hero.low_reach.spot if hero.low_reach.weight() > 0.0 else target.chest()
+	return hero.low_reach.spot if hero.low_reach.is_on(target) else target.chest()
 
 
 func _land_hit(target: Character3D) -> Dictionary:
@@ -700,7 +722,8 @@ func _begin(m: Dictionary, target: Character3D = null) -> void:
 	_move = m
 	_landed = false
 	_move_age = 0.0
-	hero.act(m.action, float(m.get("hit_at", -1.0)), target)
+	var v := _victim(m)
+	hero.act(m.action, float(m.get("hit_at", -1.0)), v if v != null else target)
 
 
 func _face(to: Vector3) -> void:

@@ -37,6 +37,13 @@ was. Moves are fitted to those numbers, not the other way round.
     fist onto him. Same action, clock, reach, damage and hit frame: only the clip differs (`LOW`,
     `FLOORED` in character3d.gd). Sparks start on him, and a light hit no longer stands him up mid
     get-up; the rules still count the flinch.
+    *Who it's for* (Codex review of babe9f4): `_victim()` asks the same question in the same order as
+    `_check_hit()` (boss, then minions), so he kneels only over the one who takes the damage, and
+    `_re_aim()` asks again every frame of the wind-up. A new arena that changes who a swing hits must
+    change `_victim()` with it. Any called-off punch lets go of the body (`LowReach.let_go`).
+    *What it does to the rules:* nothing, but for the flinch: with that one line off, ten full-run seeds
+    matched #53 on every event and all damage. With it on, the first difference is half a millimetre in how
+    far a boss slides when he's thrown down while getting up; the bot's runs drift apart from there.
     Before and after: `docs/renders/low_strikes.gif`. Weapon swings, heavies and specials keep their clip.
 
 **Proof it's as hard as before.** The same scripted inputs in the old and new code: 18 cases, every hit

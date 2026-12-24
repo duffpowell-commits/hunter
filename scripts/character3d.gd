@@ -60,6 +60,7 @@ const CONTACT := {
 ## The same strike at someone on the floor: [clip, hand]. Same action, same clock, same hit; it only looks
 ## different. Before, his fist went over a floored enemy at head height (Vig's play of build 146).
 const LOW := {"Punch_Jab": ["cain/LowJab", "l"], "Punch_Cross": ["cain/LowCross", "r"], "cain/Hook": ["cain/LowHook", "r"]}
+const RE_AIM := 0.05                    # the last moment a wind-up may change between high and low (s)
 const FLOORED := [0.17, 1.25]           # seconds into a knockback between which he's down (get-up included)
 const WIND_UP := [0.6, 1.9]             # slowest and fastest a wind-up may play
 const LEAD := 0.4                       # an enemy's swing starts this long before its hit (s)
@@ -140,6 +141,7 @@ var dash_t := 0.0                       # seconds of dash left; it wins over the
 var guard := false                      # true = fists up when standing still (the arena sets it in a fight)
 var pose_blend: PoseBlend
 var low_reach: LowReach
+var _low := ""                          # the action playing as its kneeling twin ("" = none)
 var _down_t := -1.0                    # seconds since he was thrown off his feet; -1 = standing
 var _acting := {}                       # action -> seconds it still counts (RULE_TIME or its clip's length)
 var _swing := {}                        # {"what", "t", "contact"} while a timed wind-up plays
@@ -732,6 +734,9 @@ func _drop_shot(what: String, ease_out := -1.0) -> void:
 		return
 	if _swing.get("what", "") == what:
 		_swing = {}
+	if _low == what:                           # a called-off punch lets go of him
+		_low = ""
+		low_reach.let_go()
 	var showing := _shot_on(what)
 	tree.set("parameters/shot_%s/request" % what, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 	if showing:
@@ -743,6 +748,8 @@ func _clear_actions() -> void:
 	_led = ""
 	_acting.clear()
 	_buffer.clear()
+	low_reach.stop()                           # nobody steps it once he's dead: no fade to wait for
+	_low = ""
 	_down_t = -1.0
 	dash_t = 0.0
 	for a in actions:
@@ -787,11 +794,18 @@ func _fire(what: String, hit_in := -1.0, floored: CharacterBody3D = null) -> voi
 		_down_t = 0.0
 	elif what != "getup":
 		_down_t = -1.0
-	var clip: String = actions[what]
 	_acting[what] = _action_length(what)
-	low_reach.stop()
+	_show(what, hit_in, floored)
+
+
+## The picture half of _fire(): which clip, from where and how fast. No rule reads any of it.
+func _show(what: String, hit_in: float, floored: CharacterBody3D) -> void:
+	var clip: String = actions[what]
+	low_reach.let_go()
+	_low = ""
 	if floored != null and LOW.has(clip):
 		low_reach.start(floored, LOW[clip][1], hit_in)
+		_low = what
 		clip = LOW[clip][0]
 	var length := anim.get_animation(clip).length if anim.has_animation(clip) else 0.0
 	var from := 0.0
@@ -811,6 +825,20 @@ func _fire(what: String, hit_in := -1.0, floored: CharacterBody3D = null) -> voi
 	tree.set("parameters/rate_%s/scale" % what, rate)
 	tree.set("parameters/shot_%s/request" % what, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	_blend_req = maxf(_blend_req, move_blend)
+
+
+## The swing under way will land on `at`: change between the usual punch and the kneeling one if it has to,
+## arriving on the same tick. Too late to change in the last RE_AIM seconds.
+func re_aim(what: String, at: CharacterBody3D) -> void:
+	if not LOW.has(actions.get(what, "")) or _swing.get("what", "") != what or not is_acting(what):
+		return
+	var left := float(_swing.contact) - float(_swing.t)
+	var down: bool = at.floored_in(left)
+	if down != (_low == what):
+		if left >= RE_AIM:
+			_show(what, left, at if down else null)
+	elif down and not low_reach.is_on(at):
+		low_reach.turn_to(at)
 
 
 ## Runs the clocks before the tree moves on: how long actions count, wind-ups, the get-up, the lunge.
@@ -924,7 +952,6 @@ func die(impulse := Vector3.ZERO) -> void:
 		foot_ik.active = false
 		twist.active = false
 		pose_blend.active = false
-		low_reach.stop()
 		if look != null:
 			look.active = false
 		tree.active = false
