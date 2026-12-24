@@ -1346,6 +1346,7 @@ func test_pews_dead_minions_stay_dead_and_vesper_is_tinted() -> void:
 	await process_frame
 	b.restore_state(state)
 	check(b._foes[0].dead and not b._foes[1].dead, "CONTINUE keeps the Zealot dead and the Choir alive")
+	check(not b._foes[0].bar.visible and b._foes[1].bar.visible, "a body has no HP bar over it after CONTINUE")
 	var old: Dictionary = state.duplicate()
 	old.erase("dead_foes")
 	old.erase("dead_foe_ix")              # M6 added the index list; a v3 save has neither

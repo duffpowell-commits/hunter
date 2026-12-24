@@ -713,6 +713,7 @@ func restore_state(state: Dictionary) -> void:
 		if dead_ix.has(i) if state.has("dead_foe_ix") else dead_foes.has(_foes[i].kind):
 			_foes[i].dead = true
 			_foes[i].warn.visible = false
+			set_hp_bar(_foes[i].get("bar"), 0.0)
 			_foes[i].actor.die(Vector3.ZERO)
 	if rules.plates_collected > 0 and has_node("CollectionPlate"):
 		get_node("CollectionPlate").queue_free()
