@@ -95,6 +95,7 @@ func _run() -> void:
 	var vp_h: int = ProjectSettings.get_setting("display/window/size/viewport_height")
 	_check(_has_label("THE DEVIL YOU OWE") and vp_w == 1280 and vp_h == 720,
 		"HUNTER PASS (title shows THE DEVIL YOU OWE, base canvas %dx%d)" % [vp_w, vp_h])
+	await _damaged_profile_check(title_scene)
 	await _click("NEW GAME")
 	# Why (Nov 24 review): Game loads in the background with the title still current; that counts as play.
 	var upd: Node = get_node("/root/Updater")
@@ -1969,6 +1970,32 @@ func _tune_checks(ct: Node) -> void:
 	_check(moved and kept and shared and all_kinds and dm.tune_panel == null
 		and is_equal_approx(ct.hero.max_speed, was) and Tune.saved("character3d", "max_speed") == null,
 		"TUNE PASS (live sliders for hero, camera, feel; saved, shared, reset)")
+
+
+## A damaged profile, by real taps: LATER keeps it, PROGRESS FILE brings the card back, START FRESH twice sets it aside.
+func _damaged_profile_check(title: Node) -> void:
+	var prof: Node = get_node("/root/Profile")
+	var was: String = prof.path
+	prof.path = "user://autoplay_damaged.json"
+	var f := FileAccess.open(prof.path, FileAccess.WRITE)
+	f.store_string("{cut off")
+	f.close()
+	prof.load_profile()
+	title.ProfileSheet.open(title, title._build)
+	title._build()
+	await get_tree().process_frame
+	await _shot("progress_wont_open")
+	await _click("LATER")
+	var kept: bool = not prof.save() and FileAccess.get_file_as_string(prof.path) == "{cut off"
+	await _click("PROGRESS FILE")
+	await _click("START FRESH")
+	await _click("TAP AGAIN")
+	var aside: bool = FileAccess.get_file_as_string(prof.path + ".damaged") == "{cut off" and prof.save()
+	_check(kept and aside and _find("PROGRESS FILE") == null, "DAMAGED PROGRESS PASS (LATER leaves the file as it is, START FRESH twice sets it aside)")
+	prof.reset()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(prof.path + ".damaged"))
+	prof.path = was
+	prof.load_profile()
 
 
 func _check(ok: bool, line: String) -> void:

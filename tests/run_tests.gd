@@ -4095,6 +4095,90 @@ func test_clear_never_deletes_the_only_copy() -> void:
 	_restore_profile(prof)
 
 
+## Vig's play of build 152: a damaged profile loaded as a blank one, and the next save wrote over it ($10 and eight
+## parts became $5 and none). Its bytes stay as they are until it opens again or the player starts fresh, and an old
+## run's rewards wait.
+func test_a_damaged_profile_is_never_replaced() -> void:
+	var save: Node = root.get_node("Save")
+	var prof := _fresh_profile("test_prof_damaged")
+	save.path = "user://test_damaged.json"
+	save.clear()
+	prof.data.cash = 10
+	prof.data.parts = 8
+	prof.save()
+	var good := FileAccess.get_file_as_string(prof.path)
+	var put := func(to: String, text: String) -> void:
+		var f := FileAccess.open(to, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	var restart := func() -> void:
+		save._owed = {}
+		save._cleared = false
+		prof.load_profile()
+	for damaged: String in [good.left(good.length() / 2), "", "[1, 2]"]:
+		var what := "'%s...'" % damaged.left(6)
+		put.call(prof.path, damaged)
+		put.call(save.path, JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"cash": 5}}))
+		for i in 2:
+			restart.call()
+			check(prof.get("unreadable") == true, what + ": it knows the file won't open")
+			save.read()
+			save.write({"where": "pews", "hp": 60})
+			prof.data.cash = 999
+			check(not prof.save(), what + ": a save over it says no")
+			check(FileAccess.get_file_as_string(prof.path) == damaged, what + ": the file is byte for byte what it was")
+			check(FileAccess.get_file_as_string(save.path).contains("carry"), what + ": the old run still carries its rewards")
+		put.call(prof.path, good)          # it opens again
+		for i in 2:
+			restart.call()
+			save.read()
+		check(int(prof.data.cash) == 15 and int(prof.data.parts) == 8,
+			"%s: everything is back, the old rewards once (cash %d, parts %d)" % [what, int(prof.data.cash), int(prof.data.parts)])
+		save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## The title says so, and START FRESH takes two taps and sets the damaged file aside instead of erasing it.
+func test_title_offers_a_way_past_a_damaged_profile() -> void:
+	var prof := _fresh_profile("test_prof_fresh")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_fresh_run.json"
+	save.clear()
+	for n in ["", "2"]:
+		if FileAccess.file_exists(prof.path + ".damaged" + n):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(prof.path + ".damaged" + n))
+	var button := func(from: Node, starts: String) -> Button:
+		for b: Button in from.find_children("*", "Button", true, false):
+			if b.text.begins_with(starts) and not b.is_queued_for_deletion():
+				return b
+		return null
+	for round_ in ["", "2"]:
+		var f := FileAccess.open(prof.path, FileAccess.WRITE)
+		f.store_string("{cut off" + round_)
+		f.close()
+		prof.load_profile()
+		var t: Control = load("res://scenes/title.tscn").instantiate()
+		root.add_child(t)
+		await process_frame
+		check(button.call(t, "TRY AGAIN") != null, "the card is up by itself")
+		button.call(t, "TRY AGAIN").pressed.emit()
+		check(prof.unreadable, "still damaged, still locked")
+		button.call(t, "START FRESH").pressed.emit()
+		check(prof.unreadable and FileAccess.get_file_as_string(prof.path) == "{cut off" + round_, "one tap changes nothing")
+		button.call(t, "TAP AGAIN").pressed.emit()
+		await process_frame
+		check(not prof.unreadable and prof.save(), "two taps: progress saves again")
+		check(FileAccess.get_file_as_string(prof.path + ".damaged" + round_) == "{cut off" + round_, "the damaged file is kept aside")
+		check(button.call(t, "TRY AGAIN") == null and button.call(t, "PROGRESS FILE") == null, "the card and its button are gone")
+		t.free()
+	check(FileAccess.get_file_as_string(prof.path + ".damaged") == "{cut off", "a second one never replaces the first")
+	for n in ["", "2"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(prof.path + ".damaged" + n))
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
 ## Vig's play of build 137: a brief T-pose on CONTINUE. It was the falling pose, arms out: the hero hadn't touched
 ## the floor yet on his first tick, so every scene opened with him in the air for a moment.
 func test_hero_starts_on_his_feet() -> void:

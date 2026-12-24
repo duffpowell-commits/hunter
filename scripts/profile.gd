@@ -17,6 +17,9 @@ const VERSION := 2
 var path := "user://profile.json"
 var file := SafeFile.new()
 var data: Dictionary = {}
+## The file is there but won't open (Vig, build 152). It may still hold everything the player kept, so nothing
+## writes over it: data is only a stand-in until it opens again or the player picks START FRESH on the title.
+var unreadable := false
 
 signal changed
 
@@ -27,16 +30,22 @@ func _ready() -> void:
 
 func load_profile() -> void:
 	data = LairRules.blank()
+	unreadable = false
 	if not FileAccess.file_exists(path):
 		return
 	var j := JSON.new()
 	if j.parse(FileAccess.get_file_as_string(path)) != OK or typeof(j.data) != TYPE_DICTIONARY:
+		unreadable = true
+		push_warning("%s won't open; leaving it as it is" % path)
 		return
 	data = _migrate(j.data)
 
 
 ## Writes through safe_file.gd, like Save, so a kill or a full phone mid-write can't cost the profile.
 func save() -> bool:
+	if unreadable:
+		changed.emit()
+		return false
 	var d := data.duplicate(true)
 	d["_version"] = VERSION
 	var ok := file.put(path, JSON.stringify(d))
@@ -44,9 +53,26 @@ func save() -> bool:
 	return ok
 
 
+## The player's own choice, never ours: the damaged file is set aside under a name nothing else uses.
+func start_fresh() -> bool:
+	if not unreadable:
+		return true
+	var aside := path + ".damaged"
+	var n := 2
+	while FileAccess.file_exists(aside):
+		aside = "%s.damaged%d" % [path, n]
+		n += 1
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(aside)) != OK:
+		return false
+	unreadable = false
+	data = LairRules.blank()
+	return save()
+
+
 ## Tests and the dev menu only. A player never loses the profile.
 func reset() -> void:
 	data = LairRules.blank()
+	unreadable = false
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	changed.emit()
@@ -55,6 +81,8 @@ func reset() -> void:
 ## Rewards from an old run save (Save v3 "pews" blob). Adds, never replaces, and takes each id once. True only
 ## when they're safely on the phone; false means ask again (they aren't added twice).
 func absorb(carry: Dictionary, carry_id: String) -> bool:
+	if unreadable:
+		return false
 	if carry_id in data.carried:
 		return save()
 	data.carried.append(carry_id)
