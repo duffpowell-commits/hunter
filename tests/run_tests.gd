@@ -614,6 +614,18 @@ func _hurry(on: bool) -> void:
 	Engine.max_fps = 0 if on else ProjectSettings.get_setting("application/run/max_fps", 0)
 
 
+## A real press and release at a canvas point, through the viewport's own input.
+func _tap(at: Vector2) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		root.push_input(e, true)
+	await process_frame
+
+
 ## A hero on a floor, ticked by the engine, for the move tests below.
 func _fighter() -> Character3D:
 	_hurry(true)
@@ -4388,10 +4400,15 @@ func test_hints_give_way_to_the_fight() -> void:
 			var left: float = box._left
 			box._process(0.5)
 			check(box._left == left, "%s: its seconds wait too, so the line can still be read" % box.name)
+			await _tap(box.get_global_rect().get_center())
+			check(is_instance_valid(box) and not box.is_queued_for_deletion(), "a tap where the hidden line is doesn't close it")
+			if not is_instance_valid(box):
+				return
 			m.visible = false
 			g._clear_names()
 			check(box.modulate.a == 1.0, "%s: back once the ! is gone" % box.name)
-	voice.free()
+	await _tap(voice.get_global_rect().get_center())
+	check(not is_instance_valid(voice), "back on screen, a tap closes it as before")
 	g.queue_free()
 	await process_frame
 	save.clear()
