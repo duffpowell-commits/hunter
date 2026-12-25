@@ -1,0 +1,1 @@
+cd /home/user/work/cast; printf '%s\n' "$@" | OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 xargs -P 4 -n 1 sh -c 'timeout 400 python3 cast.py $0 > /tmp/cast_$0.log 2>&1; echo $0 $(tail -1 /tmp/cast_$0.log)'
