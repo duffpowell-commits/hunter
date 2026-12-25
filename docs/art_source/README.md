@@ -17,3 +17,5 @@ Not part of the game and not for merging. They were written against one cloud ma
   - `evi.gd` + `evi.sh`: a throwaway autoload that plays them and prints what covers a warning. Add it to a scratch copy's
     `[autoload]`, never to the game. `evi.sh <ram|voice|eat> <save> <0|1 left-handed>`.
   - `watch.py`: copies the saves out of a full-run bot's folder as it plays. `drive.js`: loads a save into the web build in Chrome.
+- `close_heads/`: the seven boss heads at full detail, about 44,000 triangles each. The faces in `assets/art/faces/` and card 2
+  were shot from these. The game ships the lighter ones in `assets/models/people/`.
