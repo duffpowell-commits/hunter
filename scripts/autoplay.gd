@@ -1322,6 +1322,8 @@ func _movement_checks(ct: Node) -> void:
 	_shot("char_crouch")
 	ct.bot_stick = Vector2.ZERO
 	ct.toggle_crouch()
+	# He hears the stick let go on the next drawn frame. Placed before that, a slow machine walks him off his mark.
+	await _frames(2)
 	# Aim: turn in place, strafe (chest on target, legs sideways), backpedal, head looks at it.
 	_place(hero, Vector3(0, 0.05, 2), 0.0)
 	await _physics(5)
