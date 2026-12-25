@@ -2422,8 +2422,12 @@ func _watch_kill(game: Node, method: String) -> void:
 	var kind: String = k.kind
 	var all: int = k.BEATS[kind].size()
 	var shot: float = {"snap": 1.0, "hush": 1.4, "slam": 2.52, "heart": 2.5}[kind]
-	var until := Time.get_ticks_msec() + 30000
-	while arena.kill_scene != null and Time.get_ticks_msec() < until:
+	var got := -1.0                        # stuck = the scene's own clock stands still. CI draws at a crawl, so a
+	var until := 0                         # whole kill can take it over half a minute (build 184: 32 s and counting)
+	while arena.kill_scene != null and (k.t > got or Time.get_ticks_msec() < until):
+		if k.t > got:
+			got = k.t
+			until = Time.get_ticks_msec() + 30000
 		if shot > 0.0 and k.t >= shot:
 			shot = -1.0
 			_shot("kill_" + kind)
