@@ -1,0 +1,27 @@
+{
+  "_why": "M8 (Dec 16, 2026): the ending card after COLLECT at Price & Partners, chosen by corruption band (Duff's approved default, docs/FULL_GAME_SCOPE.md call 6). One card each for the thin run; each ending's own final scene, and the hidden Furfur ending, are M12. Writing is placeholder, to be reviewed by Torque or Blitzo and signed off by Duff. Credits name no AI tools (Duff's call for the studio's games).",
+  "endings": [
+    {"id": "paid_in_full", "max_corruption": 33, "title": "PAID IN FULL",
+     "cards": [["The contract has a clause for this.", "It was always there. He counted on you never reading."],
+               ["Price is always paid.", "This time, by him."],
+               ["Ruth Vantre walks out of the building.", "The voices go quiet, one by one. You can hear your own."]]},
+    {"id": "new_partner", "max_corruption": 66, "title": "NEW PARTNER",
+     "cards": [["The chair is still warm.", "The name on the door comes off easier than you thought."],
+               ["Your mother is free.", "She looks at you the way she used to look at him."],
+               ["There are other names in the files.", "They all owe someone. Now they owe you."]]},
+    {"id": "the_devil_you_owe", "max_corruption": 100, "title": "THE DEVIL YOU OWE",
+     "cards": [["You took everything he had.", "You took too much to give any of it back."],
+               ["Her contract needs a holder.", "It has one."],
+               ["She doesn't ask what you've become.", "She already knows what she owes."]]}
+  ],
+  "credits": [
+    ["THE DEVIL YOU OWE", ""],
+    ["A 3 Eyed Fox Studios game", ""],
+    ["Created and directed by", "Duff Powell"],
+    ["Animation library", "Universal Animation Library by Quaternius (CC0)"],
+    ["Vig the fox", "Model: PixelMannen (CC0). Rig and animation: tomkranis (CC-BY 4.0)."],
+    ["Sound", "See Settings > Credits for the full list."],
+    ["Made with", "Godot Engine"],
+    ["Thank you for playing.", "Price is always paid."]
+  ]
+}

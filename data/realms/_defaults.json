@@ -1,0 +1,14 @@
+{
+  "_why": "M6 (Dec 16): what every data-built realm starts from; data/realms/<id>.json overrides any key (deep merge in realm_arena.gd). Numbers copied from the Pews so a new realm plays like the tested one until it is tuned.",
+  "stalking": {"study_radius": 6.0, "view_cone_degrees": 60.0, "study_per_second": 8.0, "sneak_multiplier": 2.0, "sight_radius": 5.0, "ambush_range": 3.0},
+  "field": {"interact_radius": 1.5, "prefight_target_range": 3.2, "hero_spawn": [0.0, 0.0, 6.0], "camera_distance": 7.5, "loot_at": {}},
+  "world": {"size": 9.0, "background": "15121a", "ambient": "5b5670", "ambient_energy": 0.7, "floor": "3a383d", "wall": "1c1a1e", "accent": "b01818", "boxes": [], "cracks": 6},
+  "boss": {"spawn": [0.0, 0.0, -5.0], "tint": "8b718f", "first_cooldown": 1.5, "min_telegraph": 0.5, "turn_speed": 2.5, "walk_speed": 0.45, "keep_distance": 2.2, "phase2_cooldown_scale": 0.75, "moves": {}, "move_order": []},
+  "minions": {"attack_cooldown": 2.4, "attack_windup": 0.55, "first_attack_delay": 1.2, "attack_range": 1.9, "hit_range": 2.1, "chase_min": 1.4, "chase_max": 5.0, "chase_speed": 0.7, "steer_probe": 0.8, "steer_margin": 0.35, "aggro_radius": 3.2, "sneak_aggro_scale": 0.35, "choir_buff_radius": 0.0, "choir_bonus_damage": 0},
+  "foes": [],
+  "loot": [],
+  "hazards": [],
+  "finishers": {"clean": {"corruption": 5, "parts": 6, "trophy": true, "extra_special_slots": 0}, "brutal": {"corruption": 15, "parts": 2, "trophy": false, "extra_special_slots": 1}},
+  "voice": {"eat_corruption": 10},
+  "heat": {"scavenge": 2, "body": 3}
+}

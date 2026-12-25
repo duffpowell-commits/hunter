@@ -15,7 +15,7 @@ implementation list below. To keep characters portable:
   they can be copied to another engine.
 - A move with no clip doesn't exist yet. Placeholder = the mannequin doing the real clip.
 
-## What "full range" means today (Godot 4.7, Compatibility renderer, phones)
+## What "full range" means today (Godot 4.8, Compatibility renderer, phones)
 | Area | Built in | How |
 |---|---|---|
 | Locomotion | idle, walk, jog, sprint, any direction | BlendSpace1D by real ground speed; stick length = speed |
@@ -54,7 +54,11 @@ Interact, PickUp_Table, Push, Sitting_*, Swim_Idle, Swim_Fwd, Pistol_*, Spell_Si
 UAL2 (in code as `ual2/<name>`): ClimbUp_1m, Hit_Knockback, Melee_Hook, Slide_*, NinjaJump_*,
 Sword_Regular_A/B/C + combos, Sword_Block, Sword_Dash, Shield_*, OverhandThrow, Walk_Carry,
 Zombie_*, Farm_*, Chest_Open, Consume, LayToIdle...
-**Not in the free packs:** a kick and side-step strafe clips. Strafe works via the body split
+KayKit (in code as `kaykit/<name>`, Dec 17, 2026; retargeted once from Rig_Medium by
+`tools/retarget_kaykit.gd`, receipts in docs/ANIMATION_RECEIPTS.md): Melee_Unarmed_Attack_Kick,
+Melee_Block*, Dodge_Left/Right/Forward/Backward, Running_Strafe_*, Sneaking, Crouching, Hit_A/B,
+Death_A/B, Ranged_Magic_*, Melee_1H/2H_Attack_*, Idle_A/B... (76 clips).
+**Not in the UAL packs:** a kick and side-step strafe clips (KayKit now has both, see above). Strafe works via the body split
 above; a game that wants dedicated strafe/kick clips adds a pack on the same skeleton and lists it
 in `assets/models/SOURCES.md`.
 

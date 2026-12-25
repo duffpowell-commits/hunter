@@ -10,10 +10,12 @@ extends Node
 
 var shots := ""
 var clip := ""                          # --clip=DIR: save a gameplay clip's frames there
+const EndingRules = preload("res://scripts/ending_rules.gd")
 const GameData = preload("res://scripts/game_data.gd")
+const UI_ = preload("res://scripts/ui.gd")
 const LairRules = preload("res://scripts/lair_rules.gd")
 const FurfurRules = preload("res://scripts/furfur_rules.gd")
-const CLIP_SECS := 15.0                 # vertical 9:16 (the game is portrait), sized for Shorts/Reels/TikTok
+const CLIP_SECS := 15.0                 # wide 16:9, the way the game is held
 var failed := false
 var training_arena := false
 var _start_ms := 0                      # when game code first runs (engine/driver start-up excluded)
@@ -33,7 +35,7 @@ func _ready() -> void:
 			clip = a.trim_prefix("--clip=")
 	if shots != "":
 		DirAccess.make_dir_recursive_absolute(shots)
-	get_tree().create_timer(420.0).timeout.connect(func(): _fail("timeout"))
+	get_tree().create_timer(600.0).timeout.connect(func(): _fail("timeout"))
 	_run.call_deferred()
 
 
@@ -88,11 +90,13 @@ func _run() -> void:
 	_check(_has_label(preload("res://scripts/settings_sheet.gd").FOX_CREDIT), "FOX CREDITS PASS (the CC-BY fox credit is on the CREDITS sheet)")
 	await _click("DONE")
 	await _click("DONE")
-	# Verify the approved title and portrait canvas.
+	# Verify the approved title and the wide canvas (Dec 22 2026; it was 720x1280).
 	var vp_w: int = ProjectSettings.get_setting("display/window/size/viewport_width")
 	var vp_h: int = ProjectSettings.get_setting("display/window/size/viewport_height")
-	_check(_has_label("THE DEVIL YOU OWE") and vp_w == 720 and vp_h == 1280,
+	_check(_has_label("THE DEVIL YOU OWE") and vp_w == 1280 and vp_h == 720,
 		"HUNTER PASS (title shows THE DEVIL YOU OWE, base canvas %dx%d)" % [vp_w, vp_h])
+	await _damaged_profile_check(title_scene)
+	await _first_frame_check()
 	await _click("NEW GAME")
 	# Why (Nov 24 review): Game loads in the background with the title still current; that counts as play.
 	var upd: Node = get_node("/root/Updater")
@@ -153,8 +157,17 @@ func _run() -> void:
 	await _click("SETTINGS")
 	await _frames(10)
 	_shot("settings")
+	await _wide_checks()
+	var before := get_tree().root.find_child("text_size", true, false) as Control
+	(get_tree().root.find_child("List", true, false) as ScrollContainer).ensure_control_visible(before)
+	await _frames(3)
+	var row_y := before.global_position.y
 	await _click("TEXT SIZE")
-	await _frames(5)
+	await _frames(8)
+	var row := get_tree().root.find_child("text_size", true, false) as Control
+	var kept := get_tree().root.find_child("List", true, false) as ScrollContainer
+	_check(absf(row.global_position.y - row_y) < 40.0 and kept.get_global_rect().grow(1).encloses(row.get_global_rect()),
+		"PLACE PASS (bigger text rebuilt the settings; the row you tapped moved %d and is still there to tap)" % (row.global_position.y - row_y))
 	await _click("COLORBLIND")
 	await _click("LEFT-HANDED")
 	await _frames(10)
@@ -207,6 +220,8 @@ func _run() -> void:
 	await _frames(5)
 	_check(_find("CONTINUE") == null, "FLOW PASS (back at title, no stale CONTINUE)")
 
+	await _sheet_touch_checks()
+
 	# Bug report sheet carries the build line.
 	await _click("REPORT A BUG")
 	await _frames(10)
@@ -234,6 +249,7 @@ func _run() -> void:
 		await _record_clip(get_tree().current_scene)
 	await _pews_checks()
 	await _casino_checks()
+	await _realm_checks()
 
 	if not failed:
 		print("AUTOPLAY PASS")
@@ -268,7 +284,7 @@ func _pews_checks() -> void:
 	await _shot("pews_first_prompt")
 	var pick_r: Rect2 = game.pick_btn.get_global_rect()
 	var pad_r: Rect2 = game.pad.get_global_rect()
-	var ring := pad_r.position + pad_r.size * Vector2(0.5, 0.62)
+	var ring: Vector2 = pad_r.position + game.pad.home()
 	_check(not pick_r.grow(80).has_point(ring) and not pick_r.has_point(pad_r.get_center()),
 		"PAD CLEAR PASS (the context button sits clear of the attack ring)")
 	_place(arena.hero, Vector3(0, 0.05, -2.3), PI)
@@ -424,7 +440,7 @@ func _pews_checks() -> void:
 	_place(arena.hero, arena.get_node("stained_glass").position + Vector3.UP * 0.05, PI)
 	arena.rig.snap()
 	await _frames(3)
-	await _click("SCAVENGE")
+	await _hold("HOLD: SCAVENGE")
 	_check(arena.rules.cash > 0 and arena.rules.heat > 0 and arena.rules.inventory.has("stained_glass"),
 		"PEWS SCAVENGE PASS (field buttons collect the plate and realm loot)")
 	await _frames(2)
@@ -761,7 +777,7 @@ func _brutal_and_raid_checks() -> void:
 	await _click("COLLECT PLATE")
 	_place(arena.hero, arena.get_node("candle").position + Vector3.UP * 0.05, PI)
 	await _frames(3)
-	await _click("SCAVENGE")
+	await _hold("HOLD: SCAVENGE")
 	await _frames(2)
 	await _click("FINISH")
 	await _click("BRUTAL")
@@ -1283,7 +1299,7 @@ func _mouse(p: Vector2, down: Variant) -> void:
 
 
 func _pad_point(game: Node) -> Vector2:
-	return game.pad.get_global_rect().get_center()
+	return game.pad.global_position + game.pad.home()       # the strike ring, where the thumb rests
 
 
 ## Hero 1 m in front of the dummy, facing it; camera cut.
@@ -1418,8 +1434,8 @@ func _arena_checks(game: Node) -> void:
 	var dodged0: int = a.dodged
 	# Nov 26 free-flow pass: DODGE is its own button; a double-tap on the pad is two strikes.
 	var dodge_r: Rect2 = game.dodge_btn.get_global_rect()
-	_check(game.dodge_btn.visible and not dodge_r.grow(70).has_point(pp + Vector2(0, game.pad.size.y * 0.12)),
-		"DODGE BUTTON PASS (DODGE sits under the strike ring, clear of it)")
+	_check(game.dodge_btn.visible and not dodge_r.grow(70).has_point(game.pad.global_position + game.pad.home()),
+		"DODGE BUTTON PASS (DODGE sits beside the strike ring, clear of it)")
 	a.dodge_iframes = 0.5
 	a.enemy_telegraph = 1.0
 	a.enemy_attack_every = 0.2
@@ -1498,8 +1514,59 @@ func _arena_checks(game: Node) -> void:
 		await _frames(2)
 	_check(tele_seen and a.hero_hits_taken > hits_before_enemy and a.hp < hp1, "ENEMY PASS (red ! telegraph, then the swing took %d HP)" % (hp1 - a.hp))
 	await _freeflow_checks(game)
+	await _combat_set_checks(a)
 	a.enemy_attack_every = float(a.enemy.attack_every)
 	a._enemy_t = a.enemy_attack_every
+
+
+## Dec 17 animation pass: every clip in data/anim_combat_set.json (UAL 1, UAL 2, retargeted
+## KayKit) plays on the live hero's rig in the real arena, rendered frames and all, then the hero's
+## own AnimationTree takes over again.
+func _combat_set_checks(a: Node) -> void:
+	var hero: Node = a.hero
+	var ap: AnimationPlayer = hero.anim
+	var sk: Skeleton3D = hero.skeleton
+	var data := GameData.load_json("anim_combat_set")
+	data.erase("_why")
+	var played := 0
+	var missing: Array = []
+	var kaykit := 0
+	hero.tree.active = false
+	hero.set_physics_process(false)        # its tick advances the tree and steers; hold it still
+	for role in data:
+		for clip in data[role]:
+			if not ap.has_animation(clip):
+				missing.append(clip)
+				continue
+			ap.play(clip)
+			ap.seek(0.0, true)
+			await _frames(1)
+			var p0 := _pose(sk)
+			ap.seek(ap.get_animation(clip).length * 0.5, true)
+			await _frames(1)
+			var turn := 0.0
+			var p1 := _pose(sk)
+			for b in p0.size():
+				turn += p0[b].angle_to(p1[b])
+			if turn > 0.05 or role == "idle":
+				played += 1
+				kaykit += 1 if str(clip).begins_with("kaykit/") else 0
+			else:
+				missing.append(clip + " (still)")
+	ap.stop()
+	hero.set_physics_process(true)
+	hero.tree.active = true
+	await _frames(5)
+	_check(missing.is_empty() and kaykit >= 10 and data.size() == 10,
+		"ANIM COMBAT SET PASS (%d clips in %d roles on the hero, %d retargeted KayKit)%s" % [played, data.size(), kaykit,
+		"" if missing.is_empty() else " missing " + str(missing)])
+
+
+func _pose(sk: Skeleton3D) -> Array[Quaternion]:
+	var out: Array[Quaternion] = []
+	for b in sk.get_bone_count():
+		out.append(sk.get_bone_pose_rotation(b))
+	return out
 
 
 ## Nov 26 free-flow pass, with real taps: a strike lunges 4 m, COUNTER on the "!" cancels the
@@ -1533,13 +1600,13 @@ func _freeflow_checks(game: Node) -> void:
 	a._enemy_t = 0.05
 	a.enemy_attack_every = 0.05
 	var by := Time.get_ticks_msec() + 4000
-	while _find("> COUNTER") == null and Time.get_ticks_msec() < by:
+	while _find("COUNTER\n") == null and Time.get_ticks_msec() < by:
 		await get_tree().process_frame
-	var lit := _find("> COUNTER") != null
+	var lit := _find("COUNTER\n") != null
 	await _shot("freeflow_counter_ready")
 	var hp0: int = a.hp
 	var counters0: int = a.counters
-	await _click("> COUNTER")
+	await _click("COUNTER\n")
 	a.enemy_attack_every = 999.0
 	a._enemy_t = 999.0
 	by = Time.get_ticks_msec() + 2000
@@ -1770,7 +1837,7 @@ func _standards_checks(ct: Node, coach_was: bool) -> void:
 	# Controls legend: hidden for touch players, shows on the first key/pad press, follows remaps,
 	# and the Settings toggle hides it.
 	var lg: PanelContainer = preload("res://scripts/controls_legend.gd").make(["jump", "pause"])
-	lg.top = 420                              # below the scene's own legend
+	lg.top = 225                              # below the scene's own legend
 	ct.ui.add_child(lg)
 	await _frames(2)
 	var hidden_touch := not lg.visible
@@ -1818,7 +1885,7 @@ func _standards_checks(ct: Node, coach_was: bool) -> void:
 	_check(not tel.allowed() and tel.events().size() > 0, "TELEMETRY PASS (%d events kept on the phone, nothing sent)" % tel.events().size())
 
 
-# ---------------------------------------------------------------- 15 s gameplay clip (vertical)
+# ---------------------------------------------------------------- 15 s gameplay clip (wide)
 
 ## Plays a 15 s scripted fight (run, jump, punch combo, dodge, knockback) and saves every drawn
 ## frame as JPG in `clip` + fps.txt (frames / real seconds). tools/autoplay.sh turns it into
@@ -1906,6 +1973,100 @@ func _tune_checks(ct: Node) -> void:
 		"TUNE PASS (live sliders for hero, camera, feel; saved, shared, reset)")
 
 
+## CONTINUE's very first drawn frame is the settled one (Vig, build 155): the camera is on Cain where the save left him,
+## and nobody's mesh is still in its rest pose, arms out. At rest every bone the renderer holds is an identity.
+func _first_frame_check() -> void:
+	var save: Node = get_node("/root/Save")
+	var was: String = save.path
+	var trained := training_arena
+	training_arena = false
+	save.path = "user://autoplay_first.json"
+	save.write({"where": "pews", "hp": 84, "realm": {"hero_at": [0.0, 0.0, -5.4], "studied": 19.7}})
+	get_node("/root/Loader").go("res://scenes/game.tscn")
+	while get_tree().current_scene == null or get_tree().current_scene.name != "Game":
+		await RenderingServer.frame_pre_draw
+	var game: Node = get_tree().current_scene
+	var stiff := []
+	for who: Node in get_tree().get_nodes_in_group("characters") + [game.arena.fox]:
+		if _at_rest(who):
+			stiff.append(str(who.name))
+	var cam: Camera3D = game.arena.rig.cam
+	var first := cam.global_position
+	var at := cam.unproject_position(game.arena.hero.global_position) / get_viewport().get_visible_rect().size
+	var plate: bool = game.pick_btn.visible
+	var fox: Node3D = game.arena.fox
+	var fox_far: float = fox.global_position.distance_to(game.arena.hero.global_position)
+	var fox_on := cam.unproject_position(fox.global_position) / get_viewport().get_visible_rect().size
+	await RenderingServer.frame_post_draw
+	var ember := _ember_share(get_viewport().get_texture().get_image(), fox_on)
+	await _shot("continue_first_frame")
+	await _frames(20)
+	var moved: float = cam.global_position.distance_to(first)
+	_check(stiff.is_empty() and moved < 0.5 and at.x > 0.3 and at.x < 0.7 and at.y > 0.3 and at.y < 0.8 and not plate and fox_far < 2.0 and ember < 0.02,
+		"FIRST FRAME PASS (CONTINUE opens on Cain, everyone posed; the camera then moves %.2f m; stiff: %s; the fox is %.1f m off, orange %.1f%%)" % [moved, stiff, fox_far, ember * 100.0])
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+	await _wait_scene("Title")
+	await _frames(5)
+	save.clear()
+	save.path = was
+	training_arena = trained
+	get_tree().current_scene._build()
+	await _frames(3)
+
+
+## How much of the picture around a point is the rim light's flat orange. The fox once lit up whole.
+func _ember_share(im: Image, on: Vector2) -> float:
+	var half := im.get_height() / 7
+	var mid := Vector2i(on * Vector2(im.get_size()))
+	var hit := 0
+	var seen := 0
+	for y in range(maxi(mid.y - half, 0), mini(mid.y + half, im.get_height()), 2):
+		for x in range(maxi(mid.x - half, 0), mini(mid.x + half, im.get_width()), 2):
+			var c := im.get_pixel(x, y)
+			seen += 1
+			if c.r > 0.85 and c.g > 0.4 and c.g < 0.8 and c.b < 0.35:
+				hit += 1
+	return float(hit) / maxf(seen, 1.0)
+
+
+func _at_rest(who: Node) -> bool:
+	for m: MeshInstance3D in who.find_children("*", "MeshInstance3D", true, false):
+		var ref := m.get_skin_reference()
+		if ref == null:
+			continue
+		for i in RenderingServer.skeleton_get_bone_count(ref.get_skeleton()):
+			if not RenderingServer.skeleton_bone_get_transform(ref.get_skeleton(), i).is_equal_approx(Transform3D.IDENTITY):
+				return false
+	return true     # nothing drawn from bones at all is no better
+
+
+## A damaged profile, by real taps: LATER keeps it, PROGRESS FILE brings the card back, START FRESH twice sets it aside.
+func _damaged_profile_check(title: Node) -> void:
+	var prof: Node = get_node("/root/Profile")
+	var was: String = prof.path
+	prof.path = "user://autoplay_damaged.json"
+	var f := FileAccess.open(prof.path, FileAccess.WRITE)
+	f.store_string("{cut off")
+	f.close()
+	prof.load_profile()
+	title.ProfileSheet.open(title, title._build)
+	title._build()
+	await get_tree().process_frame
+	await _shot("progress_wont_open")
+	await _click("LATER")
+	var kept: bool = not prof.save() and FileAccess.get_file_as_string(prof.path) == "{cut off"
+	await _click("PROGRESS FILE")
+	await _click("START FRESH")
+	await _shot("start_fresh_sure")
+	await _click("TAP AGAIN")
+	var aside: bool = FileAccess.get_file_as_string(prof.path + ".damaged") == "{cut off" and prof.save()
+	_check(kept and aside and _find("PROGRESS FILE") == null, "DAMAGED PROGRESS PASS (LATER leaves the file as it is, START FRESH twice sets it aside)")
+	prof.reset()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(prof.path + ".damaged"))
+	prof.path = was
+	prof.load_profile()
+
+
 func _check(ok: bool, line: String) -> void:
 	if ok:
 		print(line)
@@ -1941,6 +2102,147 @@ func _shot(name: String) -> void:
 	get_viewport().get_texture().get_image().save_png(shots.path_join("flow_%s.png" % name))
 
 
+# ---------------------------------------------------------------- widescreen (Duff, Dec 22 2026)
+
+## The project opens sideways, the canvas is wide, and a thumb can scroll a list that a wide screen
+## is too short for: a real finger drag that starts ON a button moves the list and presses nothing.
+func _wide_checks() -> void:
+	var size := get_viewport().get_visible_rect().size
+	var turned: int = ProjectSettings.get_setting("display/window/handheld/orientation", 0)
+	if FileAccess.get_file_as_string("res://GAME_ORIENTATION").strip_edges().to_lower().begins_with("upright"):
+		_check(turned in [DisplayServer.SCREEN_PORTRAIT, DisplayServer.SCREEN_SENSOR_PORTRAIT] and size.y > size.x,
+			"UPRIGHT PASS (on record in GAME_ORIENTATION, canvas %dx%d)" % [size.x, size.y])
+	else:
+		_check(turned == DisplayServer.SCREEN_SENSOR_LANDSCAPE and size.x > size.y,
+			"WIDE PASS (sensor landscape, canvas %dx%d)" % [size.x, size.y])
+	var list := get_tree().root.find_child("List", true, false) as ScrollContainer
+	var b := get_tree().root.find_child("vibration", true, false) as Button
+	if list == null or b == null:
+		_check(false, "THUMB SCROLL PASS (no settings list on screen)")
+		return
+	list.ensure_control_visible(b)
+	await _frames(3)
+	var was: String = b.text
+	var from := list.scroll_vertical
+	Input.emulate_touch_from_mouse = true      # only so Godot counts this computer as having a touchscreen
+	await _drag(b.get_global_rect().get_center(), Vector2(0, -120))
+	Input.emulate_touch_from_mouse = false
+	await _frames(5)
+	_check(list.scroll_vertical > from + 40 and b.text == was,
+		"THUMB SCROLL PASS (list moved %d, nothing pressed)" % (list.scroll_vertical - from))
+	list.scroll_vertical = 0
+	await _frames(3)
+
+
+## Sheets under a real finger, over the title's live menu: a sheet taller than the screen drags all the way to
+## its last button, no drag presses anything, the last button works, and nothing behind a sheet ever hears a tap.
+## Normal and biggest text, right- and left-handed.
+func _sheet_touch_checks() -> void:
+	var st: Node = get_node("/root/Settings")
+	var keep := [st.get_value("text_size"), st.get_value("left_handed")]
+	var title := get_tree().current_scene
+	var scrolled := false                      # at least one of the four had to scroll, or this proved nothing
+	Input.emulate_touch_from_mouse = true      # only so Godot counts this computer as having a touchscreen
+	for text: int in [1, st.TEXT_SCALES.size() - 1]:
+		for hand: bool in [false, true]:
+			st.set_value("text_size", text)
+			st.set_value("left_handed", hand)
+			await _frames(4)
+			var behind: Array[Button] = []
+			var hits: Array[String] = []         # what got pressed behind the sheet
+			for b: Button in title.find_children("*", "Button", true, false):
+				if b.is_visible_in_tree() and not b.is_queued_for_deletion():
+					behind.append(b)
+					b.pressed.connect(func(): hits.append(b.text))
+			# 1. The tall one: CONTROLS scrolls as a whole (the sheet's own SheetScroll).
+			var box: VBoxContainer = preload("res://scripts/settings_sheet.gd").open_controls(title)
+			await _frames(6)
+			var sheet: Node = box.get_meta("sheet")
+			var scroll := box.get_parent() as ScrollContainer
+			var pressed: Array[String] = []      # what got pressed on it
+			var last: Button = null
+			for b: Button in box.find_children("*", "Button", true, false):
+				b.pressed.connect(func(): pressed.append(b.text))
+				last = b
+			var last_name := last.text
+			var tall := box.size.y > scroll.size.y + 1.0
+			var drags := 0
+			while drags < 15 and scroll.scroll_vertical < int(box.size.y - scroll.size.y) - 1:
+				var from: Control = null
+				for b: Button in box.find_children("*", "Button", true, false):   # start ON a button, low on the sheet
+					if scroll.get_global_rect().has_point(b.get_global_rect().get_center()):
+						from = b
+				await _drag(from.get_global_rect().get_center(), Vector2(0, -150))
+				await _frames(12)                  # let the fling run out
+				drags += 1
+			var reached := scroll.get_global_rect().grow(1).encloses(last.get_global_rect())
+			var quiet := pressed.is_empty()
+			await _touch(last.get_global_rect().get_center())
+			await _frames(3)
+			var closed := not is_instance_valid(sheet) or sheet.is_queued_for_deletion()
+			# 2. A small one that leaves the menu in plain sight: taps on the menu go nowhere, and a press that
+			# slides off its button is a change of mind.
+			var small: VBoxContainer = UI_.sheet(title, 200)
+			var ok := UI_.button("OK")
+			var oks: Array[String] = []
+			ok.pressed.connect(func(): oks.append("OK"))
+			small.add_child(ok)
+			await _frames(4)
+			var in_sight := 0
+			var panel: Rect2 = small.get_parent().get_parent().get_global_rect()
+			for p: Vector2 in behind.map(func(b): return b.get_global_rect().get_center()):
+				if not panel.has_point(p):
+					in_sight += 1
+					await _touch(p)
+			if not hits.is_empty() or not is_instance_valid(ok):
+				_check(false, "SHEET TOUCH PASS (a tap went through a sheet to %s)" % [hits])
+				_fail("sheet lets taps through")       # the menu may have started a game: nothing after this means much
+				return
+			await _drag(ok.get_global_rect().get_center(), Vector2(0, 170))
+			var slid_off := oks.is_empty()
+			await _touch(ok.get_global_rect().get_center())
+			var taps := oks.size()
+			UI_.close_sheet(small)
+			await _frames(3)
+			scrolled = scrolled or drags > 0
+			_check(tall == (drags > 0) and reached and quiet and pressed == ([last_name] as Array[String]) and closed
+				and in_sight > 0 and hits.is_empty() and slid_off and taps == 1 and get_tree().current_scene == title,
+				"SHEET TOUCH PASS (text %s, %s: %d drags to %s, nothing pressed on the way, %d menu buttons behind stayed quiet)" % [
+					st.text_name(), "left-handed" if hand else "right-handed", drags, last_name, in_sight])
+	_check(scrolled, "SHEET SCROLL PASS (a sheet taller than the screen was dragged to its end)")
+	Input.emulate_touch_from_mouse = false
+	st.set_value("text_size", keep[0])
+	st.set_value("left_handed", keep[1])
+	await _frames(4)
+
+
+## A finger tap, and a finger drag, at canvas points.
+func _touch(p: Vector2) -> void:
+	var w := get_viewport().get_final_transform() * p
+	await _finger(w, true)
+	await _finger(w, false)
+
+
+func _drag(p: Vector2, by: Vector2) -> void:
+	var t := get_viewport().get_final_transform()
+	await _finger(t * p, true)
+	for i in 10:
+		var d := InputEventScreenDrag.new()
+		d.position = t * (p + by * (i + 1) / 10.0)
+		d.relative = t.basis_xform(by / 10.0)
+		Input.parse_input_event(d)
+		await _frames(1)
+	await _finger(t * (p + by), false)
+
+
+func _finger(p: Vector2, down: bool) -> void:
+	var t := InputEventScreenTouch.new()
+	t.position = p
+	t.pressed = down
+	Input.parse_input_event(t)
+	await _frames(2)
+
+
 # Why here (Nov 21 review): above `_find`'s doc comment, not between it and `func _find`.
 ## True when a visible Label shows exactly this text (Hunter M0: the title check).
 func _has_label(text: String) -> bool:
@@ -1967,6 +2269,23 @@ func _click(prefix: String) -> void:
 	await _click_node(b)
 
 
+## A real press held on a button until `done` is true (SCAVENGE is a hold since M9).
+func _hold(prefix: String, secs := 4.0) -> void:
+	var b := _find(prefix)
+	if b == null:
+		_fail("no button " + prefix)
+		return
+	var game := get_tree().current_scene
+	var before: int = game.searches
+	var p := b.get_global_rect().get_center()
+	_mouse(p, true)
+	var until := Time.get_ticks_msec() + int(secs * 1000.0)
+	while game.searches == before and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+	_mouse(p, false)
+	await _frames(2)
+
+
 func _click_node(c: Control) -> void:
 	if c == null:
 		_fail("no node")
@@ -1991,6 +2310,151 @@ func _tap_at(p: Vector2) -> void:
 		e.global_position = w
 		Input.parse_input_event(e)
 		await _frames(2)
+
+
+# ---------------------------------------------------------------- M7: realms built from data
+
+## One short visit to each data-built realm (docs/FULL_GAME_SCOPE.md, call 12: CI's autoplay stays a
+## smoke test; the whole game is tools/fullrun.sh). Real taps on the context button and the sheets.
+func _realm_checks() -> void:
+	var profile: Node = get_node("/root/Profile")
+	for id: String in ["quarry", "ballroom", "nursery", "price"]:
+		profile.data.raid_pending = false
+		profile.data.heat = 0
+		for v in ["vesper", "gus", "rook", "ines", "hollis"].slice(0, {"quarry": 2, "ballroom": 2, "nursery": 4, "price": 5}[id]):
+			LairRules.add_voice(profile.data, v)
+		profile.save()
+		get_node("/root/Save").write({"where": id})
+		get_tree().change_scene_to_file("res://scenes/game.tscn")
+		await _frames(4)
+		await _wait_scene("Game")
+		var game := get_tree().current_scene
+		var arena = game.arena
+		await _frames(12)
+		var who: String = arena.boss_short()
+		var up := id.to_upper()
+		_check(game.where == id and arena.rules.config.boss.id == who.to_lower() and arena.fox != null and arena._foes.size() == arena.rules.config.foes.size(),
+			"%s ENTRY PASS (%s, %d minions and Vig, built from data)" % [up, who, arena._foes.size()])
+		await _shot(id + "_entry")
+		get_node("/root/DebugMenu").god_mode = true
+		arena.encounter_started = true
+		arena.rules.engaged = true
+		# Stand in front of the boss so the screenshot shows his silhouette and a minion.
+		_place(arena.hero, arena.dummy.position + Vector3(0.8, 0.05, 2.0), PI)
+		arena._foes[1].actor.position = arena.dummy.position + Vector3(-1.6, 0, 1.6)
+		arena.rig.snap()
+		arena._boss_cd = 0.0
+		var until := Time.get_ticks_msec() + 4000
+		while arena._boss_telegraph <= 0.0 and Time.get_ticks_msec() < until:
+			await get_tree().process_frame
+		_check(arena._boss_telegraph >= 0.5 and arena._warn.visible and arena._warn.text.length() > 2,
+			"%s TELL PASS (%s warns with a shape and a name: %s)" % [up, who, arena._warn.text])
+		await _shot(id + "_tell")
+		if id == "quarry":
+			arena._rock_t = 0.05
+			until = Time.get_ticks_msec() + 3000
+			while arena._rocks.is_empty() and Time.get_ticks_msec() < until:
+				await get_tree().process_frame
+			var marked: bool = arena.get_node_or_null("RockMark") != null
+			await _shot("quarry_rock_mark")
+			until = Time.get_ticks_msec() + 5000
+			while arena.rockfalls < 1 and Time.get_ticks_msec() < until:
+				await get_tree().process_frame
+			_check(marked and arena.rockfalls >= 1, "QUARRY ROCKFALL PASS (the ground is marked, then rock lands)")
+		elif id == "nursery":
+			# Stand still in the fight: drowsiness fills, the HUD warns, and sleep comes at 100.
+			arena._boss_cd = 999.0
+			arena.drowsy = 80.0
+			until = Time.get_ticks_msec() + 5000
+			while arena.asleep <= 0.0 and Time.get_ticks_msec() < until:
+				await get_tree().process_frame
+			await _frames(3)
+			var said: bool = game.profile_label.text.contains("ASLEEP")
+			await _shot("nursery_asleep")
+			_check(arena.sleeps >= 1 and said, "NURSERY LULLABY PASS (standing still puts the hero to sleep; the HUD says ASLEEP)")
+		elif id == "price":
+			# OBJECTION voids a real swipe; a clause read in Furfur's cage gives LOOPHOLE on a real tap.
+			arena._cancel_boss_attack()
+			arena.rules.config.boss.phase_moves = [["objection"], ["objection"], ["objection"]]
+			arena._boss_move_index = 0
+			arena._boss_cd = 0.0
+			until = Time.get_ticks_msec() + 6000
+			while arena.void_time <= 0.0 and Time.get_ticks_msec() < until:
+				await get_tree().process_frame
+			arena._boss_cd = 999.0
+			var voided_before: int = arena.specials_voided
+			await _gus_swipe(game, Vector2.UP)
+			await _frames(6)
+			var voided: bool = arena.specials_voided > voided_before
+			await _shot("price_objection")
+			profile.data.clauses_read = 1
+			arena.void_time = 6.0              # re-armed: a slow runner must not let it lapse before the tap (M8 review)
+			await _frames(4)
+			var offered: bool = game.pick_btn.visible and game.pick_btn.text == "LOOPHOLE"
+			await _click_node(game.pick_btn)
+			await _frames(4)
+			_check(voided and offered and arena.loopholes == 1 and arena.void_time <= 0.0,
+				"PRICE OBJECTION PASS (a real swipe is void; a real tap on LOOPHOLE overrules it)")
+		else:
+			var at: Vector3 = arena._mirrors[0].at
+			_place(arena.hero, at + Vector3(1.3 if at.x < 0 else -1.3, 0.05, 0), PI)
+			arena.rig.snap()
+			arena._foes[0].actor.position = arena.hero.position + Vector3(0, 0, 1.2)
+			await _frames(6)
+			var offered: bool = game.pick_btn.visible and game.pick_btn.text == "SHATTER"
+			await _shot("ballroom_mirror")
+			var hp_before: float = arena._foes[0].hp
+			await _click_node(game.pick_btn)
+			await _frames(4)
+			_check(offered and arena.mirrors_shattered == 1 and (arena._foes[0].dead or arena._foes[0].hp < hp_before),
+				"BALLROOM MIRROR PASS (a real tap on SHATTER breaks it and cuts the duelist)")
+		arena.debug_defeat()
+		await _frames(10)
+		if id == "price":
+			await _finale_checks(game)
+			continue
+		await _click_node(game.pick_btn)                 # FINISH
+		await _frames(8)
+		await _shot(id + "_finish")
+		await _click("CLEAN")
+		await _frames(8)
+		await _click_node(game.pick_btn)                 # EAT
+		await _frames(8)
+		await _shot(id + "_voice")
+		_check(profile.data.voices.has(who.to_lower()) and profile.data.trophies.has(who.to_lower()) and arena.portal_ready,
+			"%s HUNT PASS (%s finished clean and eaten: trophy, voice, portal home)" % [up, who])
+		await _click("CLOSE")
+		await _frames(6)
+	get_node("/root/DebugMenu").god_mode = false
+
+
+## COLLECT -> the ending's cards -> the credits roll -> the title, all by real taps.
+func _finale_checks(game: Node) -> void:
+	var profile: Node = get_node("/root/Profile")
+	var runs := int(profile.data.get("runs_finished", 0))
+	var offered: bool = game.pick_btn.visible and game.pick_btn.text == "COLLECT"
+	await _shot("price_collect")
+	await _click_node(game.pick_btn)
+	await _wait_scene("Ending")
+	var ending := get_tree().current_scene
+	await _frames(6)
+	var want: String = str(EndingRules.pick(int(profile.data.corruption), GameData.load_json("endings")).id)
+	_check(offered and str(ending.ending.id) == want and int(profile.data.runs_finished) == runs + 1 and not get_node("/root/Save").exists(),
+		"PRICE COLLECT PASS (ending %s by corruption %d; the run is counted and the run save is gone)" % [want, int(profile.data.corruption)])
+	await _shot("ending_title")
+	var guard := 0
+	while not ending.in_credits and guard < 12:
+		guard += 1
+		await _tap_at(Vector2(480, 420))
+		await _frames(4)
+		if guard == 2:
+			await _shot("ending_card")
+	await _frames(20)
+	var rolling: bool = ending.in_credits and ending.get_node_or_null("Credits") != null
+	await _shot("ending_credits")
+	await _click("SKIP")
+	await _wait_scene("Title")
+	_check(rolling and get_tree().current_scene.name == "Title", "ENDING CREDITS PASS (taps go through the cards, the credits roll, SKIP returns to the title)")
 
 
 func _casino_checks() -> void:

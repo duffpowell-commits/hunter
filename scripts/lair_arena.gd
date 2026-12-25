@@ -72,6 +72,18 @@ func _build_world() -> void:
 	_box(Vector3(-w - 0.5, 0, n), Vector3(-w, 2.6, s + 2.0), Color("26252b"))
 	_box(Vector3(w, 0, n), Vector3(w + 0.5, 2.6, s + 2.0), Color("26252b"))
 	_box(Vector3(-w, 0, n - 0.5), Vector3(w, 2.6, n), Color("26252b"))
+	# The south end looks open, but it is closed to bodies. Why (Dec 16, M6 review): a lunge in the
+	# Furfur fight carried the hero off the floor's edge and he fell out of the lair.
+	var edge := StaticBody3D.new()
+	edge.name = "SouthWall"
+	edge.collision_layer = 1 | 2
+	edge.position = Vector3(0, 1.3, s + 2.25)
+	var edge_shape := CollisionShape3D.new()
+	var edge_box := BoxShape3D.new()
+	edge_box.size = Vector3(w * 2.0 + 1.0, 2.6, 0.5)
+	edge_shape.shape = edge_box
+	edge.add_child(edge_shape)
+	add_child(edge)
 	_build_portal(GameData.vec3(lay.portal_at))
 	_build_trophy_wall(GameData.vec3(lay.stations.trophy_wall))
 	_build_workshop(GameData.vec3(lay.stations.workshop))
@@ -248,6 +260,8 @@ func _label(text: String, at: Vector3) -> void:
 	l.outline_size = 16
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.modulate = Color("f3d9a4")
+	l.no_depth_test = true            # a wall cut COLD ROOM in half (Vig's play of build 135)
+	l.add_to_group("place_name")
 	l.position = at
 	add_child(l)
 
@@ -288,6 +302,8 @@ func _build_next_marker(at: Vector3) -> void:
 	l.no_depth_test = true
 	l.modulate = UI.key("warn")
 	l.position = Vector3(0, 0.55, 0)
+	l.add_to_group("place_name")
+	l.add_to_group("place_first")
 	next_marker.add_child(l)
 	var arrow := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
@@ -300,6 +316,7 @@ func _build_next_marker(at: Vector3) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = UI.key("warn")
 	arrow.material_override = mat
+	arrow.add_to_group("place_mark")
 	next_marker.add_child(arrow)
 
 
@@ -462,7 +479,7 @@ func _process(dt: float) -> void:
 	for i in _trap_nodes.size():
 		var d := hero.global_position.distance_to(_trap_nodes[i].global_position)
 		if d < best and i < prof.data.traps.size() and str(prof.data.traps[i]).is_empty() \
-				and int(prof.data.inventory.get("glass_trap", 0)) > 0:
+				and not LairRules.trap_item(prof.data, GameData.load_json("recipes")).is_empty():
 			best = d
 			_near_trap = i
 			_near_station = ""
@@ -492,9 +509,10 @@ func context_action() -> void:
 		pick_up()
 	elif _near_trap >= 0:
 		var prof := get_node("/root/Profile")
-		if LairRules.set_trap(prof.data, _near_trap, "glass_trap"):
+		var trap := LairRules.trap_item(prof.data, GameData.load_json("recipes"))
+		if LairRules.set_trap(prof.data, _near_trap, trap):
 			prof.save()
-			get_node("/root/Subs").cue("[glass spikes set by the door]")
+			get_node("/root/Subs").cue("[%s set by the door]" % ("glass spikes" if trap == "glass_trap" else trap.replace("_", " ")))
 			refresh()
 	elif not _near_station.is_empty():
 		station_requested.emit(_near_station)
@@ -564,7 +582,7 @@ func _enemy(dt: float) -> void:
 	_end_raid(true)
 
 
-## The run save's encounter blob (game.gd stores it under "pews" for every arena).
+## The run save's encounter blob (game.gd stores it under "realm" for every arena; "pews" before Save v6).
 # ---------------------------------------------------------------- Furfur (M4)
 
 func _build_cage(at: Vector3) -> void:
@@ -699,7 +717,7 @@ func _traps() -> void:
 			var foe: Dictionary = _foes[k]
 			if foe.dead or foe.actor.global_position.distance_to(_trap_nodes[i].global_position) > float(cfg.raid.trap_radius):
 				continue
-			foe.hp = float(foe.hp) - float(cfg.raid.trap_damage)
+			foe.hp = float(foe.hp) - LairRules.trap_damage(str(prof.data.traps[i]), GameData.load_json("recipes"), cfg)
 			foe.actor.hit(_trap_nodes[i].global_position, 0.6)
 			get_node("/root/Feel").burst(_trap_nodes[i].global_position + Vector3(0, 0.4, 0), 0.8, self)
 			get_node("/root/Subs").cue("[glass trap fires]")

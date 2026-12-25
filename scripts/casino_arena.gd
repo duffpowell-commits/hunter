@@ -90,7 +90,8 @@ func _ready() -> void:
 	_spawn_pickup("roulette_duster")
 	pipe_durability = float(weapon_data.roulette_duster.durability)
 	add_child(preload("res://scripts/duster_tuning.gd").new(weapon_data.roulette_duster))
-	rng.randomize()
+	# M6: the engine's seed drives it, so a seeded full run repeats (scripts/realms.gd).
+	rng.seed = randi()
 	get_node("/root/Subs").cue("[Gus: The house always wins, Cain!]")
 	var prof := get_node_or_null("/root/Profile")
 	if prof != null and prof.data.voices.has("gus"):
@@ -130,6 +131,7 @@ func _prop_label(text: String, at: Vector3) -> void:
 	label.outline_size = 12
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = at
+	label.add_to_group("place_name")
 	add_child(label)
 
 func _windup_cue(kind: String) -> String:
@@ -374,7 +376,7 @@ func choose_finisher(method: String) -> Dictionary:
 	if result.trophy:
 		LairRules.add_trophy(prof.data, "gus")
 	if int(result.extra_special_slots) > 0:
-		prof.data.voice_levels.gus = int(prof.data.voice_levels.get("gus", 0)) + int(result.extra_special_slots)
+		LairRules.raise_voice(prof.data, "gus", int(result.extra_special_slots), GameData.load_json("lair"))
 	prof.data.gus_finisher = method
 	_profile_gain({"corruption": int(result.corruption), "parts": int(result.parts)})
 	return result
@@ -402,6 +404,12 @@ func _floor_tile(surface: SurfaceTool,x: float,z: float,size: float,tint: Color)
 
 func realm_combat_active() -> bool:
 	return _vault_run or not boss_defeated
+
+
+## Where a bot (or a future objective marker) should head when nobody is left to fight: the
+## vault, while Gus's debt is unpaid.
+func objective_position() -> Variant:
+	return _vault.global_position + Vector3(0, 0, 1.2) if _vault_run and _vault != null else null
 
 func _enemy(dt: float) -> void:
 	if _vault_run and not hero.dead:

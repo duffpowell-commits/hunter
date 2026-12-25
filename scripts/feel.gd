@@ -47,6 +47,9 @@ func buzz(ms: int) -> void:
 func burst(pos: Vector3, power: float, parent: Node3D) -> CPUParticles3D:
 	var low: bool = get_node_or_null("/root/Settings") != null and get_node("/root/Settings").get_value("low_graphics")
 	var p := CPUParticles3D.new()
+	# Off until it's in place: in Godot 4.8 a burst that is already emitting when it's added draws at
+	# the world origin (Dec 22, 2026: every hit's sparks showed on the floor in the middle of the room).
+	p.emitting = false
 	p.one_shot = true
 	p.explosiveness = 1.0
 	p.amount = maxi(1, int(((6 if low else 14) + int(power * 12)) * spark_scale))

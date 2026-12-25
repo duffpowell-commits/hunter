@@ -18,10 +18,13 @@ const DUMMY_ONLY := ["enemy_attack_every", "enemy_telegraph", "enemy_damage", "d
 
 var _foes: Array[Dictionary] = []
 var obstacles: Array[AABB] = []          # solid props foes steer round (filled by _box)
-var durability_bonus := 0                # workshop upgrades (reinforced grip)
+var durability_bonus := 0                # workshop upgrades (reinforced grip) + trophy perks
+var kill_heal := 0                       # trophy perk (M9): HP back for each minion dropped
+var dodge_perk := 0.0                    # trophy perk (M9): share of DODGE's cooldown removed
 var low_hp_said := false
 var combo_said := false
 var horns: Node3D
+var search_hold := 1.0                   # seconds SCAVENGE must be held (BUILD_SPEC; 0 = a tap)
 var low_hp_at := 0.3                     # share of max HP that triggers the low-HP voice line
 var combo_line_at := 5.0                   # hits in a combo that trigger the big-combo voice line
 var _equipped_dirs := {}                 # swipe dir -> voice id (read by tests and the HUD)
@@ -37,7 +40,7 @@ func tune_spec() -> Dictionary:
 	return spec
 
 
-const EXTRA_TUNE := {"low_hp_at": [0.1, 0.6], "combo_line_at": [2.0, 15.0, 1.0]}
+const EXTRA_TUNE := {"low_hp_at": [0.1, 0.6], "combo_line_at": [2.0, 15.0, 1.0], "search_hold": [0.0, 3.0]}
 
 
 ## Every solid box also becomes an obstacle for foe steering (the floor is ignored: it's low).
@@ -96,8 +99,9 @@ func _apply_loadout() -> void:
 		var m := LairRules.voice_move(GameData.load_json("voices/" + id), int(p.voice_levels.get(id, 0)))
 		if not m.is_empty():
 			moves.specials[dir] = m
-			if id == "gus":
-				var extra: Dictionary = GameData.load_json("voices/gus").get("extra_specials", {})
+			# A voice can own more swipes than its slot (Gus: toward and away).
+			if true:
+				var extra: Dictionary = GameData.load_json("voices/" + id).get("extra_specials", {})
 				for other in extra:
 					moves.specials[other] = LairRules.voice_move({"special": extra[other]}, int(p.voice_levels.get(id, 0)))
 	for dir in moves.specials:
@@ -105,7 +109,9 @@ func _apply_loadout() -> void:
 		s.damage = float(s.damage) * (1.0 + float(perk.special_damage))
 	max_hp = int(moves.player.hp) + int(perk.max_hp)
 	hp = mini(hp, max_hp)
-	durability_bonus = LairRules.durability_bonus(p, GameData.load_json("recipes"))
+	durability_bonus = LairRules.durability_bonus(p, GameData.load_json("recipes")) + int(perk.weapon_durability)
+	kill_heal = int(perk.kill_heal)
+	dodge_perk = float(perk.dodge_cooldown)
 
 
 ## The hero's tint and horns follow corruption (BUILD_SPEC: 3 looks).
@@ -317,6 +323,7 @@ func _foe_ai(dt: float) -> void:
 			actor.move_input = Vector2.ZERO
 		if foe.windup > 0.0:
 			foe.windup -= dt
+			actor.lead_in("enemy_swing", foe.windup)
 			if foe.windup <= 0.0:
 				actor.act("enemy_swing")
 				foe.warn.visible = false
@@ -325,7 +332,7 @@ func _foe_ai(dt: float) -> void:
 					var damage := int(minions[key + "_damage"]) + (int(minions.choir_bonus_damage) if boosted else 0)
 					if _damage_hero(damage, actor.global_position):
 						_on_minion_hit(damage)
-				foe.attack_cd = float(minions.attack_cooldown)
+				foe.attack_cd = float(minions.get(key + "_attack_cooldown", minions.attack_cooldown))   # per kind, like its neighbours (M7 review)
 		else:
 			foe.attack_cd -= dt
 			if d < float(minions.get(key + "_attack_range", minions.attack_range)) and foe.attack_cd <= 0.0:
@@ -347,23 +354,34 @@ func _on_foe_killed(_foe: Dictionary) -> void:
 	pass
 
 
+## The boss first, then the foes in their list's order: what _check_hit() and _check_foe_hits() do.
+func _victim(m: Dictionary) -> Character3D:
+	var boss := super._victim(m) if _boss_in_play() else null
+	if boss != null:
+		return boss
+	for foe: Dictionary in _foes:
+		if not foe.dead and _in_swing(foe.actor, m):
+			return foe.actor
+	return null
+
+
+## Can a plain swing hit the boss at all right now?
+func _boss_in_play() -> bool:
+	return true
+
+
 ## The swing in progress lands on the first foe in reach and in front (once per swing).
 func _check_foe_hits() -> void:
 	if _move.is_empty() or _landed or hero.dead or _move.get("id", "") == "voice_gus_edge":
 		return
 	if not hero.is_acting(_move.action) or _move_age < float(_move.get("hit_at", 0.0)):
 		return
-	var reach := combat.reach(_move)
 	for i in _foes.size():
 		var foe: Dictionary = _foes[i]
 		if foe.dead:
 			continue
 		var actor: Character3D = foe.actor
-		var to := actor.global_position - hero.global_position
-		to.y = 0.0
-		var forward := Vector3(sin(hero.heading), 0, cos(hero.heading))
-		var arc := float(_move.get("arc", 120))
-		if to.length() > reach or (arc < 360.0 and forward.dot(to.normalized()) <= cos(deg_to_rad(arc / 2.0))):
+		if not _in_swing(actor, _move):
 			continue
 		var result := _land_hit(actor)
 		_damage_foe(i, float(result.damage))
@@ -426,6 +444,7 @@ func _cancel_threat(t: Character3D) -> void:
 		super._cancel_threat(t)
 		return
 	var foe: Dictionary = _foes[i]
+	foe.actor.stop_act("enemy_swing")
 	foe.windup = 0.0
 	foe.warn.visible = false
 	foe.attack_cd = float(foe_rules().get("attack_cooldown", 2.0))
@@ -488,6 +507,8 @@ func kill_foe(i: int) -> void:
 	foe.actor.die((foe.actor.global_position - hero.global_position).normalized() * 2.0 + Vector3(0, 1.0, 0))
 	get_node("/root/Subs").cue("[%s falls]" % foe.kind.to_lower())
 	_foes[i] = foe
+	if kill_heal > 0 and not hero.dead:
+		heal(kill_heal)
 	_on_foe_killed(foe)
 
 
@@ -518,6 +539,21 @@ func _damage_hero(amount: int, from_pos: Vector3, power := 0.5) -> bool:
 		hero.die((hero.global_position - from_pos).normalized() * 3.0 + Vector3(0, 1.5, 0))
 		hero_died.emit()
 	return true
+
+
+## DODGE with a trophy's help: the same roll, a shorter wait (M9).
+func dodge() -> void:
+	var ready := _dodge_cd <= 0.0 and not hero.dead
+	super.dodge()
+	if ready and dodge_perk > 0.0:
+		_dodge_cd = dodge_cooldown * (1.0 - dodge_perk)
+
+
+func dodge_toward(v: Vector2) -> void:
+	var ready := _dodge_cd <= 0.0 and not hero.dead
+	super.dodge_toward(v)
+	if ready and dodge_perk > 0.0:
+		_dodge_cd = dodge_cooldown * (1.0 - dodge_perk)
 
 
 ## A crafted poultice: heals, never past max HP. Returns HP gained.

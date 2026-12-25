@@ -12,6 +12,8 @@ const GameData = preload("res://scripts/game_data.gd")
 const SwipePad = preload("res://scripts/swipe_pad.gd")
 const VirtualStick = preload("res://scripts/virtual_stick.gd")
 const Arena = preload("res://scripts/arena.gd")
+const C3DScript = preload("res://scripts/character3d.gd")
+const Character3D = preload("res://scripts/character3d.gd")
 
 var n := 0
 var bad := 0
@@ -116,18 +118,20 @@ func test_config_paths() -> void:
 	check(Config.release_url().begins_with("https://github.com/") and Config.release_url().ends_with("/releases/download/dev/"), "release url")
 
 
-## Hunter M0 (docs/BUILD_SPEC.md hard rules): named Hunter, portrait 720x1280, canvas_items stretch,
+## Hunter M0 (docs/BUILD_SPEC.md hard rules): named Hunter, wide 1280x720 (Dec 22 2026; upright before), canvas_items stretch,
 ## expand aspect, Compatibility renderer, engine 4.6. Why (Nov 21): these were the copy's only
 ## edits to the starter's settings, so a later copy or merge must not undo them silently.
 func test_hunter_project_settings() -> void:
 	var g := func(k: String): return ProjectSettings.get_setting(k)
 	check(g.call("application/config/name") == "Hunter", "config/name is Hunter")
-	check(int(g.call("display/window/size/viewport_width")) == 720 and int(g.call("display/window/size/viewport_height")) == 1280, "base canvas 720x1280")
+	check(int(g.call("display/window/size/viewport_width")) == 1280 and int(g.call("display/window/size/viewport_height")) == 720, "base canvas 1280x720")
+	check(int(g.call("display/window/handheld/orientation")) == DisplayServer.SCREEN_SENSOR_LANDSCAPE,
+		"sensor landscape: sideways with auto-rotate off, both ways round")
 	check(g.call("display/window/stretch/mode") == "canvas_items", "canvas_items stretch")
 	check(g.call("display/window/stretch/aspect") == "expand", "expand aspect")
-	check(is_equal_approx(float(g.call("display/window/stretch/scale")), 1.3333), "UI scale keeps the 540-wide UI canvas (touch rule)")
+	check(is_equal_approx(float(g.call("display/window/stretch/scale")), 1.3333), "UI scale keeps the UI canvas's short side at 540 (touch rule)")
 	check(g.call("rendering/renderer/rendering_method") == "gl_compatibility" and g.call("rendering/renderer/rendering_method.mobile") == "gl_compatibility", "Compatibility renderer")
-	check("4.7" in PackedStringArray(g.call("application/config/features")), "engine 4.7")
+	check("4.8" in PackedStringArray(g.call("application/config/features")), "engine 4.8")
 	check(Config.FALLBACK_REPO == "duffpowell-commits/hunter", "updater points at the hunter repo")
 
 
@@ -480,7 +484,7 @@ func test_save_migrates_v1() -> void:
 	f.store_string(JSON.stringify({"level": 3, "score": 7, "lives": 2, "_version": 1}))
 	f.close()
 	var d: Dictionary = save.read()
-	check(int(d.get("_version", 0)) == 5 and int(d.get("hp", 0)) == 100 and not d.has("lives") and int(d.level) == 3 and d.get("pews") == {} and d.get("where") == "pews", "v1 -> v4")
+	check(int(d.get("_version", 0)) == 6 and int(d.get("hp", 0)) == 100 and not d.has("lives") and int(d.level) == 3 and d.get("realm") == {} and not d.has("pews") and d.get("where") == "pews", "v1 -> v4")
 	save.clear()
 	save.path = "user://run.json"
 
@@ -489,11 +493,11 @@ func test_save_migrates_v2() -> void:
 	var save: Node = root.get_node("Save")
 	var base := {"level": 3, "score": 7, "hp": 48, "_version": 2}
 	var migrated: Dictionary = save._migrate(base.duplicate())
-	check(migrated._version == 5 and migrated.hp == 48 and migrated.level == 3
-		and migrated.score == 7 and migrated.get("pews") == {}, "v2 arena save keeps progress")
+	check(migrated._version == 6 and migrated.hp == 48 and migrated.level == 3
+		and migrated.score == 7 and migrated.get("realm") == {}, "v2 arena save keeps progress")
 	base["pews"] = {"phase": 2, "boss_hp": 39}
 	migrated = save._migrate(base.duplicate(true))
-	check(migrated._version == 5 and migrated.pews == base.pews, "v2 Pews preview keeps encounter")
+	check(migrated._version == 6 and migrated.realm == base.pews, "v2 Pews preview keeps encounter")
 
 
 ## The arena: ink look on every surface, the 50-degree camera, the hero's rim, tunable.
@@ -515,6 +519,891 @@ func test_arena_setup() -> void:
 	check(a.is_in_group("tunable") and a.TUNE.has("enemy_telegraph"), "arena numbers are TUNE sliders")
 	check(a.hero.actions.has("heavy") and a.hero.actions.has("lunge"), "Hunter clips added to Character3D")
 	a.queue_free()
+	await process_frame
+
+
+## Dec 17 animation pass: every clip in data/anim_combat_set.json (UAL 1, UAL 2 and the retargeted
+## KayKit set) plays on Cain's rig: every track lands on a real bone, the pose moves, nothing goes
+## NaN, and he stays upright and on his feet except where the clip means to fall (death, dodge, hit).
+func test_combat_set_plays_on_cain() -> void:
+	var set_data := GameData.load_json("anim_combat_set")
+	set_data.erase("_why")
+	for role in ["idle", "locomotion", "strike_combo", "heavy_finisher", "block", "sneak", "dodge_roll",
+			"hit_reaction", "death", "spellcast"]:
+		check(set_data.has(role) and (set_data[role] as Array).size() > 0, "combat set has " + role)
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	var cain: Character3D = a.hero
+	var ap := cain.anim
+	var sk := cain.skeleton
+	cain.tree.active = false
+	var pelvis := sk.find_bone("pelvis")
+	var head := sk.find_bone("Head")
+	var foot := sk.find_bone("foot_l")
+	var kaykit := 0
+	for role in set_data:
+		for clip in set_data[role]:
+			if not ap.has_animation(clip):
+				check(false, "%s: clip %s is on Cain's AnimationPlayer" % [role, clip])
+				continue
+			if str(clip).begins_with("kaykit/"):
+				kaykit += 1
+			var anim := ap.get_animation(clip)
+			var stray := 0
+			for t in anim.get_track_count():
+				var path := anim.track_get_path(t)
+				var node := ap.get_node(ap.root_node).get_node_or_null(NodePath(path.get_concatenated_names()))
+				if node != sk or sk.find_bone(str(path.get_concatenated_subnames())) < 0:
+					stray += 1
+			check(stray == 0, "%s: all %d tracks of %s hit Cain's bones (%d stray)" % [role, anim.get_track_count(), clip, stray])
+			ap.play(clip)
+			var poses: Array[Quaternion] = []
+			var upright := true
+			var finite := true
+			var lowest := INF                  # lowest foot over the clip (runs have a flight phase)
+			for k in 5:
+				ap.seek(anim.length * k / 4.0, true)
+				var hp := sk.get_bone_global_pose(head).origin
+				var pp := sk.get_bone_global_pose(pelvis).origin
+				var arm := sk.get_bone_pose_rotation(sk.find_bone("upperarm_r"))
+				poses.append(arm * sk.get_bone_pose_rotation(sk.find_bone("thigh_l")))
+				finite = finite and hp.is_finite() and pp.is_finite() and arm.is_finite()
+				var low_foot := minf(sk.get_bone_global_pose(foot).origin.y, sk.get_bone_global_pose(sk.find_bone("foot_r")).origin.y)
+				lowest = minf(lowest, low_foot)
+				if k == 0 and not role in ["death", "dodge_roll", "hit_reaction", "sneak"]:
+					upright = upright and hp.y > pp.y + 0.3
+			var moved := false
+			for k in range(1, poses.size()):
+				moved = moved or poses[k].angle_to(poses[0]) > 0.02
+			check(finite, "%s: %s gives a finite pose" % [role, clip])
+			check(upright, "%s: %s starts upright, head over hips" % [role, clip])
+			check(lowest > -0.15 and lowest < 0.25, "%s: %s puts a foot on the ground, not through it (%.2f)" % [role, clip, lowest])
+			check(moved or role == "idle", "%s: %s moves Cain's limbs" % [role, clip])
+			ap.stop()
+	check(kaykit >= 10, "retargeted KayKit clips in the set (%d)" % kaykit)
+	a.queue_free()
+	await process_frame
+	# A KayKit clip also runs through Character3D's own AnimationTree as a one-shot action.
+	var c := Character3D.new()
+	c.extra_actions = {"kick": "kaykit/Melee_Unarmed_Attack_Kick", "block": "kaykit/Melee_Block"}
+	root.add_child(c)
+	await process_frame
+	c.act("kick")
+	# The tree advances in _physics_process, and a fast frame can hold no physics tick at all.
+	await physics_frame
+	await physics_frame
+	check(c.is_acting("kick"), "Cain's tree plays the retargeted kick as an action")
+	c.queue_free()
+	await process_frame
+
+
+## Dec 22, 2026 (Duff on the combat film: "Fix all seven"). Real ticks, not render frames.
+func _ticks(k: int) -> void:
+	for i in k:
+		await physics_frame
+
+
+## The move tests watch real seconds of moves go by. On: up to four times as fast, with the step the game has
+## (1/60 s) and never more than one of them in a frame, so nothing they look at is skipped however slow the machine.
+func _hurry(on: bool) -> void:
+	var fast := 4 if on else 1
+	Engine.time_scale = fast
+	Engine.physics_ticks_per_second = 60 * fast
+	Engine.max_physics_steps_per_frame = 1 if on else 8
+	root.get_node("Battery").set_process(not on)      # nobody touches the screen here, and its saver would cap this at 30 fps
+	Engine.max_fps = 0 if on else ProjectSettings.get_setting("application/run/max_fps", 0)
+
+
+## A real press and release at a canvas point, through the viewport's own input.
+func _tap(at: Vector2) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		root.push_input(e, true)
+	await process_frame
+
+
+## A hero on a floor, ticked by the engine, for the move tests below.
+func _fighter() -> Character3D:
+	_hurry(true)
+	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = 1 | 2
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(60, 1, 60)
+	shape.shape = box
+	shape.position.y = -0.5
+	floor_body.add_child(shape)
+	root.add_child(floor_body)
+	var c := Character3D.new()
+	var clips: Dictionary = GameData.load_json("moves").clips.duplicate()
+	clips.erase("_why")
+	clips.merge({"kick": "cain/Kick", "block": "cain/Block"})
+	c.extra_actions = clips
+	root.add_child(c)
+	c.set_meta("floor", floor_body)
+	return c
+
+
+func _free_fighter(c: Character3D) -> void:
+	_hurry(false)
+	c.get_meta("floor").queue_free()
+	c.queue_free()
+	await process_frame
+
+
+## A bone of the pose the tree made, from where the body stands, turned so +z is where it faces.
+func _bone(c: Character3D, bone: String) -> Vector3:
+	var sk := c.skeleton
+	return c.model.global_transform.affine_inverse() * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone))).origin
+
+
+## Fix 1: on the tick a hit counts, the fist (or claw) is out, for every strike in moves.json and for
+## an enemy's swing. It used to be still in the guard, up to 0.2 s early.
+func test_blow_is_out_when_the_hit_counts() -> void:
+	var moves: Dictionary = GameData.load_json("moves")
+	var c := _fighter()
+	await _ticks(10)
+	for m in [[moves.light[0], "hand_l"], [moves.light[1], "hand_r"], [moves.light[2], "hand_r"], [moves.heavy, "hand_r"]]:
+		var hit_at := float(m[0].hit_at)
+		c.act(m[0].action, hit_at)
+		var n_hit := int(ceil(hit_at * 60.0 - 0.001))
+		var at_hit := 0.0
+		var best := -1.0
+		for i in 40:
+			await physics_frame
+			var z := _bone(c, m[1]).z
+			best = maxf(best, z)
+			if i + 1 == n_hit or i == n_hit:
+				at_hit = maxf(at_hit, z)
+		check(at_hit > best * 0.85, "%s: fist out %.2f of %.2f m when it hits" % [m[0].id, at_hit, best])
+		c.stop_act(m[0].action)
+		await _ticks(30)
+	var left := 0.6
+	var reach := 0.0
+	var claw := -1.0
+	while left > 0.0:
+		c.lead_in("enemy_swing", left)
+		await physics_frame
+		left -= 1.0 / 60.0
+	reach = _bone(c, "hand_r").z
+	c.act("enemy_swing")
+	for i in 30:
+		claw = maxf(claw, _bone(c, "hand_r").z)
+		await physics_frame
+	check(reach > claw * 0.8, "enemy swing: arm out %.2f of %.2f m when its damage lands" % [reach, claw])
+	await _free_fighter(c)
+
+
+## Fix 2: a mashed fourth strike shows. The jab used to be hidden under the cross still playing.
+func test_mashed_jab_shows() -> void:
+	var c := _fighter()
+	await _ticks(10)
+	c.act("punch", 0.12)
+	await _ticks(18)
+	c.act("cross", 0.15)
+	await _ticks(20)
+	c.act("hook", 0.22)
+	await _ticks(27)
+	c.act("punch", 0.12)
+	var best := -1.0
+	for i in 14:
+		await physics_frame
+		best = maxf(best, _bone(c, "hand_l").z)
+	check(best > 0.5, "the second jab reaches out (%.2f m)" % best)
+	await _free_fighter(c)
+
+
+## Fix 3: fists up when an enemy who has noticed him is near, hands down when nobody is.
+func test_fighting_stance() -> void:
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -3)
+	await _ticks(40)
+	check(a.hero.guard and _bone(a.hero, "hand_l").y > 1.25 and _bone(a.hero, "hand_r").y > 1.2, "fists up near an enemy")
+	a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -a.guard_range - 2.0)
+	await _ticks(60)
+	check(not a.hero.guard and _bone(a.hero, "hand_l").y < 1.1, "hands down with nobody near")
+	a.queue_free()
+	await process_frame
+
+
+## Fixes 4 and 5: the hook doesn't squat, and nobody springs up off the floor. Hips never rise
+## faster than a person can stand (they used to go from lying to standing in 0.15 s).
+func test_hook_and_get_up_are_smooth() -> void:
+	var c := _fighter()
+	c.guard = true
+	await _ticks(40)
+	c.act("hook", 0.22)
+	var low := 9.0
+	for i in 70:
+		await physics_frame
+		low = minf(low, _bone(c, "pelvis").y)
+	check(low > 0.6, "hook: hips stay up (%.2f m)" % low)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	var down := 9.0
+	var last := _bone(c, "pelvis").y
+	var fastest := 0.0
+	var stun := 0
+	for i in 120:
+		await physics_frame
+		var y := _bone(c, "pelvis").y
+		down = minf(down, y)
+		if i > 25:
+			fastest = maxf(fastest, (y - last) * 60.0)
+		last = y
+		stun += 1 if c.is_acting("knockback") else 0
+	check(down < 0.2, "a big hit still floors him (%.2f m)" % down)
+	check(fastest < 2.6, "he gets up, he doesn't pop up (%.1f m/s)" % fastest)
+	check(absi(stun - 52) <= 1, "the stun is as long as it was, hit-stop included (%d ticks)" % stun)
+	await _free_fighter(c)
+
+
+## Fix 6: in the lunge both feet are off the floor, and out of the roll the legs run. The roll still
+## counts for its full length: it carries him as far as ever.
+func test_dash_and_roll_feet() -> void:
+	var c := _fighter()
+	await _ticks(10)
+	c.dash_velocity = Vector3(0, 0, 14)
+	c.dash_t = 0.25
+	await _ticks(3)
+	var feet := 9.0
+	for i in 10:
+		await physics_frame
+		feet = minf(feet, minf(_bone(c, "foot_l").y, _bone(c, "foot_r").y))
+	check(feet > 0.2, "lunge: both feet stay off the floor (%.2f m)" % feet)
+	c.dash_t = 0.0
+	await _ticks(60)
+	var from := c.global_position
+	c.act("dodge")
+	var stride := 0.0
+	for i in 120:
+		await physics_frame
+		if i > 62 and i < 85:
+			stride = maxf(stride, absf(_bone(c, "foot_l").z - _bone(c, "foot_r").z))
+	check(stride > 0.6, "roll: he runs out of it (%.2f m stride)" % stride)
+	check(absf(c.global_position.distance_to(from) - 6.6) < 0.15, "roll: same distance (%.2f m)" % c.global_position.distance_to(from))
+	await _free_fighter(c)
+
+
+## Fix 7: closed fists and no flailing: both hands stay up through the kick and the block.
+func test_kick_and_block_keep_the_guard() -> void:
+	var c := _fighter()
+	c.guard = true
+	await _ticks(40)
+	c.act("kick", 0.42)
+	var low := 9.0
+	var foot := 0.0
+	for i in 50:
+		await physics_frame
+		low = minf(low, minf(_bone(c, "hand_l").y, _bone(c, "hand_r").y))
+		foot = maxf(foot, _bone(c, "foot_r").y)
+	check(low > 1.1, "kick: hands stay up (%.2f m)" % low)
+	check(foot > 0.9, "kick: belt height (%.2f m)" % foot)
+	c.act("block")
+	await _ticks(14)
+	var head := _bone(c, "Head")
+	for h in ["hand_l", "hand_r"]:
+		var p := _bone(c, h)
+		check(p.y > head.y - 0.1 and p.z > head.z + 0.1, "block: %s is in front of his face" % h)
+	var sk := c.skeleton
+	check(sk.get_bone_pose_rotation(sk.find_bone("index_02_r")).angle_to(sk.get_bone_rest(sk.find_bone("index_02_r")).basis.get_rotation_quaternion()) > 0.6,
+		"block: the fist is closed")
+	await _free_fighter(c)
+
+
+## Codex review of 9f95c91: an attack that is called off leaves nothing behind. Every boss (each realm
+## script has its own cancel), a minion and the training dummy, called off on the same tick the early
+## swing was asked for and again once it shows; the next warning must start a fresh swing.
+func test_cancelled_swing_leaves_nothing() -> void:
+	var prof := _fresh_profile("test_prof_cancel")
+	var arenas := {"arena": Arena.new(), "pews": Realms.make("pews"), "casino": Realms.make("casino")}
+	for r: Dictionary in _data_realms():
+		arenas[str(r.id)] = Realms.make(str(r.id))
+	for id: String in arenas:
+		var a: Node = arenas[id]
+		root.add_child(a)
+		await process_frame
+		a.set_process(false)                   # the test runs the warnings itself
+		var boss: Character3D = a.dummy
+		for late in [false, true]:
+			var ways := {"counter": func(): a._cancel_threat(boss)}
+			if id != "arena":
+				a.encounter_started = true
+				a.rules.engaged = true
+				ways["cancel"] = func(): a._cancel_boss_attack()
+				ways["phase change"] = func():
+					a.rules.boss_phase = 1
+					a.rules.boss_hp = 1.0
+					a.dummy_hp = 0.0
+					a._ko({"power": 0.3})
+			for way: String in ways:
+				if id == "arena":
+					a.telegraphing = true
+				else:
+					a._begin_boss_move()
+				boss.lead_in("enemy_swing", 0.35)
+				check(boss._led == "enemy_swing", "%s: the swing starts early" % id)
+				if late:
+					await _ticks(4)
+				ways[way].call()
+				check(boss._led == "", "%s, %s, late=%s: the early swing is forgotten" % [id, way, late])
+				await _ticks(3)
+				check(not boss._shot_on("enemy_swing"), "%s, %s, late=%s: and off the screen" % [id, way, late])
+				for x in 60:                       # the counter's flinch or a phase stun first
+					if not boss._stunned():
+						break
+					await physics_frame
+		if id != "arena" and not a._foes.is_empty():
+			var foe: Dictionary = a._foes[0]
+			foe.windup = 0.35
+			foe.actor.lead_in("enemy_swing", 0.35)
+			a._cancel_threat(foe.actor)
+			await _ticks(3)
+			check(foe.actor._led == "" and not foe.actor._shot_on("enemy_swing"), "%s: a countered minion's swing is gone too" % id)
+		a.queue_free()
+		await process_frame
+	_restore_profile(prof)
+
+
+## The flurry's next blow starts early too, so clearing the air must stop it.
+func test_cleared_flurry_stops_the_swing() -> void:
+	var prof := _fresh_profile("test_prof_flurry")
+	var arena = _fixture_realm()
+	await process_frame
+	arena.set_process(false)
+	arena._flurry = {"left": 2, "gap": 0.25, "t": 0.25, "data": arena.rules.config.boss.moves.cuts}
+	arena.dummy.lead_in("enemy_swing", 0.25)
+	arena._clear_flock()
+	await _ticks(3)
+	check(arena.dummy._led == "" and not arena.dummy._shot_on("enemy_swing"), "no swing left over from a cleared flurry")
+	arena.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+## The same rules on the character itself: a start not shown yet, a knockback, a death, a queued press.
+func test_actions_end_cleanly() -> void:
+	var c := _fighter()
+	await _ticks(10)
+	c.act("punch", 0.12)
+	c.stop_act("punch")
+	await _ticks(3)
+	check(not c._shot_on("punch") and not c.is_acting("punch"), "stopped before it showed: it never shows")
+	c.lead_in("enemy_swing", 0.35)
+	await _ticks(3)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	check(c._led == "", "a knockback ends an early swing")
+	await _ticks(80)
+	check(not c._shot_on("enemy_swing"), "and it doesn't come back when he's up")
+	c.lead_in("enemy_swing", 0.35)
+	check(c._led == "enemy_swing", "the next warning starts a new one")
+	c.stop_act("enemy_swing")
+	c.act("heavy", 0.35)
+	await _ticks(3)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	check(c.is_acting("heavy"), "his own swing still counts in the rules, as it always did")
+	await _ticks(100)
+	# A press queued while he's knocked back fires the moment he's free. Called off, it never does.
+	for off: bool in [false, true]:
+		c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+		check(c._stunned(), "knocked back, so a press waits")
+		for i in 200:
+			if not c._stunned():
+				break
+			c.act("punch")
+			if off:
+				c.stop_act("punch")
+				check(c._buffer.is_empty(), "stop_act() takes the queued press back")
+			await _ticks(1)
+		await _ticks(3)
+		check(c.is_acting("punch") != off, "free again: the queued punch %s" % ("stays off" if off else "comes out"))
+		c.stop_act("punch")
+		await _ticks(30)
+	for rag in [false, true]:
+		c.use_ragdoll = rag
+		c.act("heavy", 0.35)
+		c.lead_in("enemy_swing", 0.35)
+		await _ticks(2)
+		c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+		c.act("punch")                         # stunned: waits in the buffer
+		c.die()
+		check(c._led == "" and c._acting.is_empty() and c._swing.is_empty() and c._buffer.is_empty(), "death ends it all (ragdoll %s)" % rag)
+		await _ticks(5)
+		c.revive()
+		await _ticks(3)
+		var left := c.actions.keys().filter(func(x): return c._shot_on(x) or c.is_acting(x))
+		check(left.is_empty(), "nothing left after a revive (ragdoll %s): %s" % [rag, left])
+	await _free_fighter(c)
+
+
+## Codex review of 9f95c91: the real arena, not the character alone. On the frame a strike's damage is
+## counted his fist is out, and on the frame he loses HP the enemy's arm is.
+func test_damage_and_blow_together() -> void:
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy_max_hp = 9999.0
+	a.dummy_hp = 9999.0
+	await _ticks(30)                           # past the hitch of building the scene
+	var hands := {"jab": "hand_l", "cross": "hand_r", "hook": "hand_r"}
+	var full := {"jab": 0.64, "cross": 0.55, "hook": 1.25}
+	for id: String in hands:
+		a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.2)
+		a._face(Vector3(0, 0, -1))
+		await _until(func(): return a._free(), 120)
+		var before: int = a.hits_landed
+		a.light()
+		await _until(func(): return a.hits_landed > before, 60)
+		check(a.hits_landed > before, "the %s's damage counted" % id)      # _until gives up quietly
+		check(a.last_hit.get("kind", "") == "light" and a._move.get("id", "") == id, "the %s landed" % id)
+		check(_bone(a.hero, hands[id]).z > full[id] * 0.7, "%s: fist out %.2f m on the frame its damage counts" % [id, _bone(a.hero, hands[id]).z])
+	await _ticks(100)
+	a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.4)
+	a.dummy.velocity = Vector3.ZERO
+	a._enemy_t = 0.0
+	var hp: int = a.hp
+	await _until(func(): return a.hp < hp, 120)
+	check(a.hp < hp and _bone(a.dummy, "hand_r").z > 0.5, "enemy: arm out %.2f m on the frame Cain loses HP" % _bone(a.dummy, "hand_r").z)
+	a.queue_free()
+	await process_frame
+
+
+## Dec 23, Vig's play of build 146: the fist went over a floored enemy at head height when the damage counted.
+## Now it goes down to him, on the same clock, and a light hit doesn't stand him up.
+func test_strikes_go_down_to_a_floored_enemy() -> void:
+	const Shown = preload("res://scripts/character3d.gd")
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy_max_hp = 9999.0
+	a.dummy_hp = 9999.0
+	await _ticks(30)
+	var wrist := {}                             # the pose on screen, after every modifier
+	a.hero.skeleton.skeleton_updated.connect(func():
+		for h in ["hand_l", "hand_r"]:
+			wrist[h] = a.hero.skeleton.global_transform * a.hero.skeleton.get_bone_global_pose(a.hero.skeleton.find_bone(h)).origin)
+	var low := 0
+	for id: String in ["jab", "cross", "hook", "jab", "cross", "hook"]:
+		a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.0) if low == 0 and id == "jab" else a.dummy.global_position
+		await _until(func(): return a._free(), 120)
+		var before: int = a.hits_landed
+		var down := false
+		a.light()
+		for i in 60:
+			down = a.dummy.floored_in(0.0)
+			await physics_frame
+			await process_frame
+			if a.hits_landed > before:
+				break
+		check(a.hits_landed > before and a._move.get("id", "") == id, "the %s landed (%s)" % [id, a._move.get("id", "")])
+		if not down:
+			check(a.hero.low_reach.weight() == 0.0, "the %s at a standing enemy is the usual one" % id)
+			continue
+		low += 1
+		var at: Vector3 = wrist["hand_" + Shown.LOW[a.hero.actions[a._move.action]][1]]
+		var near := 9.0
+		for part in [["pelvis", "spine_03"], ["calf_l", "thigh_l"], ["calf_r", "thigh_r"]]:
+			var ends: Array = part.map(func(b): return a.dummy.skeleton.global_transform * a.dummy.skeleton.get_bone_global_pose(a.dummy.skeleton.find_bone(b)).origin)
+			near = minf(near, at.distance_to(Geometry3D.get_closest_point_to_segment(at, ends[0], ends[1])))
+		check(near < 0.2, "%s on the floor: the fist is on him (wrist %.2f m from his body)" % [id, near])
+	check(low >= 2, "strikes met him on the floor (%d)" % low)
+	# The clock is the action's own, high or low.
+	var c := _fighter()
+	await _ticks(5)
+	for m in [["punch", 0.12], ["cross", 0.15], ["hook", 0.22]]:
+		var secs := []
+		for at: Character3D in [null, a.dummy]:
+			a.dummy._down_t = 0.5
+			c.act(m[0], m[1], at)
+			secs.append(c._acting[m[0]])
+			var node := (c.tree.tree_root as AnimationNodeBlendTree).get_node("clip_" + m[0]) as AnimationNodeAnimation
+			check((node.animation in ["cain/LowJab", "cain/LowCross", "cain/LowHook"]) == (at != null), "%s: %s" % [m[0], node.animation])
+			c.stop_act(m[0])
+			await _ticks(3)
+		check(secs[0] == secs[1], "%s counts as long, high or low %s" % [m[0], secs])
+	# Hit while he pushes himself up: the flinch counts for the rules, and he keeps getting up.
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	await _until(func(): return not c._stunned(), 120)
+	await _ticks(3)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.3)
+	await _ticks(2)
+	check(c.is_acting("hit_chest") and not c._shot_on("hit_chest") and c._shot_on("getup"), "a light hit doesn't stand him up")
+	await _ticks(60)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.3)
+	await _ticks(2)
+	check(c._shot_on("hit_chest"), "on his feet, he flinches as ever")
+	await _free_fighter(c)
+	a.queue_free()
+	await process_frame
+
+
+## Codex review of babe9f4: a punch goes down only to the one it will really hurt. In a hunt the boss is
+## checked first and a minion second, whoever is nearer. Each posture, who takes it, the sparks.
+func test_low_strikes_follow_the_one_they_hurt() -> void:
+	var prof := _fresh_profile("test_low_victim_profile")
+	var a: Node = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(a)
+	await process_frame
+	a.process_mode = Node.PROCESS_MODE_DISABLED
+	for i in range(1, a._foes.size()):
+		a._foes[i].dead = true
+	var boss: Character3D = a.dummy
+	var minion: Character3D = a._foes[0].actor
+	var lows := ["cain/LowJab", "cain/LowCross", "cain/LowHook"]
+	var place := func() -> void:
+		a.hero.global_position = Vector3(0, 0.01, 0)
+		a._face(Vector3(0, 0, -1))
+		minion.global_position = Vector3(0, 0.01, -1.0)
+		boss.global_position = Vector3(sin(deg_to_rad(40.0)), 0.0077, -cos(deg_to_rad(40.0))) * 1.3
+	var clip := func(what: String) -> String:
+		return ((a.hero.tree.tree_root as AnimationNodeBlendTree).get_node("clip_" + what) as AnimationNodeAnimation).animation
+	var down := func(c: Character3D, on: bool) -> void:
+		c._down_t = 0.55 if on else -1.0
+	# [the fight is on, the minion is down, the boss is down, who takes it, low?]
+	for row: Array in [[true, true, false, "boss", false], [true, false, true, "boss", true], [true, true, true, "boss", true],
+			[false, true, false, "minion", true], [false, false, true, "minion", false]]:
+		var what := "fight %s, minion %s, boss %s" % ["on" if row[0] else "not on", "down" if row[1] else "up", "down" if row[2] else "up"]
+		a.encounter_started = row[0]
+		place.call()
+		down.call(minion, row[1])
+		down.call(boss, row[2])
+		a._landed = false
+		var m: Dictionary = a.moves.light[0].merged({"kind": "light"})
+		a._start(m)
+		var hit: Character3D = boss if row[3] == "boss" else minion
+		check(a._victim(m) == hit, "%s: the %s takes it" % [what, row[3]])
+		check((clip.call("punch") in lows) == row[4], "%s: %s" % [what, clip.call("punch")])
+		a.hero.low_reach.step(0.12)
+		check(a.hero.low_reach.is_on(hit) == row[4] and not a.hero.low_reach.is_on(minion if hit == boss else boss), "%s: the fist is on the one it hurts" % what)
+		a._move_age = 1.0
+		a.hero._acting["punch"] = 0.3
+		var before := [a.dummy_hp, a._foes[0].hp]
+		a._check_hit()
+		check((a.dummy_hp < before[0]) == (row[3] == "boss") and (a._foes[0].hp < before[1]) == (row[3] == "minion"), "%s: and that's who lost HP" % what)
+		if row[4]:
+			check(a._floor_spot(hit) == a.hero.low_reach.spot and a._floor_spot(minion if hit == boss else boss) != a.hero.low_reach.spot, "%s: sparks on him, not on the other" % what)
+		a.hero._clear_actions()
+		a._foes[0].hp = 50.0
+		a._foes[0].dead = false
+	# It can change its mind while he winds up, both ways, and then arrives on the same tick.
+	a.encounter_started = true
+	for low_first: bool in [true, false]:
+		place.call()
+		down.call(minion, low_first)
+		down.call(boss, not low_first)
+		boss.global_position = Vector3(6, 0.01, 0)
+		a._landed = false
+		var m: Dictionary = a.moves.light[2].merged({"kind": "light"})
+		a._start(m)
+		check((clip.call("hook") in lows) == low_first, "only the minion in reach: %s" % clip.call("hook"))
+		var acting: float = a.hero._acting["hook"]
+		a.hero._swing.t = 0.1
+		a._move_age = 0.1
+		boss.global_position = Vector3(sin(deg_to_rad(40.0)), 0.0077, -cos(deg_to_rad(40.0))) * 1.3
+		a._re_aim()
+		check((clip.call("hook") in lows) == not low_first, "the boss steps in: %s" % clip.call("hook"))
+		check(is_equal_approx(a.hero._swing.contact - a.hero._swing.t, float(m.hit_at) - 0.1) and a.hero._acting["hook"] == acting, "still out when the hit counts, and the rules' clock didn't move")
+		a.hero._clear_actions()
+	# Codex review of 16a674c: the last tick counts too. The boss steps in with 0.03 s left (time to swing round),
+	# on the contact frame itself (no time at all), or walks into a swing that's already out.
+	for low_first: bool in [true, false]:
+		for left: float in [0.03, 0.0, -0.1]:
+			var what := "%s, boss in at %.2f s" % ["low to high" if low_first else "high to low", left]
+			place.call()
+			down.call(minion, low_first)
+			down.call(boss, not low_first)
+			boss.global_position = Vector3(6, 0.01, 0)
+			if left < 0.0:                          # nobody there when it first counts
+				minion.global_position = Vector3(-6, 0.01, 0)
+				minion.dead = true
+			a._landed = false
+			var m: Dictionary = a.moves.light[1].merged({"kind": "light"})
+			a._start(m)
+			if left < 0.0:                          # it was meant for someone who's out of reach by now
+				a._lunge = {}
+				a._move = m
+				a._face(Vector3(0, 0, -1))
+				a.hero.act("cross", float(m.hit_at), minion)
+			check((clip.call("cross") in lows) == low_first, "%s: starts %s" % [what, clip.call("cross")])
+			a.hero.tree.advance(0.0)
+			var at: float = float(m.hit_at) - left
+			for i in int(round(at * 60.0)):
+				a.hero._tick_actions(1.0 / 60.0)
+				a.hero.tree.advance(1.0 / 60.0)
+				a.hero.low_reach.step(1.0 / 60.0)
+			a._move_age = at
+			boss.global_position = Vector3(sin(deg_to_rad(40.0)), 0.0077, -cos(deg_to_rad(40.0))) * 1.3
+			if left > 0.0:
+				a._re_aim()
+				check((clip.call("cross") in lows) == not low_first, "%s: changes in time" % what)
+				for i in 2:
+					a.hero._tick_actions(left / 2.0)
+					a.hero.tree.advance(left / 2.0)
+					a.hero.low_reach.step(left / 2.0)
+				a._move_age = float(m.hit_at)
+			var hp := [a.dummy_hp, a._foes[0].hp]
+			a._check_hit()
+			check(a.dummy_hp < hp[0] and a._foes[0].hp == hp[1], "%s: the boss takes it" % what)
+			check((clip.call("cross") in lows) == not low_first, "%s: and the punch that shows is the one that hits him (%s)" % [what, clip.call("cross")])
+			check(a.hero.low_reach.is_on(boss) == not low_first and not a.hero.low_reach.is_on(minion), "%s: no hand left on the other" % what)
+			var head := _bone(a.hero, "Head").y
+			check(head < 1.35 if not low_first else head > 1.4, "%s: on that very frame he's %s (head at %.2f m)" % [what, "standing" if low_first else "down there", head])
+			a.hero._clear_actions()
+			a.hero.time_scale = 1.0
+			minion.dead = false
+	# From one man on the floor to another: the same punch, a new body.
+	place.call()
+	down.call(minion, true)
+	down.call(boss, true)
+	boss.global_position = Vector3(6, 0.01, 0)
+	a._landed = false
+	a._start(a.moves.light[1].merged({"kind": "light"}))
+	a.hero.low_reach.step(0.1)
+	check(a.hero.low_reach.is_on(minion), "down to the minion")
+	boss.global_position = Vector3(sin(deg_to_rad(40.0)), 0.0077, -cos(deg_to_rad(40.0))) * 1.3
+	a._move_age = 0.05
+	a._re_aim()
+	check(a.hero.low_reach.is_on(boss) and clip.call("cross") in lows, "the boss, also down, rolls in: it turns to him")
+	a.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+## Codex review of eb97cd2: a late change has to be whole when it lands. Hero time stops on the hit, so anything left
+## of the old punch (the steering letting go, the old pose fading) would hang there for all to see. Real ticks and the
+## skeleton's own update; the wrist is read after every modifier has run.
+func test_a_late_change_is_whole_when_it_lands() -> void:
+	var prof := _fresh_profile("test_late_profile")
+	var a: Node = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(a)
+	await process_frame
+	a.process_mode = Node.PROCESS_MODE_DISABLED
+	for i in range(1, a._foes.size()):
+		a._foes[i].dead = true
+	a.encounter_started = true
+	a.hero.process_mode = Node.PROCESS_MODE_ALWAYS          # only he moves
+	var ground := StaticBody3D.new()                        # the arena's own is switched off with it
+	ground.collision_layer = 1 | 2
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	ground.add_child(shape)
+	root.add_child(ground)
+	var boss: Character3D = a.dummy
+	var minion: Character3D = a._foes[0].actor
+	var near_at := Vector3(0.45, 0.0077, -1.0)
+	var seen := {}
+	a.hero.skeleton.skeleton_updated.connect(func():
+		for b in ["hand_r", "Head"]:
+			seen[b] = a.hero.global_transform.affine_inverse() * (a.hero.skeleton.global_transform * a.hero.skeleton.get_bone_global_pose(a.hero.skeleton.find_bone(b)).origin))
+	var m: Dictionary = a.moves.light[1].merged({"kind": "light"})
+	var ticks := int(round(float(m.hit_at) * 60.0))
+	var plain := {}                         # what a cross that was right from the start looks like, high and low
+	for row: Array in [[true, -1], [false, -1], [true, 2], [false, 2], [true, 1], [false, 1], [true, 0], [false, 0], [true, -6], [false, -6]]:
+		var to_low: bool = not row[0]
+		var from_start: bool = row[1] == -1
+		var what := "to %s, %s" % ["low" if to_low else "high", "from the start" if from_start else "%d ticks before it lands" % row[1]]
+		a.hero._clear_actions()
+		a.hero.pose_blend.reset()
+		a.hero.time_scale = 1.0
+		a.hero.velocity = Vector3.ZERO
+		a.hero.global_position = Vector3(0, 0.01, 0)
+		a._face(Vector3(0, 0, -1))
+		await _ticks(12)
+		a.hero.global_position = Vector3(0, 0.01, 0)
+		a.dummy_hp = 200.0
+		boss.dead = false
+		boss._down_t = 0.55 if to_low else -1.0
+		minion._down_t = -1.0 if to_low else 0.55
+		minion.global_position = Vector3(0, 0.01, -1.0)
+		boss.global_position = near_at if from_start else Vector3(6, 0.01, 0)
+		a._landed = false
+		a._lunge = {}
+		a._move = m
+		a._move_age = 0.0
+		a.hero.act("cross", float(m.hit_at), boss if from_start else minion)
+		var n_ticks := ticks + (6 if row[1] == -6 else 0)
+		for i in n_ticks:
+			if not from_start and row[1] > 0 and i == n_ticks - row[1]:
+				boss.global_position = near_at
+				a._re_aim()
+			await _ticks(1)
+			a._move_age += 1.0 / 60.0
+		boss.global_position = near_at
+		a._move_age = maxf(a._move_age, float(m.hit_at))
+		var hp: float = a.dummy_hp
+		a._check_hit()
+		check(a.dummy_hp < hp, what + ": the boss takes it")
+		for wait in [0, 1, 2]:                      # the frame it counts, and on into the hit-stop
+			if wait > 0:
+				await process_frame
+			check(a.hero.low_reach.weight() == (1.0 if to_low else 0.0) or (from_start and to_low), "%s: steering all on or all off (%.2f)" % [what, a.hero.low_reach.weight()])
+			check(a.hero.pose_blend.weight() == 0.0 or from_start, "%s: nothing left of the old pose (%.2f)" % [what, a.hero.pose_blend.weight()])
+			if from_start:
+				plain[to_low] = seen.duplicate()
+			else:
+				for b: String in seen:
+					var off: float = seen[b].distance_to(plain[to_low][b])
+					check(off < 0.06, "%s: %s where a plain one has it (%.2f m off, frame %d)" % [what, b, off, wait])
+	a.queue_free()
+	ground.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+## Codex review of babe9f4: calling the punch off has to let go of the body too, or a dodge, a counter's
+## dash or a death keeps an arm stretched at someone who's behind him by now.
+func test_a_called_off_low_strike_lets_go() -> void:
+	var c := _fighter()
+	var foe := _fighter()
+	foe.global_position = Vector3(0, 0.01, 1.3)
+	await _ticks(10)
+	var feet := {}
+	c.skeleton.skeleton_updated.connect(func():
+		for b in ["foot_l", "foot_r"]:
+			feet[b] = c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone(b)).origin)
+	var reach := func(what: String, hit_in: float, ticks: int) -> void:
+		foe._down_t = 0.4
+		c.act(what, hit_in, foe)
+		await _ticks(ticks)
+	for how: String in ["a dodge", "a dash", "a stop", "a knockback", "a heavy"]:
+		await reach.call("cross", 0.15, 9)
+		var w: float = c.low_reach.weight()
+		check(w > 0.8, "%s: mid-reach first (%.2f)" % [how, w])
+		match how:
+			"a dodge": c.act("dodge")
+			"a dash":                             # COUNTER stops the punch, then dashes before its own blow
+				c.stop_act("cross")
+				c.dash_t = 0.2
+				c.dash_velocity = Vector3(0, 0, -10)
+			"a stop": c.stop_act("cross")
+			"a knockback": c.hit(Vector3(0, 1.2, 2), 0.8)
+			"a heavy": c.act("heavy", 0.35)
+		await _ticks(1)
+		check(c.low_reach.weight() <= w and not c.low_reach.is_on(foe), "%s: letting go at once" % how)
+		await _ticks(10 if how == "a knockback" else 6)          # a blow freezes him for a few ticks first
+		check(c.low_reach.weight() == 0.0, "%s: gone a tenth of a second later (%.2f)" % [how, c.low_reach.weight()])
+		await _ticks(100)
+		c.global_position = Vector3(0, 0.01, 0)
+		c.heading = 0.0
+		c.model.rotation.y = 0.0
+		await _ticks(5)
+	# The same action, low then high, gets its own clip and its own arm back.
+	var node := (c.tree.tree_root as AnimationNodeBlendTree).get_node("clip_cross") as AnimationNodeAnimation
+	await reach.call("cross", 0.15, 9)
+	check(node.animation == "cain/LowCross", "low")
+	c.act("cross", 0.15)
+	await _ticks(9)
+	check(node.animation == "Punch_Cross" and c.low_reach.weight() == 0.0 and _bone(c, "hand_r").y > 1.1, "then high: the usual cross (%s, fist at %.2f m)" % [node.animation, _bone(c, "hand_r").y])
+	await _ticks(60)
+	# All three: the hand on him at the hit, both feet where the clip has them.
+	for m: Array in [["punch", 0.12, "hand_l"], ["cross", 0.15, "hand_r"], ["hook", 0.22, "hand_r"]]:
+		await reach.call(m[0], m[1], 2)
+		var from := feet.duplicate()
+		await _ticks(int(round(m[1] * 60.0)) - 1)
+		check(c.low_reach.weight() > 0.9, "%s: on him at the hit (%.2f)" % [m[0], c.low_reach.weight()])
+		for b: String in feet:
+			check(from[b].distance_to(feet[b]) < 0.12, "%s: %s stays planted (%.2f m)" % [m[0], b, from[b].distance_to(feet[b])])
+		await _ticks(60)
+	# Without a ragdoll nothing ticks a dead body: it can't be left holding on.
+	c.use_ragdoll = false
+	await reach.call("hook", 0.22, 12)
+	check(c.low_reach.weight() > 0.5, "mid-reach again")
+	c.die()
+	check(c.low_reach.weight() == 0.0 and c._low == "", "death lets go at once")
+	await _ticks(3)
+	c.revive()
+	await _ticks(3)
+	check(c.low_reach.weight() == 0.0, "and a revive doesn't bring it back")
+	await _free_fighter(foe)
+	await _free_fighter(c)
+
+
+func _until(what: Callable, frames: int) -> void:
+	for i in frames:
+		if what.call():
+			return
+		await physics_frame
+		await process_frame
+
+
+## A light strike out of a roll: the roll stops carrying him, the punch shows, and the roll's i-frames
+## run out on their own clock (only a special gives them up).
+func test_light_strike_out_of_a_roll() -> void:
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy.global_position = Vector3(9, 0, 9)
+	await _ticks(5)
+	a.dodge()
+	await _ticks(6)
+	var safe: float = a._iframes
+	check(safe > 0.0, "rolling: i-frames on")
+	a.light()
+	check(a._iframes == safe, "the strike leaves the i-frames alone")
+	await _ticks(3)
+	check(not a.hero.is_acting("dodge") and not a.hero._shot_on("dodge") and a.hero._shot_on("punch"), "the punch replaces the roll")
+	await _ticks(15)
+	check(a.hero.speed() < 0.5, "and he isn't gliding (%.1f m/s)" % a.hero.speed())
+	a.queue_free()
+	await process_frame
+
+
+## The fixes are looks: a cut between any two moves never jumps a hand across the screen in a frame.
+func test_moves_run_into_each_other() -> void:
+	var c := _fighter()
+	c.guard = true
+	await _ticks(40)
+	for pair in [["heavy", "dodge"], ["cross", "punch"], ["hook", "hit_chest"], ["dodge", "heavy"]]:
+		c.act(pair[0], 0.2)
+		await _ticks(16)
+		var before := _shown_head(c)
+		var tick := Engine.get_physics_frames()
+		c.act(pair[1], 0.2)
+		await _ticks(1)
+		await process_frame
+		var ticks := maxi(1, Engine.get_physics_frames() - tick)      # a busy machine runs a few in one frame, and he keeps moving
+		check(_shown_head(c).distance_to(before) < 0.2 * ticks, "%s into %s: no jump (%.2f m in %d ticks)" % [pair[0], pair[1], _shown_head(c).distance_to(before), ticks])
+		await _ticks(100)
+	await _free_fighter(c)
+
+
+var _shown := {}
+
+
+## The head as drawn (after the skeleton's modifiers), in the hero's own space.
+func _shown_head(c: Character3D) -> Vector3:
+	if not c.has_meta("watched"):
+		c.set_meta("watched", true)
+		c.skeleton.skeleton_updated.connect(func(): _shown[c] = c.skeleton.get_bone_global_pose(c.skeleton.find_bone("Head")).origin)
+		c.skeleton.force_update_all_bone_transforms()
+	return _shown.get(c, c.skeleton.get_bone_global_pose(c.skeleton.find_bone("Head")).origin)
+
+
+## A hit's sparks start switched off and are only lit once they're in place (Godot 4.8 draws a burst
+## that is already emitting when it's added at the world origin).
+func test_sparks_start_at_the_hit() -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var lit_early := []
+	holder.child_entered_tree.connect(func(n_): lit_early.append((n_ as CPUParticles3D).emitting))
+	var p: CPUParticles3D = root.get_node("Feel").burst(Vector3(5, 2, 0), 0.6, holder)
+	check(lit_early == [false], "off while it's being placed")
+	check(p.emitting and p.global_position.is_equal_approx(Vector3(5, 2, 0)), "lit at the hit")
+	holder.queue_free()
 	await process_frame
 
 
@@ -589,7 +1478,7 @@ func test_special_rules_in_arena() -> void:
 	check(a._iframes > 0.0, "the roll gives i-frames")
 	a.special("toward")
 	check(a._iframes == 0.0 and a.last_special.get("id", "") != "", "a special out of a roll drops the i-frames")
-	a.hero.tree.set("parameters/shot_lunge/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	a.hero.stop_act("lunge")
 	a.combat.cooldowns.clear()
 	a._move = {}
 	a.hero.act("knockback")
@@ -810,6 +1699,7 @@ func test_pews_dead_minions_stay_dead_and_vesper_is_tinted() -> void:
 	check(b._foes[0].dead and not b._foes[1].dead, "CONTINUE keeps the Zealot dead and the Choir alive")
 	var old: Dictionary = state.duplicate()
 	old.erase("dead_foes")
+	old.erase("dead_foe_ix")              # M6 added the index list; a v3 save has neither
 	var c = PewsArena.new()
 	root.add_child(c)
 	await process_frame
@@ -980,8 +1870,8 @@ func test_save_v3_rewards_move_to_profile_once() -> void:
 		"trophies": ["vesper"], "unlocked_voices": ["vesper"], "extra_special_slots": {"vesper": 1}}}))
 	f.close()
 	var d: Dictionary = save.read()
-	check(d.pews.get("looted", []) == ["candle"], "the v3 run's looted props stay looted")
-	check(int(d._version) == 5 and d.where == "pews" and int(d.pews.phase) == 2 and not d.pews.has("cash"),
+	check(d.realm.get("looted", []) == ["candle"], "the v3 run's looted props stay looted")
+	check(int(d._version) == 6 and d.where == "pews" and int(d.realm.phase) == 2 and not d.realm.has("cash"),
 		"v3 -> v4 keeps the encounter, drops the rewards from the run")
 	save.read()
 	check(int(prof.data.cash) == 10 and int(prof.data.parts) == 8 and int(prof.data.inventory.candle) == 1
@@ -1103,7 +1993,7 @@ func test_raid_resumes_at_its_wave() -> void:
 	g.arena.start_raid()
 	g.arena._next_wave()                       # wave 2 of the raid is on
 	g.save_for_quit()
-	check(int(save.read().get("pews", {}).get("raid_wave", 0)) == 2, "quitting mid-raid saves the wave")
+	check(int(save.read().get("realm", {}).get("raid_wave", 0)) == 2, "quitting mid-raid saves the wave")
 	g.queue_free()
 	await process_frame
 	g = load("res://scenes/game.tscn").instantiate()
@@ -1750,7 +2640,7 @@ func test_freeflow_hud() -> void:
 	await process_frame
 	await process_frame
 	var pad_r: Rect2 = g.pad.get_global_rect()
-	var ring := pad_r.position + pad_r.size * Vector2(0.5, 0.62)
+	var ring: Vector2 = pad_r.position + g.pad.home()
 	for b in [g.counter_btn, g.dodge_btn]:
 		var r: Rect2 = b.get_global_rect()
 		check(pad_r.encloses(r.grow(-1)) and not r.grow(70).has_point(ring), "%s on the pad side, clear of the ring" % b.name)
@@ -1819,7 +2709,9 @@ func test_fox_pet_follows_and_sees() -> void:
 	await process_frame
 	check(is_equal_approx(fox.eye_glow(), idle_glow), "SIGHT off closes it")
 	fox.yipped = true
+	fox.global_position.x = a.hero.global_position.x   # it drifts with frame time, which left it 3.02-3.05 m from its spot (run_at is 3.0)
 	var d0: float = fox.global_position.distance_to(a.hero.global_position)
+	fox.global_position = a.hero.global_position      # not wherever a slow first frame let it walk to: 5 m is close to run_at
 	a.hero.global_position += Vector3(5.0, 0, 0)
 	fox._process(0.1)
 	check(fox.clip == "Run" and fox.speed > fox.cfg().walk_speed, "far behind: it runs (clip %s)" % fox.clip)
@@ -1839,6 +2731,10 @@ func test_fox_pet_follows_and_sees() -> void:
 	check(fox.follow_distance() < float(fox.cfg().fight_distance), "Vesper dead: it comes back to Cain's side")
 	check(preload("res://scripts/settings_sheet.gd").FOX_CREDIT.contains("CC-BY"), "the fox's CC-BY credit is in the game")
 	check(fox.pet_name() == "Vig", "the fox is called Vig (Duff, Nov 26)")
+	for m: MeshInstance3D in fox.model.find_children("*", "MeshInstance3D", true, false):
+		if m.get_skin_reference() != null:
+			var arrays := m.mesh.surface_get_arrays(0)
+			check(arrays[Mesh.ARRAY_NORMAL] != null and arrays[Mesh.ARRAY_BONES] != null, "its body has normals (light and rim need them) and still has bones")
 	a.hero.global_position += Vector3(40.0, 0, 0)
 	fox._process(0.1)
 	check(fox.global_position.distance_to(a.hero.global_position) < 6.0, "left far behind, it catches up at once")
@@ -2012,3 +2908,2366 @@ func test_gus_dice_minion_does_not_break_vesper_heal() -> void:
 	check(a._boss_move == "laying_of_hands" and a.heals_broken == 0, "a minion-only hit must not interrupt Vesper's prayer")
 	a.queue_free()
 	await process_frame
+
+
+## Custom clip (Duff, Dec 17): Cain's LET IT OUT transformation. Same skeleton as the rig Cain plays
+## on today (C3DScript.MODEL_DEFAULT): every bone, parent and rest pose matches. One clip of
+## 2.5-3.5 s, timing map ordered HUMAN < HORNS < DEMON inside the clip, and both feet stay planted
+## on every keyed frame (no lift, no slide). A walk clip must fail the same planted check.
+func test_let_it_out_clip() -> void:
+	var ev: Dictionary = GameData.load_json("anim_events").get("cain_let_it_out", {})
+	check(not ev.is_empty(), "anim_events.json has cain_let_it_out")
+	if ev.is_empty():
+		return
+	var scene: Node = (load(str(ev.file)) as PackedScene).instantiate()
+	var rig: Node = (load(C3DScript.MODEL_DEFAULT) as PackedScene).instantiate()
+	var sk: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+	var sk_rig: Skeleton3D = rig.find_children("*", "Skeleton3D", true, false)[0]
+	check(sk.get_bone_count() == sk_rig.get_bone_count(), "let it out: same bone count as Cain's rig")
+	var same := true
+	for i in sk_rig.get_bone_count():
+		var b := sk_rig.get_bone_name(i)
+		var j := sk.find_bone(b)
+		if j < 0:
+			check(false, "let it out: has bone " + b)
+			same = false
+			continue
+		var par := sk_rig.get_bone_parent(i)
+		var par_name := sk_rig.get_bone_name(par) if par >= 0 else ""
+		var jp := sk.get_bone_parent(j)
+		var jp_name := sk.get_bone_name(jp) if jp >= 0 else ""
+		if par_name != jp_name or not sk.get_bone_rest(j).is_equal_approx(sk_rig.get_bone_rest(i)):
+			check(false, "let it out: %s parent/rest matches Cain's rig" % b)
+			same = false
+	check(same, "let it out: skeleton hierarchy and rest pose match Cain's rig")
+	var ap: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
+	check(ap.has_animation(str(ev.clip)), "let it out: clip " + str(ev.clip))
+	if ap.has_animation(str(ev.clip)):
+		var len_s := ap.get_animation(str(ev.clip)).length
+		check(len_s >= 2.5 and len_s <= 3.5, "let it out: 2.5-3.5 s (%.2f)" % len_s)
+		check(absf(len_s - float(ev.frames) / float(ev.fps)) < 0.05, "let it out: frames/fps match the clip")
+		var fr := [int(ev.human[0]), int(ev.human[1]), int(ev.horns[0]), int(ev.horns_full), int(ev.horns[1]), int(ev.demon[0]), int(ev.demon[1])]
+		var ordered := true
+		for k in fr.size() - 1:
+			ordered = ordered and fr[k] < fr[k + 1]
+		check(ordered and fr[6] == int(ev.frames) and int(ev.ember_burst) == int(ev.demon[0]), "let it out: timing map ordered and inside the clip")
+		root.add_child(scene)
+		var drift := _feet_drift(ap, sk, str(ev.clip), float(ev.fps))
+		check(drift < 0.03, "let it out: both feet planted on every frame (max drift %.3f m)" % drift)
+		var walk := _feet_drift(ap, sk, "Walk", float(ev.fps)) if ap.has_animation("Walk") else -1.0
+		if walk < 0.0:
+			# the clip file carries only its own clip; borrow the rig's walk to prove the check bites
+			rig.free()
+			rig = (load(C3DScript.MODEL_DEFAULT) as PackedScene).instantiate()
+			root.add_child(rig)
+			walk = _feet_drift(rig.find_children("*", "AnimationPlayer", true, false)[0],
+				rig.find_children("*", "Skeleton3D", true, false)[0], "Walk", float(ev.fps))
+			root.remove_child(rig)
+		check(walk > 0.10, "planted-feet check catches a walk (drift %.3f m)" % walk)
+		root.remove_child(scene)
+	scene.free()
+	rig.free()
+
+
+## Largest distance either foot (ankle and toe) moves from where it was on frame 0, in X, Y or Z,
+## sampled on every keyed frame of the clip.
+func _feet_drift(ap: AnimationPlayer, sk: Skeleton3D, clip: String, fps: float) -> float:
+	ap.play(clip)
+	var frames := int(round(ap.get_animation(clip).length * fps))
+	var start := {}
+	var worst := 0.0
+	for f in frames + 1:
+		ap.seek(f / fps, true)
+		for b in ["foot_l", "foot_r", "ball_l", "ball_r"]:
+			var p := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))).origin
+			if f == 0:
+				start[b] = p
+			worst = maxf(worst, (p - start[b]).abs()[(p - start[b]).abs().max_axis_index()])
+	ap.stop()
+	return worst
+
+
+# ---------------------------------------------------------------- M6: the spine (Dec 16)
+
+const Realms = preload("res://scripts/realms.gd")
+const RealmArena = preload("res://scripts/realm_arena.gd")
+
+
+func _fixture_realm() -> Node:
+	var arena = RealmArena.new()
+	arena.config_data = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/realm_fixture.json"))
+	root.add_child(arena)
+	return arena
+
+
+func test_realm_registry_order_and_locks() -> void:
+	var ids: Array = Realms.all().map(func(r): return r.id)
+	check(ids == ["pews", "casino", "quarry", "ballroom", "nursery", "price"], "the six realms, in DESIGN.md's order")
+	check(Realms.open_for([], "pews") and not Realms.open_for([], "casino"), "only the Pews is open at the start")
+	check(Realms.open_for(["vesper"], "casino"), "Vesper opens the Casino")
+	# Every realm's requirement is checked on the rule itself, whether or not it is built yet.
+	var chain := {"quarry": ["gus"], "ballroom": ["gus"], "nursery": ["rook", "ines"], "price": ["hollis"]}
+	for id in chain:
+		check(Realms.requires(Realms.info(id)) == chain[id], "%s needs %s" % [id, chain[id]])
+	check(Realms.requires(Realms.info("quarry")) == Realms.requires(Realms.info("ballroom")), "Quarry and Ballroom open together (either order)")
+	for r: Dictionary in Realms.all():
+		if r.get("built", false) != true:
+			check(not Realms.open_for(["vesper", "gus", "rook", "ines", "hollis"], str(r.id)), "an unbuilt realm (%s) never opens" % r.id)
+			check(Realms.lock_reason([], str(r.id)) == "NOT YET", "an unbuilt realm says NOT YET")
+	check(Realms.lock_reason([], "casino") == "EAT VESPER", "a locked portal names who to eat (%s)" % Realms.lock_reason([], "casino"))
+	check(not Realms.is_hunt("lair") and Realms.is_hunt("casino"), "the lair is not a hunt")
+	check(Realms.boss_short("casino") == "Gus" and Realms.place("pews") == "The Pews", "names come from the registry")
+
+
+func test_realm_make_falls_back_to_pews() -> void:
+	var a: Node = Realms.make("casino")
+	check(a.get_script().resource_path == "res://scripts/casino_arena.gd", "the Casino runs its own script")
+	a.free()
+	for bad in ["nowhere", "price"]:
+		if Realms.built(bad):
+			continue
+		var b: Node = Realms.make(bad)
+		check(b.get_script().resource_path == "res://scripts/pews_arena.gd", "a bad or unbuilt realm id (%s) opens the Pews" % bad)
+		b.free()
+
+
+func test_save_v5_resumes_in_its_realm() -> void:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_v5.json"
+	var f := FileAccess.open(save.path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"level": 1, "score": 0, "hp": 61, "where": "casino", "_version": 5,
+		"pews": {"phase": 2, "boss_hp": 77, "slot_effect": "Jackpot"}}))
+	f.close()
+	var d: Dictionary = save.read()
+	check(int(d._version) == 6 and d.where == "casino" and int(d.hp) == 61, "a v5 save keeps its realm and HP")
+	check(not d.has("pews") and int(d.realm.phase) == 2 and int(d.realm.boss_hp) == 77 and d.realm.slot_effect == "Jackpot",
+		"the v5 encounter blob moves from 'pews' to 'realm' untouched")
+	var arena: Node = Realms.make(str(d.where))
+	check(arena.get_script().resource_path == "res://scripts/casino_arena.gd", "and CONTINUE builds the Casino for it")
+	arena.free()
+	save.clear()
+	save.path = "user://run.json"
+
+
+func test_realm_builds_from_data_alone() -> void:
+	var prof := _fresh_profile("test_prof_realm")
+	var arena = _fixture_realm()
+	await process_frame
+	check(arena.get_script().resource_path == "res://scripts/realm_arena.gd", "no realm-specific script")
+	check(arena.rules.config.boss.id == "testboss" and arena.boss_short() == "Tester" and arena.dummy.name == "Tester", "the boss comes from the file")
+	check(is_equal_approx(arena.rules.boss_hp, 50.0) and arena.dummy.tint == Color("708090"), "phase one HP and tint from the file")
+	check(arena._foes.size() == 2 and arena._foes[0].kind == "Brute" and is_equal_approx(arena._foes[0].max_hp, 40.0), "foes from the file")
+	check(int(arena.rules.config.minions.brute_damage) == 9 and is_equal_approx(float(arena.rules.config.minions.brute_chase_speed), 0.5)
+		and is_equal_approx(float(arena.rules.config.minions.chase_speed), 0.7), "per-foe numbers override the shared defaults")
+	check(arena._foes[1].warn.text == "♦", "a foe's warning shape comes from the file")
+	check(arena._loot_nodes.size() == 2 and arena.get_node_or_null("CollectionPlate") == null, "loot from the file, no Pews plate")
+	check(arena.get_node_or_null("Pillar") != null and arena.blocked(Vector3(-3.5, 0, -0.5), 0.1), "world boxes are built and solid")
+	check(arena.status_text() == "GOAL: HUNT TESTER  STUDY 0%", "the goal names this boss (%s)" % arena.status_text())
+	var spec: Dictionary = {}
+	for n in arena.get_children():
+		if n.get_script() == preload("res://scripts/realm_tuning.gd"):
+			spec = n.tune_spec()
+			n.set("fixture_boss_moves_quake_damage", 31.0)
+	check(spec.has("fixture_boss_phase_hp_2") and spec.has("fixture_minions_brute_hp") and spec.has("fixture_boss_moves_ram_speed"),
+		"every number gets a TUNE slider (%d sliders)" % spec.size())
+	check(not spec.keys().any(func(k): return "spawn" in k or "_at_" in k), "positions are layout, not sliders")
+	check(is_equal_approx(float(arena.rules.config.boss.moves.quake.damage), 31.0), "a slider writes the live rule")
+	arena.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_realm_boss_powers() -> void:
+	var prof := _fresh_profile("test_prof_realm_moves")
+	var dm: Node = root.get_node("DebugMenu")
+	var old_god: bool = dm.god_mode
+	dm.god_mode = false
+	var arena = _fixture_realm()
+	await process_frame
+	arena.encounter_started = true
+	arena.rules.engaged = true
+	for i in arena._foes.size():
+		arena.kill_foe(i)                  # only the boss's powers may touch the hero here
+	# The loadout sets max HP every half second, so the test raises the base it reads.
+	arena.moves = arena.moves.duplicate(true)
+	var use := func(move_name: String, hero_at: Vector3) -> void:
+		arena.max_hp = 1000
+		arena.hp = 1000
+		arena._iframes = 0.0
+		arena._boss_cd = 999.0
+		arena.dummy.position = Vector3(0, 0, -4)
+		arena.hero.position = hero_at
+		arena.rules.config.boss.phase_moves = [[move_name], [move_name], [move_name]]
+		arena._boss_move_index = 0
+		arena._begin_boss_move()
+	# burst: in the radius it hurts, outside it doesn't.
+	use.call("shout", Vector3(0, 0, -2))
+	check(arena._warn.visible and arena._warn.text == "!\nSHOUT" and arena._boss_telegraph > 0.5, "a power is telegraphed with a shape and its name (%s)" % arena._warn.text)
+	arena._execute_boss_move()
+	check(arena.hp == 990, "burst hurts inside its radius (hp %d)" % arena.hp)
+	use.call("shout", Vector3(0, 0, 5))
+	arena._execute_boss_move()
+	check(arena.hp == 1000, "burst misses outside its radius")
+	# flurry: three hits over time.
+	use.call("cuts", Vector3(0, 0, -2))
+	arena._execute_boss_move()
+	arena._boss_cd = 999.0
+	for i in 6:
+		arena._iframes = 0.0
+		arena._tick_powers(0.21)
+	check(arena.hp == 1000 - 12 and arena._flurry.is_empty(), "a burst with hits=3 lands three times (hp %d)" % arena.hp)
+	# zone: sits where the hero stood and ticks; walking out stops it.
+	use.call("swarm", Vector3(2, 0, 2))
+	arena._execute_boss_move()
+	arena._tick_powers(0.15)
+	check(arena.hp == 995 and arena._zones.size() == 1, "a zone ticks on the hero inside it (hp %d)" % arena.hp)
+	arena.hero.position = Vector3(7, 0, 7)
+	arena._iframes = 0.0
+	arena._tick_powers(0.6)
+	check(arena.hp == 995, "a zone does nothing once you walk out")
+	arena._tick_powers(2.0)
+	check(arena._zones.is_empty(), "a zone ends")
+	# heal: lands unless a hit breaks it.
+	arena.rules.boss_hp = 20.0
+	arena.dummy_hp = 20.0
+	use.call("mend", Vector3(0, 0, 5))
+	check(arena._warn.text == "+ HEALING", "a heal has its own tell")
+	arena._execute_boss_move()
+	check(is_equal_approx(arena.rules.boss_hp, 40.0), "heal adds HP (%.0f)" % arena.rules.boss_hp)
+	use.call("mend", Vector3(0, 0, 5))
+	check(arena.break_heal() and arena._boss_telegraph <= 0.0 and arena.heals_broken == 1, "a hit breaks the heal")
+	check(is_equal_approx(arena.rules.boss_hp, 40.0), "a broken heal heals nothing")
+	# shots: fly along where the hero stood.
+	use.call("volley", Vector3(0, 0, 1))
+	arena._execute_boss_move()
+	check(arena._shots.size() == 3, "three shots")
+	for i in 30:
+		arena._tick_powers(0.05)
+	check(arena.hp == 994 and arena._shots.is_empty(), "the middle shot hits a hero who stands still; all shots end (hp %d)" % arena.hp)
+	use.call("volley", Vector3(0, 0, 1))
+	arena._execute_boss_move()
+	arena.hero.position = Vector3(6, 0, -6)
+	for i in 30:
+		arena._tick_powers(0.05)
+	check(arena.hp == 1000, "shots miss a hero who moved")
+	# charge: runs through where the hero stood.
+	use.call("ram", Vector3(0, 0, 1))
+	arena._execute_boss_move()
+	for i in 20:
+		arena._tick_powers(0.05)
+	check(arena.hp == 984 and arena.charge_hits == 1 and arena._charge.is_empty(), "a charge hits once on contact (hp %d)" % arena.hp)
+	check(arena.dummy.position.z > 1.5, "and carries the boss past (z %.1f)" % arena.dummy.position.z)
+	use.call("ram", Vector3(0, 0, 8))
+	arena.rules.config.boss.moves.ram.distance = 40.0
+	arena._execute_boss_move()
+	arena.hero.position = Vector3(7, 0, -7)
+	for i in 100:
+		arena._tick_powers(0.05)
+	check(absf(arena.dummy.position.z) <= 8.31 and arena.hp == 1000, "a charge stops at the wall and misses a hero who stepped aside")
+	# slam: the mark stays where you stood.
+	use.call("quake", Vector3(2, 0, 2))
+	check(arena.get_node_or_null("SlamMark") != null and arena._warn.text.begins_with("▼"), "a slam marks the ground")
+	arena._execute_boss_move()
+	check(arena.hp == 982, "a slam hits a hero still on the mark (hp %d)" % arena.hp)
+	use.call("quake", Vector3(2, 0, 2))
+	arena.hero.position = Vector3(6, 0, 2)
+	arena._execute_boss_move()
+	check(arena.hp == 1000 and arena._slam_mark == null, "walking off the mark dodges it")
+	# armor: hits do less while it holds.
+	use.call("bulwark", Vector3(0, 0, 5))
+	arena._execute_boss_move()
+	arena.rules.boss_hp = 40.0
+	arena.dummy_hp = 40.0
+	arena._damage_dummy({"damage": 10.0, "kind": "light"})
+	check(is_equal_approx(arena.dummy_hp, 35.0), "armor halves a hit (%.1f)" % arena.dummy_hp)
+	arena._tick_powers(3.1)
+	arena._damage_dummy({"damage": 10.0, "kind": "light"})
+	check(is_equal_approx(arena.dummy_hp, 25.0), "and wears off")
+	# grab: close = hurt and he heals; far = nothing.
+	use.call("embrace", Vector3(0, 0, -3))
+	arena._execute_boss_move()
+	check(arena.hp == 988 and is_equal_approx(arena.rules.boss_hp, 40.0), "a grab drains: -12 to you, +15 to him (hp %d, boss %.0f)" % [arena.hp, arena.rules.boss_hp])
+	use.call("embrace", Vector3(0, 0, 4))
+	arena._execute_boss_move()
+	check(arena.hp == 1000, "a grab misses at range")
+	# counter stance: a strike is punished, a COUNTER is not.
+	use.call("riposte", Vector3(0, 0, -3))
+	check(arena._warn.text.begins_with("◆"), "a stance has its own shape")
+	var before: float = arena.dummy_hp
+	arena._damage_dummy({"damage": 10.0, "kind": "light"})
+	check(arena.hp == 986 and is_equal_approx(arena.dummy_hp, before) and arena.stance_punishes == 1, "striking the stance hurts you, not him")
+	use.call("riposte", Vector3(0, 0, -3))
+	arena._damage_dummy({"damage": 10.0, "kind": "counter"})
+	check(arena.hp == 1000 and arena.dummy_hp < before, "a COUNTER beats the stance")
+	check(arena.moves_done.get("burst", 0) >= 3 and arena.moves_done.get("slam", 0) == 2, "finished powers are counted")
+	arena.queue_free()
+	await process_frame
+	dm.god_mode = old_god
+	_restore_profile(prof)
+
+
+func test_realm_three_phases_and_resume() -> void:
+	var prof := _fresh_profile("test_prof_realm_phases")
+	var arena = _fixture_realm()
+	await process_frame
+	var r: Variant = arena.rules
+	var a: Dictionary = r.hit_boss(50.0)
+	check(a.phase_changed and r.boss_phase == 2 and is_equal_approx(r.boss_hp, 60.0), "phase one breaks into two")
+	a = r.hit_boss(60.0)
+	check(a.phase_changed and not a.defeated and r.boss_phase == 3 and is_equal_approx(r.boss_hp, 70.0), "phase two breaks into three")
+	check(arena._move_list() == ["riposte", "embrace"], "each phase has its own powers")
+	var blob: Dictionary = arena.save_state()
+	a = r.hit_boss(70.0)
+	check(a.defeated and r.boss_defeated, "only the last phase kills")
+	arena.queue_free()
+	await process_frame
+	var again = _fixture_realm()
+	await process_frame
+	again.restore_state(blob)
+	check(again.rules.boss_phase == 3 and is_equal_approx(again.rules.boss_hp, 70.0) and not again.boss_defeated, "a phase-three save resumes in phase three")
+	again.queue_free()
+	await process_frame
+	# The Pews is unchanged: two phases.
+	var pews := preload("res://scripts/pews_rules.gd").new()
+	pews.hit_boss(140.0)
+	check(pews.boss_phase == 2 and not pews.boss_defeated and pews.hit_boss(180.0).defeated, "Vesper still has exactly two phases")
+	_restore_profile(prof)
+
+
+func test_realm_hunt_to_voice() -> void:
+	var prof := _fresh_profile("test_prof_realm_hunt")
+	var arena = _fixture_realm()
+	await process_frame
+	arena.debug_defeat()
+	check(arena.boss_defeated and arena.rules.boss_phase == 3, "the dev skip walks all three phases")
+	check(arena.context_label() == "FINISH", "a fallen boss offers FINISH")
+	var res: Dictionary = arena.choose_finisher("CLEAN")
+	check(res.trophy_id == "testboss" and prof.data.trophies.has("testboss") and int(prof.data.corruption) == 5, "CLEAN: trophy and +5 corruption")
+	check(arena.context_label() == "EAT", "then EAT")
+	arena.context_action()
+	check(prof.data.voices.has("testboss") and int(prof.data.corruption) == 15 and arena.portal_ready, "EAT: the voice, +10 corruption, the portal")
+	check(arena.context_label() == "RETURN HOME" and arena.status_text() == "RETURN HOME", "and the way home")
+	arena.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_brutal_power_is_capped() -> void:
+	var p := LairRules.blank()
+	var lair := GameData.load_json("lair")
+	for i in 6:
+		LairRules.raise_voice(p, "vesper", 1, lair)
+	check(int(p.voice_levels.vesper) == int(lair.voice_level_cap) and int(lair.voice_level_cap) == 3, "BRUTAL stops at level 3 however often a boss is re-hunted")
+	var prof := _fresh_profile("test_prof_cap")
+	prof.data.voice_levels["vesper"] = 3
+	var pews = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(pews)
+	await process_frame
+	pews.debug_defeat()
+	pews.choose_finisher("BRUTAL")
+	check(int(prof.data.voice_levels.vesper) == 3, "a BRUTAL finisher in the Pews respects the cap")
+	pews.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_run_seed_repeats() -> void:
+	var old: int = Realms.run_seed
+	Realms.run_seed = 0
+	check(Realms.seed_scene() == 0, "normal play leaves the engine's seed alone")
+	Realms.run_seed = 7
+	Realms._loads = 0
+	var s1 := Realms.seed_scene()
+	var a := [randi(), randf()]
+	var s2 := Realms.seed_scene()
+	Realms._loads = 0
+	check(Realms.seed_scene() == s1 and [randi(), randf()] == a, "the same run seed gives the same rolls")
+	check(s1 != s2 and s1 != 0, "each scene load gets its own seed")
+	Realms.run_seed = old
+	randomize()
+
+
+func test_voice_grudge_is_data() -> void:
+	var p := LairRules.blank()
+	LairRules.add_voice(p, "vesper")
+	LairRules.add_voice(p, "gus")
+	check(not LairRules.voice_locked(p, "vesper") and LairRules.voice_grudge("vesper").is_empty(), "a voice with no grudge is never locked")
+	check(LairRules.voice_locked(p, "gus") and LairRules.voice_slots(p) == {"up": "vesper"}, "Gus's moves stay locked while his debt is unpaid")
+	check(str(LairRules.voice_grudge("gus").flag) == "gus_debt_paid", "the lock names its profile flag in data")
+	p.gus_debt_paid = true
+	check(not LairRules.voice_locked(p, "gus") and LairRules.voice_slots(p) == {"up": "vesper", "down": "gus"}, "paying it unlocks him")
+	for f in DirAccess.get_files_at("res://data/voices"):
+		var v: Dictionary = GameData.load_json("voices/" + f.get_basename())
+		if v.has("grudge"):
+			for k in ["flag", "locked", "todo", "done"]:
+				check(v.grudge.has(k), "%s's grudge has '%s'" % [f, k])
+	check(not FileAccess.get_file_as_string("res://scripts/lair_sheets.gd").contains('"gus"')
+		and not FileAccess.get_file_as_string("res://scripts/hunt_arena.gd").contains('== "gus"'), "no voice is special-cased by name in the sheets or the loadout")
+
+
+# M6 review fixes (Dec 16): each of these was a confirmed finding.
+
+func test_lair_south_end_is_closed() -> void:
+	var prof := _fresh_profile("test_prof_lair_wall")
+	var lair = preload("res://scripts/lair_arena.gd").new()
+	root.add_child(lair)
+	await process_frame
+	await physics_frame
+	var s := float(lair.cfg.layout.south) + 2.0
+	var hit := lair.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(0, 1.0, s - 1.0), Vector3(0, 1.0, s + 3.0)))
+	check(not hit.is_empty(), "something solid stops the hero at the lair's south edge (he fell out there in the Furfur fight)")
+	var corner := lair.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(float(lair.cfg.layout.half_width) - 0.3, 1.0, s - 1.0), Vector3(float(lair.cfg.layout.half_width) - 0.3, 1.0, s + 3.0)))
+	check(not corner.is_empty(), "and it reaches the corners")
+	lair.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_same_kind_foes_resume_separately() -> void:
+	var prof := _fresh_profile("test_prof_same_kind")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/realm_fixture.json"))
+	data.foes = [{"kind": "Brute", "at": [-3, 0, -1.6], "hp": 40, "damage": 9}, {"kind": "Brute", "at": [3, 0, -2], "hp": 40, "damage": 9}]
+	var arena = RealmArena.new()
+	arena.config_data = data
+	root.add_child(arena)
+	await process_frame
+	arena.kill_foe(1)
+	var blob: Dictionary = arena.save_state()
+	arena.queue_free()
+	await process_frame
+	var again = RealmArena.new()
+	again.config_data = data
+	root.add_child(again)
+	await process_frame
+	again.restore_state(blob)
+	check(again._foes[1].dead and not again._foes[0].dead, "killing one of two same-kind foes leaves the other alive after CONTINUE")
+	# An old save (kinds only) still loads the old way.
+	again.restore_state({"dead_foes": ["Brute"], "phase": 1})
+	check(again._foes[0].dead, "a pre-M6 save's kind list still works")
+	again.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_realm_config_is_forgiving() -> void:
+	var c: Dictionary = RealmArena.build_config({"id": "bare", "boss": {"id": "bareboss", "moves": {"hit": {"kind": "burst", "damage": 5}}}})
+	check(str(c.voice.id) == "bareboss" and c.boss.phase_hp.size() >= 1, "a realm file with no voice id or phase HP still gets both")
+	var one := preload("res://scripts/pews_rules.gd").new(RealmArena.build_config({"id": "one", "boss": {"id": "oneboss", "phase_hp": [50]}}))
+	check(one.hit_boss(50.0).defeated and one.boss_phase == 1, "a one-phase boss dies at the end of that phase, with no phantom second one")
+	one.finish("CLEAN")
+	check(str(one.eat().voice_id) == "oneboss", "EAT gives that boss's voice, never Vesper's by default")
+	for r: Dictionary in Realms.all():
+		if r.get("built", false) == true and not r.has("script"):
+			var cfg: Dictionary = RealmArena.build_config(GameData.load_json("realms/" + str(r.id)))
+			check(str(cfg.voice.id) == str(r.boss_short).to_lower() and str(cfg.boss.id) == str(cfg.voice.id), "%s: voice id, boss id and registry name agree" % r.id)
+
+
+func test_realm_tuning_floors() -> void:
+	var cfg: Dictionary = RealmArena.build_config(JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/realm_fixture.json")))
+	var tuner = preload("res://scripts/realm_tuning.gd").new("fixture", cfg)
+	var spec: Dictionary = tuner.tune_spec()
+	for k in ["fixture_boss_moves_ram_speed", "fixture_boss_moves_volley_speed", "fixture_boss_phase_hp_0", "fixture_minions_brute_hp"]:
+		check(float(spec[k][0]) > 0.0, "%s can't be dragged to zero (min %.2f)" % [k, float(spec[k][0])])
+	check(is_equal_approx(float(spec["fixture_boss_moves_swarm_first_tick"][0]), 0.025) and float(spec["fixture_boss_moves_ram_damage"][0]) == 1.0, "small numbers keep a small floor, whole numbers a floor of 1")
+	tuner.free()
+
+
+func test_brutal_cap_never_lowers() -> void:
+	var p := LairRules.blank()
+	var lair := GameData.load_json("lair")
+	p.voice_levels["vesper"] = 5           # a profile from before the cap
+	LairRules.raise_voice(p, "vesper", 1, lair)
+	check(int(p.voice_levels.vesper) == 5, "the cap never takes power away from an old profile")
+	check(LairRules.voice_gain(p, "vesper", 1, lair) == 0 and LairRules.voice_gain(LairRules.blank(), "vesper", 1, lair) == 1, "the finisher sheet can tell a full voice from one with room")
+	check(preload("res://scripts/lair_tuning.gd").PATHS.has("voice_level_cap"), "the cap has a TUNE slider")
+
+
+func test_unbuilt_realm_save_opens_a_clean_pews() -> void:
+	var d := {"where": "quarry", "realm": {"phase": 2, "boss_hp": 3, "boss_defeated": true}}
+	if Realms.built("quarry"):
+		d.where = "nowhere"
+	var fixed: Dictionary = Realms.sane_save(d)
+	check(fixed.where == "pews" and fixed.get("realm", {}).is_empty(), "a save for a realm this build can't open starts the Pews fresh, without the other realm's fight state")
+	var ok: Dictionary = Realms.sane_save({"where": "casino", "realm": {"phase": 2}})
+	check(ok.where == "casino" and int(ok.realm.phase) == 2, "a good save is left alone")
+	check(Realms.sane_save({"where": "lair", "realm": {"raid_wave": 2}}).realm.raid_wave == 2, "so is the lair's")
+
+
+# ---------------------------------------------------------------- M7: Quarry and Ballroom (Dec 16)
+
+func _data_realms() -> Array:
+	return Realms.all().filter(func(r): return r.get("built", false) == true and not r.has("script"))
+
+
+func test_data_realms_are_complete() -> void:
+	check(_data_realms().map(func(r): return r.id) == ["quarry", "ballroom", "nursery", "price"], "the Quarry, the Ballroom, the Nursery and Price & Partners are built from data")
+	var kinds := ["burst", "zone", "heal", "shots", "charge", "slam", "armor", "grab", "counter", "lull", "objection"]
+	for r: Dictionary in _data_realms():
+		var id := str(r.id)
+		var c: Dictionary = RealmArena.build_config(GameData.load_json("realms/" + id))
+		check(c.boss.phase_hp.size() >= 2 and c.boss.moves.size() == 3, "%s: at least two phases and three powers" % id)
+		for m in c.boss.moves:
+			check(kinds.has(str(c.boss.moves[m].get("kind", ""))), "%s: power '%s' has a known kind" % [id, m])
+			check(float(c.boss.moves[m].get("telegraph", 0.0)) >= 0.5, "%s: '%s' is telegraphed for 0.5 s or more (BUILD_SPEC)" % [id, m])
+		var used := {}
+		for phase: Array in c.boss.get("phase_moves", []):
+			for m in phase:
+				used[m] = true
+				check(c.boss.moves.has(m), "%s: phase list names a real power (%s)" % [id, m])
+		check(used.size() == 3, "%s: every power is used in some phase" % id)
+		check(c.foes.size() >= 1 and c.hazards.size() >= 1, "%s: an enemy type and a hazard" % id)
+		if r.get("finale", false) == true:
+			# Price & Partners: three phases, no loot, no voice (you're there to collect).
+			check(c.boss.phase_hp.size() == 3 and c.loot.is_empty() and c.get("finale", false) == true, "%s: three phases, no loot, marked as the finale in both files" % id)
+			continue
+		for item: Dictionary in c.loot:
+			check(c.field.loot_at.has(str(item.id)), "%s: loot '%s' has a place in the room" % [id, item.id])
+		var voice: Dictionary = GameData.load_json("voices/" + str(c.voice.id))
+		check(str(voice.get("id", "")) == str(c.voice.id) and voice.has("special"), "%s: its voice file exists with a special" % id)
+		for k in ["lair", "fight", "low_hp", "combo", "kill"]:
+			check(not voice.get("lines", {}).get(k, []).is_empty(), "%s: the voice has a '%s' line" % [id, k])
+		check(GameData.load_json("trophies").trophies.has(str(c.boss.id)), "%s: its trophy exists" % id)
+		check(not str(c.voice.get("dialogue", "")).is_empty(), "%s: the eaten boss says something" % id)
+	var q: Dictionary = RealmArena.build_config(GameData.load_json("realms/quarry")).boss.moves
+	check(q.bulwark.kind == "armor" and q.battering_ram.kind == "charge" and q.quake.kind == "slam", "Rook: Bulwark, Battering Ram, Quake (DESIGN.md)")
+	var b: Dictionary = RealmArena.build_config(GameData.load_json("realms/ballroom")).boss.moves
+	check(b.riposte.kind == "counter" and b.fleche.kind == "charge" and b.thousand_cuts.kind == "burst" and int(b.thousand_cuts.hits) > 1, "Ines: Riposte, Fleche, Thousand Cuts (DESIGN.md)")
+
+
+func test_quarry_and_ballroom_open_in_either_order() -> void:
+	check(not Realms.open_for(["vesper"], "quarry") and not Realms.open_for(["vesper"], "ballroom"), "neither opens before Gus is eaten")
+	check(Realms.open_for(["vesper", "gus"], "quarry") and Realms.open_for(["vesper", "gus"], "ballroom"), "Gus opens both at once")
+	check(Realms.open_for(["vesper", "gus", "ines"], "quarry") and Realms.open_for(["vesper", "gus", "rook"], "ballroom"), "doing one first leaves the other open")
+	check(not Realms.open_for(["vesper", "gus", "rook"], "nursery") and not Realms.open_for(["vesper", "gus", "ines"], "nursery"), "the Nursery needs both")
+	check(Realms.open_for(["vesper", "gus", "rook", "ines"], "nursery") and not Realms.open_for(["vesper", "gus", "rook", "ines"], "price"), "both open the Nursery; Price & Partners waits for Hollis")
+	check(Realms.open_for(["vesper", "gus", "rook", "ines", "hollis"], "price"), "Hollis opens Price & Partners")
+
+
+func test_realms_build_and_run() -> void:
+	var prof := _fresh_profile("test_prof_m7")
+	for r: Dictionary in _data_realms():
+		var arena: Node = Realms.make(str(r.id))
+		root.add_child(arena)
+		await process_frame
+		check(arena.get_script().resource_path == "res://scripts/realm_arena.gd" and arena.boss_short() == str(r.boss_short), "%s builds from data with its own boss" % r.id)
+		check(arena._foes.size() == arena.rules.config.foes.size() and arena._loot_nodes.size() == arena.rules.config.loot.size(), "%s: foes and loot are in the room" % r.id)
+		check(not arena.blocked(arena.hero.position, 0.3) and not arena.blocked(arena.dummy.position, 0.3), "%s: nobody spawns inside a prop" % r.id)
+		for foe in arena._foes:
+			check(not arena.blocked(foe.actor.position, 0.3), "%s: no minion spawns inside a prop" % r.id)
+		# Nothing hangs over the floor: the camera looks straight down through it (Dec 16 render).
+		for b: Dictionary in arena.rules.config.world.boxes:
+			if b.get("solid", true) != true:
+				check(maxf(float(b.a[1]), float(b.b[1])) <= 0.5, "%s: no unsolid slab floats over the floor" % r.id)
+		arena.debug_defeat()
+		if r.get("finale", false) == true:
+			var reached := [false]
+			arena.finale_reached.connect(func(): reached[0] = true)
+			check(arena.context_label() == "COLLECT" and arena.status_text() == "COLLECT WHAT YOU ARE OWED", "%s: the fallen boss offers COLLECT, not FINISH or EAT" % r.id)
+			arena.context_action()
+			check(reached[0] and not prof.data.voices.has("price") and not arena.portal_ready, "%s: COLLECT ends the run; Price is never a voice" % r.id)
+		else:
+			arena.choose_finisher("CLEAN")
+			arena.context_action()
+			check(prof.data.voices.has(str(r.boss_short).to_lower()) and prof.data.trophies.has(str(r.boss_short).to_lower()) and arena.portal_ready, "%s: the hunt ends in a trophy, a voice and the way home" % r.id)
+		arena.queue_free()
+		await process_frame
+	_restore_profile(prof)
+
+
+func test_rockfall_hurts_whoever_is_under_it() -> void:
+	var prof := _fresh_profile("test_prof_rock")
+	var dm: Node = root.get_node("DebugMenu")
+	var old_god: bool = dm.god_mode
+	dm.god_mode = false
+	var arena: Node = Realms.make("quarry")
+	root.add_child(arena)
+	await process_frame
+	var rock: Dictionary = arena._hazard("rockfall")
+	arena.moves = arena.moves.duplicate(true)
+	arena._tick_hazards(float(rock.every) + 1.0)
+	check(arena._rocks.is_empty(), "no rock falls before the fight starts")
+	arena.encounter_started = true
+	arena.rules.engaged = true
+	arena._boss_cd = 999.0
+	arena.max_hp = 500
+	arena.hp = 500
+	arena.hero.position = Vector3(0, 0, 3)
+	arena._foes[0].actor.position = Vector3(0.8, 0, 3)
+	arena._foes[1].actor.position = Vector3(7, 0, 7)
+	arena.dummy.position = Vector3(-0.8, 0, 3)
+	var boss_before: float = arena.dummy_hp
+	arena._tick_hazards(float(rock.every) + 0.01)
+	check(arena._rocks.size() == 1 and arena.get_node_or_null("RockMark") != null, "a ring marks the ground first")
+	check(arena.danger_spots().size() == 1 and arena.danger_spots()[0].at.distance_to(Vector3(0, 0, 3)) < 0.01, "the mark is where the hero stood")
+	check(arena.hp == 500 and arena.rockfalls == 0, "nothing lands during the warning")
+	arena._tick_hazards(float(rock.delay) + 0.01)
+	check(arena.rockfalls == 1 and arena.hp == 500 - int(rock.damage), "rock hurts a hero who stays (hp %d)" % arena.hp)
+	check(is_equal_approx(arena._foes[0].hp, 70.0 - float(rock.foe_damage)) and is_equal_approx(arena._foes[1].hp, 70.0), "it hurts the minion under it and not the one across the pit")
+	check(is_equal_approx(arena.dummy_hp, boss_before - float(rock.boss_damage)), "and Rook, if you bait him under it")
+	arena.hp = 500
+	arena._iframes = 0.0
+	arena._tick_hazards(float(rock.every) + 0.01)
+	arena.hero.position = Vector3(6, 0, -3)
+	arena._tick_hazards(float(rock.delay) + 0.01)
+	check(arena.hp == 500 and arena.rockfalls == 2, "walking off the mark avoids it")
+	arena.queue_free()
+	await process_frame
+	dm.god_mode = old_god
+	_restore_profile(prof)
+
+
+func test_mirror_cuts_both_ways() -> void:
+	var prof := _fresh_profile("test_prof_mirror")
+	var dm: Node = root.get_node("DebugMenu")
+	var old_god: bool = dm.god_mode
+	dm.god_mode = false
+	var arena: Node = Realms.make("ballroom")
+	root.add_child(arena)
+	await process_frame
+	var mirror: Dictionary = arena._hazard("mirror")
+	check(arena._mirrors.size() == 2, "two mirrors in the room")
+	var at: Vector3 = arena._mirrors[0].at
+	var inside := at + Vector3(1.4, 0, 0) if at.x < 0 else at - Vector3(1.4, 0, 0)
+	arena.hero.position = inside
+	arena._tick_hazards(0.016)
+	check(arena.context_label() != "SHATTER", "no SHATTER before the fight (a hunter doesn't announce himself)")
+	arena.encounter_started = true
+	arena.rules.engaged = true
+	arena._boss_cd = 999.0
+	arena.moves = arena.moves.duplicate(true)
+	arena.max_hp = 500
+	arena.hp = 500
+	arena._foes[0].actor.position = inside + Vector3(0, 0, 1.0)
+	arena._foes[1].actor.position = Vector3(0, 0, 7.5)
+	arena.dummy.position = inside + Vector3(0, 0, -1.2)
+	var boss_before: float = arena.dummy_hp
+	arena._tick_hazards(0.016)
+	check(arena.context_label() == "SHATTER", "SHATTER is offered beside a mirror in the fight")
+	arena.context_action()
+	check(arena._mirrors[0].broken and arena.mirrors_shattered == 1, "it breaks")
+	check(arena.hp == 500 - int(mirror.self_damage), "it cuts you too (hp %d)" % arena.hp)
+	check(is_equal_approx(arena._foes[0].hp, 34.0 - float(mirror.foe_damage)) and is_equal_approx(arena._foes[1].hp, 34.0), "it cuts the duelist beside it, not the one across the room")
+	check(is_equal_approx(arena.dummy_hp, boss_before - float(mirror.boss_damage)), "and Ines when she stands close")
+	arena._tick_hazards(0.016)
+	check(arena.context_label() != "SHATTER" and not arena.shatter_mirror(0), "a mirror breaks once")
+	# A stance never punishes the mirror: only a strike does.
+	arena.rules.config.boss.phase_moves = [["riposte"], ["riposte"]]
+	arena._boss_move_index = 0
+	arena.dummy.position = arena._mirrors[1].at
+	arena._begin_boss_move()
+	arena.hp = 500
+	arena._iframes = 0.0
+	arena.shatter_mirror(1)
+	check(arena.stance_punishes == 0 and arena.hp == 500 - int(mirror.self_damage), "shattering a mirror on a riposting Ines is not punished as a strike")
+	var blob: Dictionary = arena.save_state()
+	arena.queue_free()
+	await process_frame
+	var again: Node = Realms.make("ballroom")
+	root.add_child(again)
+	await process_frame
+	again.restore_state(blob)
+	check(again._mirrors[0].broken and again._mirrors[1].broken, "broken mirrors stay broken on CONTINUE")
+	again.queue_free()
+	await process_frame
+	dm.god_mode = old_god
+	_restore_profile(prof)
+
+
+# ---------------------------------------------------------------- M8: Nursery, Price & Partners, the ending (Dec 16)
+
+const EndingRules = preload("res://scripts/ending_rules.gd")
+
+
+func _fight_ready(id: String) -> Node:
+	var arena: Node = Realms.make(id)
+	root.add_child(arena)
+	return arena
+
+
+func test_hollis_and_price_powers_match_the_design() -> void:
+	var n: Dictionary = RealmArena.build_config(GameData.load_json("realms/nursery")).boss.moves
+	check(n.embrace.kind == "grab" and n.swarm.kind == "zone" and n.lullaby.kind == "lull", "Hollis: Embrace, Swarm, Lullaby (DESIGN.md)")
+	var c: Dictionary = RealmArena.build_config(GameData.load_json("realms/price"))
+	check(c.boss.moves.objection.kind == "objection" and c.boss.phase_hp.size() == 3, "Price: three phases and OBJECTION (BUILD_SPEC)")
+	for phase: Array in c.boss.phase_moves:
+		check(phase.has("objection"), "Price objects in every phase")
+	check(not c.hazards.filter(func(h): return h.kind == "fine_print").is_empty(), "Price & Partners has fine-print floors")
+
+
+func test_lullaby_sleep() -> void:
+	var prof := _fresh_profile("test_prof_lull")
+	var dm: Node = root.get_node("DebugMenu")
+	var old_god: bool = dm.god_mode
+	dm.god_mode = false
+	var arena := _fight_ready("nursery")
+	await process_frame
+	var lull: Dictionary = arena._hazard("lullaby")
+	arena._tick_sleep(1.0)
+	check(is_zero_approx(arena.drowsy), "no drowsiness before the fight")
+	arena.encounter_started = true
+	arena.rules.engaged = true
+	arena._boss_cd = 999.0
+	for i in arena._foes.size():
+		arena.kill_foe(i)
+	arena._tick_sleep(0.016)
+	arena._tick_sleep(1.0)
+	check(arena.drowsy >= float(lull.rate) and arena.drowsy < float(lull.rate) * 1.1, "standing still fills it (%.0f after a second)" % arena.drowsy)
+	arena.hero.global_position += Vector3(2.0, 0, 0)
+	arena._tick_sleep(0.5)
+	check(arena.drowsy < float(lull.rate) and arena.asleep <= 0.0, "moving drains it (%.0f)" % arena.drowsy)
+	arena.drowsy = 99.9
+	arena._tick_sleep(0.5)
+	check(arena.asleep > 0.0 and arena.sleeps == 1 and arena.status_text().contains("ASLEEP"), "at 100 you fall asleep, and the HUD says so")
+	var before: int = arena.hits_landed
+	arena._input_move({"kind": "light"})
+	check(arena._move.is_empty() and arena.hits_landed == before, "asleep: a strike does nothing")
+	arena.hp = arena.max_hp
+	arena._hurt("zone", 5, arena.dummy.global_position)
+	arena._tick_sleep(0.016)
+	arena._tick_sleep(0.016)
+	check(arena.asleep <= 0.0 and arena.drowsy < 50.0, "a hit wakes you, and you stay awake on the next frames (drowsy %.0f)" % arena.drowsy)
+	arena.drowsy = 100.0
+	arena._tick_sleep(0.016)
+	var cd: float = arena._dodge_cd
+	arena._dodge_cd = 0.0
+	arena.dodge()
+	check(arena.asleep > 0.0 and is_zero_approx(arena._dodge_cd) and not arena.counter_ready() and arena.context_label() == "", "asleep: no DODGE, no COUNTER, no context action")
+	arena._dodge_cd = cd
+	arena._wake()
+	arena.drowsy = 100.0
+	arena._tick_sleep(0.016)
+	arena._tick_sleep(float(lull.sleep) + 0.1)
+	check(arena.asleep <= 0.0 and is_zero_approx(arena.drowsy), "otherwise you wake when the sleep runs out, rested")
+	# Hollis's Lullaby adds to it.
+	arena.drowsy = 0.0
+	arena.rules.config.boss.phase_moves = [["lullaby"], ["lullaby"]]
+	arena._boss_move_index = 0
+	arena.hero.position = arena.dummy.position + Vector3(0, 0, 3)
+	arena._begin_boss_move()
+	arena._execute_boss_move()
+	check(is_equal_approx(arena.drowsy, float(arena.rules.config.boss.moves.lullaby.amount)), "her Lullaby adds drowsiness in its radius (%.0f)" % arena.drowsy)
+	arena.queue_free()
+	await process_frame
+	dm.god_mode = old_god
+	_restore_profile(prof)
+
+
+func test_objection_voids_specials_and_a_loophole_answers() -> void:
+	var prof := _fresh_profile("test_prof_objection")
+	var arena := _fight_ready("price")
+	await process_frame
+	arena.encounter_started = true
+	arena.rules.engaged = true
+	arena._boss_cd = 999.0
+	arena.hero.position = Vector3(7, 0, 7)                  # off the fine print
+	check(not arena.specials_void() and not arena._special_move("toward").is_empty(), "specials work to begin with")
+	arena.combat.cooldowns.clear()
+	arena.rules.config.boss.phase_moves = [["objection"], ["objection"], ["objection"]]
+	arena._boss_move_index = 0
+	arena._begin_boss_move()
+	check(arena._warn.text.begins_with("§"), "OBJECTION has its own shape")
+	check(not arena.loophole_ready() and arena.context_label() != "LOOPHOLE", "no loophole without a clause read")
+	arena._execute_boss_move()
+	check(arena.void_time > 0.0 and arena.specials_void() and arena._special_move("toward").is_empty() and arena.specials_voided == 1, "OBJECTION voids specials")
+	check(not arena.combat.light().is_empty(), "plain strikes still work")
+	check(arena.status_text().contains("SPECIALS VOID"), "the HUD says specials are void")
+	arena._tick_sleep(float(arena.rules.config.boss.moves.objection.duration) + 0.1)
+	check(not arena.specials_void(), "it runs out")
+	# With a clause from Furfur's cage, LOOPHOLE throws it out.
+	prof.data.clauses_read = 1
+	arena._begin_boss_move()
+	check(arena.loophole_ready() and arena.context_label() == "LOOPHOLE", "a clause read makes LOOPHOLE available while he objects")
+	var hp_before: float = arena.dummy_hp
+	arena.context_action()
+	check(arena.loopholes == 1 and arena._boss_telegraph <= 0.0 and arena.void_time <= 0.0 and arena.dummy_hp < hp_before, "LOOPHOLE cancels the objection and hurts him")
+	arena._begin_boss_move()
+	arena._execute_boss_move()
+	check(arena.specials_void() and arena.loophole_ready(), "a loophole also ends an objection already in force")
+	arena.use_loophole()
+	check(not arena.specials_void(), "specials are back")
+	# Fine print.
+	var spot: Vector3 = arena._fine[0].at
+	arena.hero.position = spot
+	arena.hero.global_position = spot
+	check(arena._fine.size() == 3 and arena.specials_void() and arena._special_move("toward").is_empty(), "standing on fine print voids specials")
+	arena.hero.global_position = spot + Vector3(float(arena._fine[0].radius) + 0.5, 0, 0)
+	check(not arena.specials_void(), "stepping off restores them")
+	arena._hazard("fine_print").radius = float(arena._fine[0].radius) + 2.0
+	check(arena.specials_void(), "the fine-print radius slider acts on the live rule")
+	arena.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_ending_bands_and_record() -> void:
+	var data := GameData.load_json("endings")
+	var want := {0: "paid_in_full", 33: "paid_in_full", 34: "new_partner", 66: "new_partner", 67: "the_devil_you_owe", 100: "the_devil_you_owe"}
+	for c in want:
+		check(str(EndingRules.pick(c, data).id) == want[c], "corruption %d -> %s" % [c, want[c]])
+	for c in range(0, 101):
+		check(not EndingRules.pick(c, data).is_empty(), "every corruption value has an ending (%d)" % c) if c % 10 == 0 else null
+	for e: Dictionary in data.endings:
+		check(e.cards.size() >= 1 and not str(e.title).is_empty(), "%s has a title and cards" % e.id)
+		for card: Array in e.cards:
+			check(card.size() == 2 and str(card[0]).length() <= 70, "%s: a card is two short lines" % e.id)
+	var credits := JSON.stringify(data.credits)
+	for word in ["Claude", "Grok", "ChatGPT", "Codex", "Gemini", "Anthropic", "OpenAI", " AI"]:
+		check(not credits.contains(word), "credits name no AI tools (%s)" % word)
+	check(credits.contains("3 Eyed Fox Studios") and credits.contains("tomkranis") and credits.contains("CC-BY 4.0"), "credits name the studio and carry the fox's CC-BY credit")
+	var p := LairRules.blank()
+	check(int(p.runs_finished) == 0 and p.endings == [], "a new profile has finished nothing")
+	EndingRules.record(p, "new_partner")
+	EndingRules.record(p, "new_partner")
+	EndingRules.record(p, "paid_in_full")
+	check(int(p.runs_finished) == 3 and p.endings == ["new_partner", "paid_in_full"], "runs are counted; each ending is remembered once")
+	var old := {"cash": 5}
+	root.get_node("Profile")._migrate(old)
+	check(old.has("runs_finished") and old.has("endings"), "an older profile gains the new keys")
+
+
+func test_ending_scene_reaches_credits_and_title() -> void:
+	for id in ["paid_in_full", "the_devil_you_owe"]:
+		EndingRules.pending = id
+		var scene: Control = (load("res://scenes/ending.tscn") as PackedScene).instantiate()
+		var vp := SubViewport.new()
+		vp.size = Vector2i(960, 540)
+		root.add_child(vp)
+		vp.add_child(scene)
+		await process_frame
+		check(str(scene.ending.id) == id and scene.text.text == str(scene.ending.title), "the ending scene opens on %s's title" % id)
+		var taps := 0
+		while not scene.in_credits and taps < 20:
+			scene.next()
+			taps += 1
+		check(scene.in_credits and taps == scene.cards().size() + 1, "a tap per card leads to the credits (%d taps)" % taps)
+		await process_frame
+		var roll: Control = scene.get_node("Credits")
+		check(roll.get_child_count() > 6 and roll.position.y > 0.0, "the credits start below the screen")
+		var y0: float = roll.position.y
+		scene._process(1.0)
+		check(roll.position.y < y0, "and roll upward")
+		check(scene.get_node("Skip").get_global_rect().size.y >= UI.MIN_TOUCH, "SKIP is a full-size touch target")
+		scene.set_process(false)
+		vp.queue_free()
+		await process_frame
+	EndingRules.pending = ""
+
+
+# M7 review fixes (Dec 16): each was a confirmed finding.
+
+func test_every_realm_boss_power_runs_with_its_own_numbers() -> void:
+	var prof := _fresh_profile("test_prof_real_moves")
+	var dm: Node = root.get_node("DebugMenu")
+	var old_god: bool = dm.god_mode
+	dm.god_mode = false
+	for r: Dictionary in _data_realms():
+		var arena: Node = Realms.make(str(r.id))
+		root.add_child(arena)
+		await process_frame
+		arena.encounter_started = true
+		arena.rules.engaged = true
+		for i in arena._foes.size():
+			arena.kill_foe(i)
+		arena.moves = arena.moves.duplicate(true)
+		for move_name: String in arena.rules.config.boss.moves:
+			var data: Dictionary = arena.rules.config.boss.moves[move_name]
+			var kind := str(data.kind)
+			arena.max_hp = 1000
+			arena.hp = 1000
+			arena._iframes = 0.0
+			arena.asleep = 0.0
+			arena.drowsy = 0.0
+			arena.void_time = 0.0
+			arena.dummy.position = Vector3(0, 0, -4)
+			arena.hero.position = Vector3(0, 0, -2.6)
+			arena.hero.global_position = Vector3(0, 0, -2.6)
+			arena.rules.config.boss.phase_moves = [[move_name], [move_name], [move_name]]
+			arena._boss_move_index = 0
+			arena._begin_boss_move()
+			check(arena._warn.visible and arena._boss_telegraph >= 0.5, "%s/%s is telegraphed" % [r.id, move_name])
+			var boss_hp: float = arena.dummy_hp
+			if kind == "counter":
+				arena._damage_dummy({"damage": 5.0, "kind": "light"})
+				check(arena.hp == 1000 - int(data.damage) and is_equal_approx(arena.dummy_hp, boss_hp), "%s/%s punishes a strike with its own damage" % [r.id, move_name])
+				continue
+			arena._execute_boss_move()
+			arena._boss_cd = 999.0
+			for step in 40:
+				arena._iframes = 0.0
+				arena._tick_powers(0.05)
+				arena._tick_hazards(0.0)
+			match kind:
+				"armor":
+					check(is_equal_approx(arena._armor_scale, float(data.scale)), "%s/%s sets its own armor scale" % [r.id, move_name])
+					arena._armor_time = float(data.duration)        # the 2 s of ticking above used it up
+					var before: float = arena.dummy_hp
+					arena._damage_dummy({"damage": 10.0, "kind": "light"})
+					check(is_equal_approx(before - arena.dummy_hp, 10.0 * float(data.scale)), "%s/%s cuts a hit to its own scale" % [r.id, move_name])
+				"lull":
+					check(is_equal_approx(arena.drowsy, float(data.amount)) or arena.asleep > 0.0, "%s/%s adds its own drowsiness" % [r.id, move_name])
+				"objection":
+					check(arena.objections >= 1, "%s/%s is sustained" % [r.id, move_name])
+				"burst":
+					check(arena.hp == 1000 - int(data.damage) * int(data.get("hits", 1)), "%s/%s lands %d time(s) for its own damage (hp %d)" % [r.id, move_name, int(data.get("hits", 1)), arena.hp])
+				_:
+					check(arena.hp < 1000 and (1000 - arena.hp) % int(data.damage) == 0, "%s/%s hurts a hero who stands still, in steps of its own damage (hp %d)" % [r.id, move_name, arena.hp])
+		arena.queue_free()
+		await process_frame
+	dm.god_mode = old_god
+	_restore_profile(prof)
+
+
+func test_hazard_never_kills_both() -> void:
+	var prof := _fresh_profile("test_prof_both_dead")
+	var dm: Node = root.get_node("DebugMenu")
+	var old_god: bool = dm.god_mode
+	dm.god_mode = false
+	var arena: Node = Realms.make("quarry")
+	root.add_child(arena)
+	await process_frame
+	arena.encounter_started = true
+	arena.rules.engaged = true
+	arena.rules.boss_phase = 2
+	arena.rules.boss_hp = 10.0
+	arena.dummy_hp = 10.0
+	arena.hp = 5
+	arena.hero.global_position = Vector3(0, 0, 3)
+	arena.dummy.global_position = Vector3(0.5, 0, 3)
+	arena._land_rock(Vector3(0, 0, 3), arena._hazard("rockfall"))
+	check(arena.hero.dead and not arena.boss_defeated, "a rock that kills the hero does not also finish Rook")
+	check(arena.context_label() == "", "and nothing is offered to a dead hero")
+	arena.queue_free()
+	await process_frame
+	var ball: Node = Realms.make("ballroom")
+	root.add_child(ball)
+	await process_frame
+	ball.encounter_started = true
+	ball.rules.engaged = true
+	ball.rules.boss_phase = 2
+	ball.rules.boss_hp = 20.0
+	ball.dummy_hp = 20.0
+	ball.hp = 6
+	var at: Vector3 = ball._mirrors[0].at
+	ball.dummy.global_position = at + Vector3(1.2, 0, 0)
+	ball.shatter_mirror(0)
+	check(ball.boss_defeated and not ball.hero.dead and ball.hp == 6, "the mirror that wins the fight does not also kill you")
+	ball.queue_free()
+	await process_frame
+	dm.god_mode = old_god
+	_restore_profile(prof)
+
+
+func test_m7_review_small_fixes() -> void:
+	var prof := _fresh_profile("test_prof_m7_small")
+	var spec: Dictionary = preload("res://scripts/lair_tuning.gd").new().tune_spec()
+	for id in GameData.load_json("trophies").trophies:
+		for row in ["offence", "defence", "utility"]:
+			for key in GameData.load_json("trophies").trophies[id][row]:
+				if key != "what":
+					check(spec.keys().any(func(k): return str(k).begins_with(str(id) + "_" + row.left(3)) or k == "%s_%s_%s" % [id, row, key]), "%s's %s perk '%s' has a TUNE slider" % [id, row, key])
+		if GameData.load_json("voices/" + str(id)).has("special"):
+			check(spec.has("%s_voice_damage" % id) and spec.has("%s_voice_cooldown" % id), "%s's voice special has TUNE sliders" % id)
+	var tuner = preload("res://scripts/lair_tuning.gd").new()
+	var old: float = float(GameData.load_json("voices/rook").special.damage)
+	tuner.set("rook_voice_damage", 41.0)
+	check(is_equal_approx(float(GameData.load_json("voices/rook").special.damage), 41.0) and is_equal_approx(float(tuner.get("rook_voice_damage")), 41.0), "a generated slider writes the live voice data")
+	tuner.set("rook_voice_damage", old)
+	tuner.free()
+	check(Realms.loot_name("sledge_head") == "SLEDGE HEAD" and Realms.loot_name("chips") == "CHIPS" and Realms.loot_name("no_such_thing") == "NO SUCH THING", "loot shows a real name, never an id with underscores")
+	# Per-kind attack cooldown reaches the fight.
+	var ball: Node = Realms.make("ballroom")
+	root.add_child(ball)
+	await process_frame
+	check(is_equal_approx(float(ball.rules.config.minions.duelist_attack_cooldown), 1.8), "the Duelist's own cooldown is in its rules")
+	check(FileAccess.get_file_as_string("res://scripts/hunt_arena.gd").contains('minions.get(key + "_attack_cooldown", minions.attack_cooldown)'), "and the fight code reads it per kind")
+	# Earned combo moves beat a stance; SHATTER yields to nearer loot.
+	ball.encounter_started = true
+	ball.rules.engaged = true
+	ball.rules.config.boss.phase_moves = [["riposte"], ["riposte"]]
+	ball._boss_move_index = 0
+	ball._begin_boss_move()
+	var hp0: float = ball.dummy_hp
+	ball._damage_dummy({"damage": 40.0, "kind": "takedown"})
+	check(ball.stance_punishes == 0 and ball.dummy_hp < hp0, "a TAKEDOWN goes through a riposte")
+	ball._cancel_boss_attack()
+	ball._boss_cd = 999.0
+	var loot: Node3D = ball._loot_nodes.filter(func(n): return n.name == "rapier_blade")[0]
+	ball.hero.global_position = loot.global_position + Vector3(0.2, 0, 0)
+	ball._process(0.016)
+	check(ball._near_mirror >= 0 and ball.context_label() == "SCAVENGE", "standing on the rapier blade near a mirror, the button scavenges (%s)" % ball.context_label())
+	ball.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+# ---------------------------------------------------------------- M9: realm depth (Dec 16)
+
+func _all_loot() -> Dictionary:
+	var out := {}
+	for r: Dictionary in Realms.all():
+		for f in ["realms/" + str(r.id), str(r.id)]:
+			if FileAccess.file_exists("res://data/%s.json" % f):
+				for item: Dictionary in GameData.load_json(f).get("loot", []):
+					out[str(item.id)] = str(r.id)
+	return out
+
+
+func test_every_loot_has_a_name_and_a_use() -> void:
+	var rec := GameData.load_json("recipes")
+	var used := {}
+	for r: Dictionary in rec.recipes:
+		for k in r.cost:
+			used[k] = true
+	var loot := _all_loot()
+	check(loot.size() >= 16, "sixteen or more kinds of loot across the realms (%d)" % loot.size())
+	for id in loot:
+		check(used.has(id), "%s (from %s) is used by a recipe" % [id, loot[id]])
+		check(Realms.loot_name(id) != "" and not Realms.loot_name(id).contains("_"), "%s has a display name" % id)
+	for r: Dictionary in rec.recipes:
+		check(["upgrade", "trap", "heal"].has(str(r.kind)) and not str(r.what).is_empty(), "%s: a known kind and a line saying what it does" % r.id)
+		for k in r.cost:
+			check(k == "parts" or loot.has(k), "%s costs something that exists (%s)" % [r.id, k])
+		if r.has("makes"):
+			check(rec.items.has(str(r.makes)), "%s makes an item with a name" % r.id)
+	for realm in ["casino", "quarry", "ballroom", "nursery"]:
+		check(rec.recipes.any(func(r): return r.cost.keys().any(func(k): return loot.get(k, "") == realm)), "the workshop has a recipe from %s parts" % realm)
+
+
+func test_upgrades_and_new_perks_reach_the_rules() -> void:
+	var p := LairRules.blank()
+	var rec := GameData.load_json("recipes")
+	var tro := GameData.load_json("trophies")
+	var base := LairRules.perks(p, tro)
+	check(int(base.max_hp) == 0 and is_zero_approx(float(base.special_damage)) and int(base.weapon_durability) == 0 and is_zero_approx(float(base.dodge_cooldown)) and int(base.kill_heal) == 0, "a blank profile has no perks")
+	p.upgrades = {"rebar_brace": 2, "loaded_knuckles": 1, "crystal_charm": 1, "chisel_edge": 1, "reinforced_grip": 1}
+	var up := LairRules.perks(p, tro)
+	check(int(up.max_hp) == 2 * int(LairRules.recipe(rec, "rebar_brace").max_hp), "REBAR BRACE adds max HP per level (%d)" % int(up.max_hp))
+	check(is_equal_approx(float(up.special_damage), float(LairRules.recipe(rec, "loaded_knuckles").special_damage)), "LOADED KNUCKLES adds special damage")
+	check(int(up.heat_per_night) == int(LairRules.recipe(rec, "crystal_charm").heat_per_night), "CRYSTAL CHARM lowers heat faster")
+	check(LairRules.durability_bonus(p, rec) == 2, "two durability upgrades stack")
+	# Trophies that do something of their own (M9: perks differed only in size).
+	var q := LairRules.blank()
+	LairRules.add_trophy(q, "rook")
+	check(int(LairRules.perks(q, tro).weapon_durability) > 0, "Rook's mask in the offence row: weapons last longer")
+	q = LairRules.blank()
+	q.wall = ["", "", "", "", "ines", ""]
+	q.trophies = ["ines"]
+	check(float(LairRules.perks(q, tro).dodge_cooldown) > 0.0, "Ines's rapier in the utility row: DODGE comes back faster")
+	q = LairRules.blank()
+	q.wall = ["", "", "hollis", "", "", ""]
+	q.trophies = ["hollis"]
+	check(int(LairRules.perks(q, tro).kill_heal) > 0, "Hollis's rattle in the defence row: a minion kill heals")
+	var kinds := {}
+	for id in tro.trophies:
+		for row in ["offence", "defence", "utility"]:
+			for k in tro.trophies[id][row]:
+				if k != "what":
+					kinds[k] = true
+					check(base.has(k), "%s's %s perk '%s' is one the rules know" % [id, row, k])
+	check(kinds.size() >= 6, "trophies give at least six different kinds of perk (%d)" % kinds.size())
+
+
+func test_heal_items_and_traps_are_generic() -> void:
+	var p := LairRules.blank()
+	var rec := GameData.load_json("recipes")
+	var lair := GameData.load_json("lair")
+	check(LairRules.best_heal(p, rec).is_empty() and LairRules.trap_item(p, rec) == "", "nothing to use in an empty bag")
+	LairRules.add_item(p, "wax_poultice", 1, lair)
+	check(str(LairRules.best_heal(p, rec).id) == "wax_poultice" and int(LairRules.best_heal(p, rec).heal) == 30, "a poultice heals 30")
+	LairRules.add_item(p, "needle_tonic", 1, lair)
+	check(str(LairRules.best_heal(p, rec).id) == "needle_tonic" and int(LairRules.best_heal(p, rec).heal) == int(LairRules.recipe(rec, "needle_tonic").heal), "HEAL uses the strongest thing in the bag")
+	LairRules.add_item(p, "sledge_trap", 1, lair)
+	check(LairRules.trap_item(p, rec) == "sledge_trap" and LairRules.set_trap(p, 0, "sledge_trap") and p.traps[0] == "sledge_trap", "any crafted trap can be set")
+	check(is_equal_approx(LairRules.trap_damage("sledge_trap", rec, lair), float(LairRules.recipe(rec, "sledge_trap").damage)), "a sledge trap hits with its own damage")
+	check(is_equal_approx(LairRules.trap_damage("glass_trap", rec, lair), float(lair.raid.trap_damage)), "the glass trap keeps the lair's number")
+
+
+func test_perks_act_in_the_fight() -> void:
+	var prof := _fresh_profile("test_prof_m9_perks")
+	var dm: Node = root.get_node("DebugMenu")
+	var old_god: bool = dm.god_mode
+	dm.god_mode = false
+	prof.data.trophies = ["rook", "hollis", "ines"]
+	prof.data.wall = ["rook", "", "hollis", "", "ines", ""]
+	prof.data.upgrades = {"rebar_brace": 1}
+	var arena: Node = Realms.make("quarry")
+	root.add_child(arena)
+	await process_frame
+	var tro := GameData.load_json("trophies")
+	var perk := LairRules.perks(prof.data, tro)
+	check(arena.max_hp == int(arena.moves.player.hp) + int(perk.max_hp) and int(perk.max_hp) >= int(LairRules.recipe(GameData.load_json("recipes"), "rebar_brace").max_hp), "max HP includes the brace (%d)" % arena.max_hp)
+	check(arena.durability_bonus == int(perk.weapon_durability), "weapon durability includes Rook's mask (%d)" % arena.durability_bonus)
+	arena.hp = 50
+	arena.kill_foe(0)
+	check(arena.hp == 50 + int(perk.kill_heal), "a minion kill heals with Hollis's rattle (hp %d)" % arena.hp)
+	arena._dodge_cd = 0.0
+	arena.dodge()
+	check(is_equal_approx(arena._dodge_cd, arena.dodge_cooldown * (1.0 - float(perk.dodge_cooldown))), "DODGE comes back faster with Ines's rapier (%.2f of %.2f)" % [arena._dodge_cd, arena.dodge_cooldown])
+	arena.queue_free()
+	await process_frame
+	dm.god_mode = old_god
+	_restore_profile(prof)
+
+
+func test_bag_grid() -> void:
+	var p := LairRules.blank()
+	var lair := GameData.load_json("lair")
+	var stack := int(lair.inventory.stack)
+	check(int(lair.inventory.slots) == 24, "the bag has 24 slots (BUILD_SPEC)")
+	check(LairRules.bag_cells(p, stack).is_empty(), "an empty bag has no cells")
+	LairRules.add_item(p, "candle", stack + 2, lair)
+	LairRules.add_item(p, "rebar", 1, lair)
+	var cells := LairRules.bag_cells(p, stack)
+	check(cells.size() == 3 and cells.size() == LairRules.slots_used(p, stack), "one cell per stack, and it agrees with the slot count (%d)" % cells.size())
+	check(int(cells[0].count) == stack and int(cells[1].count) == 2 and str(cells[2].id) == "rebar", "a kind with more than a stack spills into the next cell")
+	# The cold room draws 24 cells across a wide phone, each a full touch target.
+	var prof := _fresh_profile("test_prof_bag")
+	prof.data.inventory = p.inventory.duplicate()
+	var vp := SubViewport.new()
+	vp.size = Vector2i(960, 540)
+	root.add_child(vp)
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	host.size = Vector2(960, 540)
+	vp.add_child(host)
+	var sh: VBoxContainer = preload("res://scripts/lair_sheets.gd").open(host, "cold_room")
+	await process_frame
+	await process_frame
+	var bag: GridContainer = sh.find_child("Bag", true, false)
+	check(bag != null and bag.get_child_count() == 24, "the cold room shows all 24 slots")
+	var first: Button = bag.get_child(0)
+	check(first.text.begins_with("%d" % stack) and not first.disabled and (bag.get_child(5) as Button).disabled, "filled slots show a count; empty ones are blank")
+	check(first.size.y >= UI.MIN_TOUCH - 0.5 and bag.size.x <= 860.0, "slots are touch-sized and the grid fits a phone's width (%.0f wide)" % bag.size.x)
+	first.pressed.emit()
+	check((sh.find_child("Picked", true, false) as Label).text == "CANDLE x%d" % (stack + 2), "tapping a slot names what is in it")
+	vp.queue_free()
+	await process_frame
+	# The workshop list scrolls and keeps CLOSE on screen.
+	var vp2 := SubViewport.new()
+	vp2.size = Vector2i(960, 540)
+	root.add_child(vp2)
+	var host2 := Control.new()
+	host2.size = Vector2(960, 540)
+	vp2.add_child(host2)
+	var ws: VBoxContainer = preload("res://scripts/lair_sheets.gd").open(host2, "workshop")
+	await process_frame
+	await process_frame
+	var close: Button = ws.find_child("Close", true, false)
+	check(ws.find_child("Recipes", true, false) is ScrollContainer and close.text == "CLOSE" and close.get_global_rect().end.y <= 540.0, "the workshop's recipe list scrolls and CLOSE stays on screen (bottom at %.0f)" % close.get_global_rect().end.y)
+	check(ws.find_child("Craft_needle_tonic", true, false) != null, "the last recipe is in the list")
+	vp2.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_scavenge_is_a_hold() -> void:
+	var prof := _fresh_profile("test_prof_hold")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_hold.json"
+	save.write({"where": "quarry"})
+	prof.data.voices = ["vesper", "gus"]
+	var game: Control = (load("res://scenes/game.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	var arena: Node = game.arena
+	check(game.where == "quarry" and is_equal_approx(float(arena.search_hold), 1.0) and arena.tune_spec().has("search_hold"), "the hold is 1 s and has a TUNE slider")
+	var loot: Node3D = arena._loot_nodes[0]
+	var id := str(loot.get_meta("loot_id"))
+	arena.hero.global_position = loot.global_position
+	arena._process(0.016)
+	game._refresh_hud()
+	check(arena.context_label() == "SCAVENGE" and game.pick_btn.text == "HOLD: SCAVENGE", "the button says to hold (%s)" % game.pick_btn.text)
+	game._context_pressed()
+	check(not arena.rules.inventory.has(id) and game.searches == 0, "a tap does not scavenge")
+	game._search_begin()
+	game._search_tick(0.5)
+	game._refresh_hud()
+	check(game.searching and game.pick_btn.text.begins_with("SEARCHING") and not arena.rules.inventory.has(id), "half a second in, it is still searching (%s)" % game.pick_btn.text)
+	game._search_cancel()
+	game._search_tick(1.0)
+	check(not arena.rules.inventory.has(id), "letting go early finds nothing")
+	game._search_begin()
+	arena.hp -= 5
+	game._search_tick(0.1)
+	check(not game.searching, "a hit breaks the search")
+	game._search_begin()
+	game._search_tick(0.6)
+	game._search_tick(0.5)
+	check(arena.rules.inventory.has(id) and game.searches == 1 and int(prof.data.inventory.get(id, 0)) == 1, "a full hold scavenges it into the bag")
+	game.queue_free()
+	await process_frame
+	save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+func test_realm_weapon_tables() -> void:
+	var prof := _fresh_profile("test_prof_weapons")
+	var weapons := GameData.load_json("weapons")
+	for r: Dictionary in _data_realms():
+		var cfg: Dictionary = RealmArena.build_config(GameData.load_json("realms/" + str(r.id)))
+		var table: Array = cfg.get("weapons", {}).get("table", [])
+		check(table.size() >= 2 and cfg.weapons.spots.size() >= 2, "%s has a table of two or more weapons and places for them" % r.id)
+		for wid in table:
+			check(weapons.has(str(wid)) and int(weapons[str(wid)].durability) >= 3, "%s: weapon '%s' exists with BUILD_SPEC durability" % [r.id, wid])
+	var arena: Node = Realms.make("quarry")
+	root.add_child(arena)
+	await process_frame
+	var first := str(arena.rules.config.weapons.table[0])
+	check(arena._pickup != null and str(arena._pickup.get_meta("weapon")) == first, "the Quarry's own weapon lies in the room, not the pipe (%s)" % str(arena._pickup.get_meta("weapon")))
+	check(not arena.blocked(arena._pickup.position, 0.2), "it is not inside a prop")
+	arena.hero.global_position = arena._pickup.global_position
+	arena._process(0.016)
+	check(arena.context_label() == "PICK UP", "standing on it offers PICK UP")
+	arena.context_action()
+	arena.push_tune()
+	check(arena.combat.weapon == first and arena.combat.durability == int(weapons[first].durability), "picking it up arms the hero with its own durability (%d)" % arena.combat.durability)
+	var spec: Dictionary = {}
+	for n in arena.get_children():
+		if n.get_script() == preload("res://scripts/realm_tuning.gd"):
+			spec = n.tune_spec()
+	check(spec.has("quarry_weapon_stats_%s_durability" % first) and spec.has("quarry_weapon_stats_%s_damage_bonus" % first), "the realm's weapons have TUNE sliders")
+	arena.combat.weapon = ""
+	arena._break_weapon()
+	var second := str(arena.rules.config.weapons.table[1])
+	check(arena._held == null and arena._pickup != null and str(arena._pickup.get_meta("weapon")) == second, "when it breaks, the next weapon on the table appears (%s)" % second)
+	check(arena._pickup.position.distance_to(GameData.vec3(arena.rules.config.weapons.spots[0])) > 1.0, "somewhere else in the room")
+	arena.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+func test_quarry_has_two_enemy_types() -> void:
+	var cfg: Dictionary = RealmArena.build_config(GameData.load_json("realms/quarry"))
+	var kinds := {}
+	for foe: Dictionary in cfg.foes:
+		kinds[str(foe.kind)] = true
+	check(kinds.size() >= 2 and float(cfg.minions.chiseler_chase_speed) > float(cfg.minions.stone_brute_chase_speed) and float(cfg.minions.chiseler_hp) < float(cfg.minions.stone_brute_hp), "the Quarry has a slow hard hitter and a fast frail one")
+	for r: Dictionary in _data_realms():
+		var c: Dictionary = RealmArena.build_config(GameData.load_json("realms/" + str(r.id)))
+		var k := {}
+		for foe: Dictionary in c.foes:
+			k[str(foe.kind)] = true
+		check(k.size() >= 2 or c.minions.has("copy_hp"), "%s has two kinds of enemy" % r.id)
+
+
+func test_mirror_copies() -> void:
+	var prof := _fresh_profile("test_prof_copies")
+	var arena: Node = Realms.make("ballroom")
+	root.add_child(arena)
+	await process_frame
+	var mirror: Dictionary = arena._hazard("mirror")
+	var start: int = arena._foes.size()
+	arena._tick_copies(float(mirror.copy_every) + 1.0, mirror)
+	check(arena._foes.size() == start, "no copy before the fight")
+	arena.encounter_started = true
+	arena.rules.engaged = true
+	arena._boss_cd = 999.0
+	arena._tick_copies(0.01, mirror)
+	arena._tick_copies(float(mirror.copy_every), mirror)
+	check(arena._foes.size() == start + 1 and arena._foes[-1].kind == "Copy" and int(arena._foes[-1].mirror) == 0, "a copy of the hero steps out of the first mirror")
+	check(is_equal_approx(arena._foes[-1].max_hp, float(mirror.copy_hp)) and arena._foes[-1].actor.global_position.distance_to(arena._mirrors[0].at) < 1.5, "with its own HP, next to its mirror")
+	arena._tick_copies(float(mirror.copy_every), mirror)
+	arena._tick_copies(float(mirror.copy_every), mirror)
+	var copies: int = arena._foes.filter(func(f): return f.kind == "Copy" and not f.dead).size()
+	check(copies == int(mirror.max_copies), "never more than max_copies alive (%d)" % copies)
+	arena._foe_ai(0.016)
+	check(arena._foes.filter(func(f): return f.kind == "Copy").all(func(f): return f.aggro), "copies fight at once")
+	var from0: Array = arena._foes.filter(func(f): return f.kind == "Copy" and int(f.mirror) == 0)
+	arena.hp = arena.max_hp
+	arena.shatter_mirror(0)
+	check(from0.size() >= 1 and arena._foes.filter(func(f): return f.kind == "Copy" and int(f.mirror) == 0).all(func(f): return f.dead), "shattering a mirror kills the copies that came out of it")
+	check(arena._foes.filter(func(f): return f.kind == "Copy" and int(f.mirror) == 1 and not f.dead).size() >= 1, "and not the other mirror's")
+	arena.shatter_mirror(1)
+	var n: int = arena._foes.size()
+	arena._tick_copies(float(mirror.copy_every) + 0.1, mirror)
+	check(arena._foes.size() == n, "with every mirror broken, no more copies come")
+	arena.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+## An iPhone held upright (rotation lock, Messenger's browser) never turns the page, so the web build turns
+## the game itself. The preset's head include must carry web/portrait_rotate.js unchanged.
+func test_web_build_turns_sideways_when_upright() -> void:
+	var cfg := ConfigFile.new()
+	check(cfg.load("res://export_presets.cfg") == OK, "export presets load")
+	var head: String = cfg.get_value("preset.1.options", "html/head_include", "")
+	var js := FileAccess.get_file_as_string("res://web/portrait_rotate.js")
+	check(js.length() > 500, "the rotate script exists")
+	check(head.contains(js), "the Web preset's head include is web/portrait_rotate.js, unchanged")
+	check(cfg.get_value("preset.1.options", "html/canvas_resize_policy", -1) == 2, "canvas follows the window (the script swaps its size)")
+
+
+## Widescreen (Duff, Dec 22 2026: "unless specified our games will be made widescreen as a standard", then
+## "The Devil You Owe"). Every screen in tests/wide_screens.gd fits a wide phone: each button is
+## thumb-sized, on screen or whole after scrolling to it, and no two overlap. Checked at 16:9 and at
+## 19.5:9 (Duff's phone, iPhone 11), with normal and with the biggest text, for both hands.
+func test_wide_screens_fit() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var s: Node = root.get_node("Settings")
+	# Nothing here is timed, so don't wait out a 60 fps cap between screens: this test alone took half of CI's
+	# two minutes for all of them.
+	var fps := Engine.max_fps
+	Engine.max_fps = 0
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_wide.json"
+	var prof := _fresh_profile("test_wide_profile")
+	var screens := Screens.all()
+	# 16:9 is the tightest, so it gets both hands at the biggest text; Duff's shape gets the everyday look.
+	var mixes := [[Vector2i(960, 540), 1, false], [Vector2i(960, 540), 3, false], [Vector2i(960, 540), 3, true],
+		[Vector2i(1170, 540), 1, true]]
+	for m: Array in mixes:
+		s.values["text_size"] = m[1]
+		s.values["left_handed"] = m[2]
+		for name: String in screens:
+			save.clear()
+			prof.reset()
+			Screens.rich_profile()
+			var v := SubViewport.new()
+			v.size = m[0]
+			root.add_child(v)
+			screens[name].call(v)
+			await process_frame
+			await process_frame
+			Screens.settle(v, name)
+			for i in 3:
+				await process_frame
+			await _check_fits(v, "%s at %dx%d, text %d%s" % [name, m[0].x, m[0].y, m[1], ", left-handed" if m[2] else ""])
+			v.free()
+	Engine.max_fps = fps
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+	_restore_profile(prof)
+	root.get_node("Subs").clear()
+
+
+func _check_fits(v: SubViewport, where: String) -> void:
+	var screen := Rect2(Vector2.ZERO, v.size)
+	var sheets := v.find_children("*", "Control", true, false).filter(func(c): return c.is_in_group("sheet"))
+	var top: Node = sheets[-1] if sheets.size() > 0 else v      # a sheet covers what's under it
+	var seen: Array = []
+	for b: Button in top.find_children("*", "Button", true, false):
+		if not b.is_visible_in_tree():
+			continue
+		check(b.size.y >= UI.MIN_TOUCH, "%s: %s is thumb-sized (%d tall)" % [where, b.text, b.size.y])
+		# Reachable: scroll every list that holds it, inside out, then it's whole and on screen.
+		var lists: Array = []
+		var p := b.get_parent()
+		while p != null and p != v:
+			if p is ScrollContainer:
+				lists.append(p)
+			p = p.get_parent()
+		for l: ScrollContainer in lists:
+			l.ensure_control_visible(b)
+			await process_frame                # a list inside a list: the inner one settles first
+		var r := b.get_global_rect()
+		check(screen.encloses(r), "%s: %s can be brought on screen %s" % [where, b.text, r])
+		for l: ScrollContainer in lists:
+			check(screen.encloses(l.get_global_rect()), "%s: the list holding %s is on screen %s" % [where, b.text, l.get_global_rect()])
+			check(l.get_global_rect().grow(1).encloses(r), "%s: %s isn't cut off by its list %s" % [where, b.text, r])
+		# Overlaps, measured where scrolling can't fool it: against the innermost list's own content.
+		var home: Vector2 = (lists[0] as Control).get_child(0).global_position if lists.size() > 0 else Vector2.ZERO
+		var at := Rect2(r.position - home, r.size)
+		for o: Array in seen:
+			if o[2] == (lists[0] if lists.size() > 0 else null):
+				check(not at.grow(-1).intersects(o[1]), "%s: %s and %s don't overlap" % [where, b.text, o[0]])
+		seen.append([b.text, at, lists[0] if lists.size() > 0 else null])
+	check(seen.size() > 0, where + " has buttons")
+
+
+## Each thumb has its own corner: the strike ring and its buttons in one bottom corner, the stick in the
+## other, nothing of the pad's within reach of the stick's thumb, and captions, voice lines and explainers
+## between the two. Both hands, narrowest and widest phone, normal and biggest text.
+func test_each_thumb_has_a_corner() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	const Voice = preload("res://scripts/voice_box.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_thumbs.json"
+	var subs: Node = root.get_node("Subs")
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1200, 540)]:
+		for text: int in [1, 3]:
+			for left: bool in [false, true]:
+				s.values["text_size"] = text
+				s.values["left_handed"] = left
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var g := Screens.crowded(v)
+				await process_frame
+				var where := "%d wide, text %d, %s" % [size.x, text, "left-handed" if left else "right-handed"]
+				var ring: Vector2 = g.pad.global_position + g.pad.home()
+				var stick: Vector2 = g.stick.global_position + g.stick.home()
+				check((ring.x < 160.0) == left and (ring.x > size.x - 160.0) == not left and ring.y > 360.0, "%s: STRIKE in its bottom corner %s" % [where, ring])
+				check((stick.x > size.x - 160.0) == left and (stick.x < 160.0) == not left and stick.y > 360.0, "%s: the stick in the other %s" % [where, stick])
+				for b: Button in [g.counter_btn, g.dodge_btn, g.pick_btn]:
+					var r := b.get_global_rect()
+					check(r.get_center().distance_to(ring) < 260.0, "%s: %s in reach of the strike thumb (%.0f)" % [where, b.name, r.get_center().distance_to(ring)])
+					check(not r.grow(8).has_point(ring) and _circle_clear(r, ring, 70.0), "%s: %s off the ring" % [where, b.name])
+				for b: Button in [g.sneak_btn, g.sight_btn]:
+					check(b.get_global_rect().get_center().distance_to(stick) < 260.0, "%s: %s in reach of the stick thumb" % [where, b.name])
+					check(_circle_clear(b.get_global_rect(), stick, 60.0), "%s: %s off the stick" % [where, b.name])
+				# What talks to you stays off what you press.
+				var box := Voice.make("vesper", "Kneel, little ledger. Let the congregation see what the Devil keeps on his payroll.")
+				g.add_child(box)
+				subs.say("[Vesper prepares the laying of hands]")
+				subs._process(1.0)
+				await process_frame
+				await process_frame
+				for b: Button in g.find_children("*", "Button", true, false):
+					if b.is_visible_in_tree():
+						check(not b.get_global_rect().intersects(box.get_global_rect()), "%s: the voice line isn't over %s" % [where, b.name])
+				# Captions live on the real screen (a CanvasLayer), so compare the room they were given.
+				var room := Vector2(subs._bg.offset_left, size.x + subs._bg.offset_right)
+				check(room.y - room.x >= 330.0 and (room.x > g.dodge_btn.get_global_rect().end.x if left else room.y < g.dodge_btn.get_global_rect().position.x), "%s: captions fit between the thumbs %s" % [where, room])
+				v.free()
+				subs.clear()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+	subs._middle()
+
+
+## Vig's play of build 142, still upright: TAP SNEAK TO CROUCH ran through the fight's buttons. On the wide
+## screen every prompt keeps off every button, both thumbs' rings, HP and the combo: each hand, every text
+## size, 16:9 to 20:9 and a 4:3 tablet.
+func test_prompts_keep_off_the_buttons() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	const Coach = preload("res://scripts/coach.gd")
+	const Hunt = preload("res://scripts/first_hunt.gd")
+	Coach.forget_all()
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_prompt_room.json"
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540), Vector2i(1200, 540), Vector2i(960, 720)]:
+		for text in s.TEXT_SCALES.size():
+			for left: bool in [false, true]:
+				s.values["text_size"] = text
+				s.values["left_handed"] = left
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var g := Screens.crowded(v)
+				g.tutor.set_process(false)
+				UI.set_fitted(g.pick_btn, "TAKEDOWN")
+				g.weapon_label.add_theme_font_size_override("font_size", UI.fit_size(g.weapon_label.text, UI.font_size(20), Vector2(g.CONTEXT_W, 60)))
+				for c in g.get_children():
+					if c is Coach:
+						c.free()
+				await process_frame
+				await process_frame
+				var words := {"lair_map": "MAP ROOM: NEXT HUNT"}
+				for st: Array in Hunt.STEPS:
+					words[st[0]] = str(st[1]).replace("{stick}", "RIGHT" if left else "LEFT").replace("{pad}", "LEFT" if left else "RIGHT")
+				for id: String in words:
+					var c := Coach.teach(g, id, words[id], func(): return false)
+					var r: Rect2 = g._ink(c)
+					var where := "%s at %dx%d, text %d, %s" % [words[id], size.x, size.y, text, "left-handed" if left else "right-handed"]
+					check(Rect2(Vector2.ZERO, size).encloses(r), "%s: on screen %s" % [where, r])
+					var buttons := 0
+					for b: Button in g.find_children("*", "Button", true, false):
+						if b.is_visible_in_tree():
+							buttons += 1
+							check(not r.intersects(b.get_global_rect()), "%s: off %s" % [where, b.text.get_slice("\n", 0)])
+					check(buttons == 7, "%s: checked against every button (%d)" % [where, buttons])
+					check(_circle_clear(r, g.pad.global_position + g.pad.home(), 70.0) and _circle_clear(r, g.stick.global_position + g.stick.home(), 60.0), "%s: off STRIKE and the stick" % where)
+					for l: Label in [g.hud, g.profile_label, g.combo_label, g.weapon_label]:
+						check(not r.grow(-4.0).intersects(g._ink(l).grow(-4.0)), "%s: off %s" % [where, l.name])
+					c.free()
+				v.free()
+	Coach.forget_all()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+
+
+## Vig's review of build 133: with a keyboard or a pad the controls list came up over SNEAK and SIGHT. It
+## keeps off every button, the ring, a voice line and the captions; both hands, normal and biggest text,
+## narrowest and widest phone; and a finger on the glass puts it away.
+func test_controls_list_keeps_off_everything() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_legend.json"
+	var subs: Node = root.get_node("Subs")
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1200, 540)]:
+		for text: int in [1, 3]:
+			for left: bool in [false, true]:
+				s.values["text_size"] = text
+				s.values["left_handed"] = left
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var g := Screens.crowded(v)
+				var legend: PanelContainer = g.get_node("Legend")
+				check(not legend.visible, "no controls list while thumbs play")
+				Screens.press_key(g, left)              # keyboard one way round, gamepad the other
+				var box: Control = preload("res://scripts/voice_box.gd").make("vesper", "Kneel, little ledger. Let the congregation see what the Devil keeps on his payroll.")
+				g.add_child(box)
+				for i in 3:
+					await process_frame
+				g._fit_captions()
+				var where := "%d wide, text %d, %s" % [size.x, text, "left-handed, pad" if left else "right-handed, keyboard"]
+				var r := legend.get_global_rect()
+				check(legend.visible and Rect2(Vector2.ZERO, size).encloses(r), "%s: the list is up and on screen %s" % [where, r])
+				for b: Button in g.find_children("*", "Button", true, false):
+					if b.is_visible_in_tree():
+						check(not r.intersects(b.get_global_rect()), "%s: the list is off %s" % [where, b.name])
+				check(not r.intersects(box.get_global_rect()), "%s: the list is off a voice line" % where)
+				check(_circle_clear(r, g.pad.global_position + g.pad.home(), 70.0), "%s: the list is off the ring" % where)
+				var room := Vector2(subs._bg.offset_left, size.x + subs._bg.offset_right)
+				check(room.y - room.x > 220.0 and (r.position.x >= room.y if left else r.end.x <= room.x), "%s: captions start past the list %s" % [where, room])
+				check(g.stick.quiet, "%s: the stick's idle hint is under nothing" % where)
+				var touch := InputEventScreenTouch.new()
+				touch.pressed = true
+				legend._input(touch)
+				g._fit_captions()
+				check(not legend.visible and not g.stick.quiet, "%s: a finger puts the list away" % where)
+				v.free()
+				subs.clear()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+	subs._middle()
+
+
+## Vig's play of build 133: TAP SNEAK TO CROUCH stayed up through both of Vesper's phases and after his
+## death, with no SNEAK button on screen. A prompt goes when what it asks for goes.
+func test_prompts_go_when_the_button_goes() -> void:
+	const Coach = preload("res://scripts/coach.gd")
+	Coach.forget_all()
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_prompts.json"
+	save.clear()
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	var t: Node = g.tutor
+	t._learn("hunt_move")
+	for c in g.get_children():
+		if c is Coach:
+			c.free()
+	t._process(0.0)
+	check(t.current_id() == "hunt_sneak_btn", "the sneak prompt is up while you can sneak (%s)" % t.current_id())
+	# A minion on you: not the moment for a sneaking lesson. It steps aside for the fight's prompts, unlearned.
+	# The minion's own AI makes up its mind here: the test only moves people. In play a minion you outran keeps
+	# its grudge (Vig's review of 3970c71), which a hand-set flag had hidden.
+	var hero: Node3D = g.arena.hero
+	var home := hero.global_position
+	for i in g.arena._foes.size():
+		g.arena._foes[i].actor.global_position = home + Vector3(3.0 * i, 0, -20)
+	g.arena._foes[0].actor.global_position = home + Vector3(0, 0, -2)
+	g.arena._foe_ai(0.016)
+	check(g.arena._foes[0].aggro == true and not g.arena.encounter_started, "it turns on you by itself, Vesper unaware")
+	t._process(0.0)
+	t._process(0.0)
+	check(t.current_id() == "hunt_light", "a minion hunting you: the strike prompt, not the sneak one (%s)" % t.current_id())
+	# Vig's review of 51c5d26: the strike prompt outlived its target, and SNEAK never came back.
+	hero.global_position = home + Vector3(0, 0, 5)
+	g.arena._foe_ai(0.016)
+	check(g.arena._foes[0].aggro == true and g.arena._foes[0].actor.move_input == Vector2.ZERO, "outrun: it stops, still angry")
+	t._process(0.0)
+	t._process(0.0)
+	check(t.current_id() == "hunt_sneak_btn" and not t._learned.has("hunt_light"), "outrun: SNEAK is back, STRIKE isn't learned (%s)" % t.current_id())
+	hero.global_position = home + Vector3(0, 0, 2.7)
+	g.arena._foe_ai(0.016)
+	check(g.arena._foes[0].actor.move_input != Vector2.ZERO, "back in its reach: it comes for you")
+	t._process(0.0)
+	check(t.current_id() != "hunt_sneak_btn", "and SNEAK steps aside again (%s)" % t.current_id())
+	hero.global_position = home
+	t._process(0.0)
+	t._process(0.0)
+	check(t.current_id() == "hunt_light", "it's back on you: STRIKE again (%s)" % t.current_id())
+	hero.global_position = home + Vector3(0, 0, 3)
+	t._process(0.0)
+	check(t.current_id() == "hunt_light", "a step out of reach doesn't blink it (%s)" % t.current_id())
+	for foe in g.arena._foes:
+		foe.dead = true
+	t._process(0.0)
+	t._process(0.0)
+	check(t.current_id() == "hunt_sneak_btn", "minions down, Vesper unaware: the sneak prompt is back (%s)" % t.current_id())
+	g.arena.encounter_started = true
+	t._process(0.0)
+	await process_frame
+	check(not g.has_node("Coach_hunt_sneak_btn"), "spotted: the sneak prompt goes")
+	t._process(0.0)
+	check(t.current_id() == "hunt_light" and t._current.visible, "and the fight's own prompt takes over (%s)" % t.current_id())
+	g.arena.rules.boss_defeated = true
+	t._process(0.0)
+	check(not t._current.visible, "Vesper down: no fight prompt over the reward")
+	g.queue_free()
+	await process_frame
+	Coach.forget_all()
+	save.clear()
+	save.path = "user://run.json"
+
+
+## Vig's play of build 133: station names ran through the money line and the NEXT HUNT prompt. A name steps
+## aside while something on the HUD covers its spot, and comes back when the camera moves on.
+func test_place_names_step_aside_for_the_hud() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_names.json"
+	var prof := _fresh_profile("test_names_profile")
+	for where: String in ["lair", "casino", "price"]:
+		var v := SubViewport.new()
+		v.size = Vector2i(1170, 540)
+		root.add_child(v)
+		var g := Screens.game(v, where)
+		for i in 3:
+			await process_frame
+		var cam: Camera3D = g.arena.rig.cam
+		var names := get_nodes_in_group("place_name").filter(func(l): return g.is_ancestor_of(l))
+		check(names.size() >= 2, "%s has names on things (%d)" % [where, names.size()])
+		var l: Label3D = names[0]
+		var hud: Rect2 = g._ink(g.profile_label)
+		l.global_position = cam.project_position(hud.get_center(), 9.0)
+		g._clear_names()
+		check(not l.visible, "%s: %s hides behind the money line" % [where, l.text])
+		l.global_position = cam.project_position(Vector2(585, 330), 9.0)
+		g._clear_names()
+		check(l.visible, "%s: %s shows again in the open" % [where, l.text])
+		# The frame "3 HITS" comes up it pushes the weapon count down a row, and a name on that row goes with it.
+		# GitHub's run of 7d9a183 caught CAGE under a count that had moved after the check.
+		g.arena.combat.weapon = "pipe"
+		g.arena.combat.durability = 8
+		_combo(g, 3)
+		await process_frame
+		await process_frame
+		var low: Rect2 = g._ink(g.weapon_label)
+		_combo(g, 0)
+		await process_frame
+		await process_frame
+		check(g._ink(g.weapon_label).position.y < low.position.y - 10.0, "%s: the count sits a row higher without a combo" % where)
+		l.top_level = true
+		l.global_position = cam.project_position(low.end - Vector2(low.size.x / 2.0, 2.0), 9.0)
+		await process_frame
+		check(l.visible, "%s: %s shows below the count" % [where, l.text])
+		_combo(g, 3)
+		await process_frame
+		check(not l.visible or not _drawn(cam, l).intersects(g._ink(g.weapon_label)), "%s: %s is off the count on the very frame it moves" % [where, l.text])
+		check(not g.arena._warn.is_in_group("place_name"), "%s: a boss's warning never hides" % where)
+		v.free()
+	save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+	root.get_node("Subs").clear()
+
+
+func _combo(g: Control, hits: int) -> void:
+	g.arena.combat.combo = hits
+	g.arena.combat._combo_t = 9.0
+
+
+## Vig's play of build 134: at huge text CAGE ran over NEXT HUNT and TROPHIES slid under the Trophy Wall
+## button. The names were checked before the camera and the buttons had moved, so each was a frame late.
+## This walks past every station and looks at each frame as it's drawn, in both hands.
+func test_no_name_under_a_button_on_any_frame() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_walk.json"
+	var prof := _fresh_profile("test_walk_profile")
+	for left: bool in [true, false]:
+		s.reset_for_tests()
+		s.set_value("left_handed", not left)
+		var v := SubViewport.new()
+		v.size = Vector2i(1170, 540)
+		root.add_child(v)
+		var g := Screens.game(v, "lair")
+		await process_frame
+		# Picked in SETTINGS mid-game, as a player does: the HUD is rebuilt under the running game, and the new
+		# one has to be the one that's watched (Vig's play of build 139: only the hand picked second failed).
+		s.set_value("text_size", 3)
+		s.set_value("left_handed", left)
+		await process_frame
+		for part: String in ["Readout", "Tally", "Legend"]:
+			check(g.has_node(part) and not g.get_node(part).is_queued_for_deletion(), "the rebuilt HUD's %s keeps its name" % part)
+		var cam: Camera3D = g.arena.rig.cam
+		g.arena.combat.weapon = "pipe"             # its count is on the HUD too: MAP ROOM ran through PIPE 8/8
+		g.arena.combat.durability = 8
+		var hits := {}
+		var shown := {}
+		var stops: Array = g.arena.cfg.layout.stations.values().map(func(st): return GameData.vec3(st))
+		for stop: Vector3 in stops:
+			g.arena.hero.global_position = Vector3(stop.x, 0.0, stop.z).lerp(Vector3.ZERO, 0.15)
+			for i in 14:
+				if i == 12:
+					for k in 30:
+						g.arena.rig._process(0.1)      # and where the camera comes to rest, however fast this machine is
+				await process_frame          # emitted before anything moves: what's here is what was drawn
+				var rects := {}
+				var arrow: Node3D = g.arena.next_marker.get_child(1)
+				if arrow.is_visible_in_tree() and Rect2(cam.unproject_position(arrow.global_position), Vector2.ONE).intersects(g._ink(g.profile_label)):
+					hits["the arrow on the money line"] = true
+				for l: Label3D in get_nodes_in_group("place_name").filter(func(n): return g.is_ancestor_of(n) and n.visible):
+					if not cam.is_position_behind(l.global_position):
+						rects[l.text] = _drawn(cam, l)
+						shown[l.text] = true
+				check(g.weapon_label.is_visible_in_tree() or i == 0, "the pipe's count is up")
+				for a: String in rects:
+					for l: Label in [g.hud, g.profile_label]:
+						if rects[a].intersects(g._ink(l).grow(-4.0)):
+							hits["%s through %s" % [a, l.name]] = true
+					if g.weapon_label.is_visible_in_tree() and rects[a].intersects(g._ink(g.weapon_label)):
+						hits["%s through the weapon count" % a] = true
+					for ring: Control in [g.stick, g.pad]:
+						if rects[a].grow(-2.0).intersects(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(60.0)):
+							hits["%s through %s's ring" % [a, ring.name]] = true
+					for b: Button in g.get_children().filter(func(c): return c is Button and c.visible):
+						if rects[a].intersects(b.get_global_rect()):
+							hits["%s under %s" % [a, b.name]] = true
+					for b: String in rects:
+						if a < b and rects[a].intersects(rects[b]):
+							hits["%s over %s" % [a, b]] = true
+		var hand := "left-handed" if left else "right-handed"
+		check(stops.size() >= 6, "%s: walked to every station (%d)" % [hand, stops.size()])
+		check(hits.is_empty(), "%s: no name under a button or another name on any frame %s" % [hand, hits.keys()])
+		for must in ["NEXT HUNT", "CAGE", "TROPHIES", "WORKSHOP", "COLD ROOM", "VOICES", "MAP ROOM"]:
+			check(shown.has(must), "%s: %s still shows somewhere on the walk" % [hand, must])
+		v.free()
+	s.reset_for_tests()
+	save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+	root.get_node("Subs").clear()
+
+
+func _alpha(c: CanvasItem) -> float:
+	return c.modulate.a * c.self_modulate.a
+
+
+func _script(source: String) -> GDScript:
+	var gd := GDScript.new()
+	gd.source_code = source
+	gd.reload()
+	return gd
+
+
+## A name's words on screen, measured here on purpose rather than with game.gd's own sum.
+func _drawn(cam: Camera3D, l: Label3D) -> Rect2:
+	var wide := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size) * l.pixel_size
+	var at := cam.unproject_position(l.global_position)
+	var px := cam.unproject_position(l.global_position + cam.global_basis.x).distance_to(at)
+	return Rect2(at - wide * px / 2.0 + Vector2(l.offset.x * l.pixel_size * px, 0), wide * px)
+
+
+## Vig's play of build 134: the STUDY line told you to watch unseen after Vesper had seen you, and a boss's
+## "!" printed through HOLD FOR HEAVY.
+func test_hints_give_way_to_the_fight() -> void:
+	const Coach = preload("res://scripts/coach.gd")
+	const Explainer = preload("res://scripts/explainer.gd")
+	Coach.forget_all()
+	Explainer.forget_all()
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_hints.json"
+	save.clear()
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	g.arena.process_mode = Node.PROCESS_MODE_DISABLED
+	g._refresh_hud()
+	g.arena.rules.studied = 60.0
+	g._refresh_hud()
+	check(g.explainer.queue == ["study"], "studying Vesper queues the STUDY line %s" % [g.explainer.queue])
+	g.arena.encounter_started = true
+	g._refresh_hud()
+	g.explainer._process(0.0)
+	check(not g.explainer.visible and not Explainer.seen("study"), "seen first: the line never comes, and waits for another hunt")
+	g.arena.encounter_started = false
+	g.arena.rules.studied = 120.0
+	g._refresh_hud()
+	g.explainer._process(0.0)
+	check(g.explainer.visible, "unseen: the STUDY line shows")
+	# One real frame, in the engine's own order: Vesper spots you in the arena's turn, after the HUD's.
+	var spot := Node.new()
+	spot.set_script(_script("extends Node\nvar a\nfunc _process(_d):\n\ta.encounter_started = true\n"))
+	spot.a = g.arena
+	spot.process_priority = 500
+	g.set_process(true)
+	g.add_child(spot)
+	await process_frame
+	check(g.arena.encounter_started and not g.explainer.visible, "seen while it's up: gone before that frame is drawn")
+	spot.free()
+	g.set_process(false)
+	for c in g.get_children():
+		if c is Coach:
+			c.free()
+	var c := Coach.teach(g, "hunt_heavy", "HOLD FOR HEAVY", func(): return false)
+	await process_frame
+	var cam: Camera3D = g.arena.rig.cam
+	g.arena._warn.top_level = true
+	g.arena._warn.visible = true
+	g.arena._warn.global_position = cam.project_position(g._ink(c).get_center(), 9.0)
+	c._process(0.0)
+	g._clear_names()
+	check(_alpha(c) == 0.0, "a boss's ! on the prompt: the prompt gives way")
+	g.arena._warn.visible = false
+	c._process(0.0)
+	g._clear_names()
+	check(_alpha(c) > 0.0, "the warning's gone: the prompt is back")
+	# Vig's play of build 135: DODGE learned, then the !. The prompt's goodbye fade ran after the check.
+	c.done_when = func(): return true
+	g.set_process(true)
+	await process_frame
+	await process_frame
+	g.arena._warn.visible = true
+	for i in 4:
+		await process_frame
+		if is_instance_valid(c):
+			check(_alpha(c) == 0.0, "a learned prompt doesn't fade out through the ! (frame %d, %.2f)" % [i, _alpha(c)])
+	g.set_process(false)
+	# A minion's own ! counts too.
+	g.arena._warn.visible = false
+	var other := Coach.teach(g, "hunt_special", "SWIPE FOR SPECIAL", func(): return false)
+	await process_frame
+	var mark: Label3D = g.arena._foes[0].warn
+	mark.top_level = true
+	mark.visible = true
+	mark.global_position = cam.project_position(g._ink(other).get_center(), 9.0)
+	g._clear_names()
+	check(_alpha(other) == 0.0, "a minion's ! on the prompt: the prompt gives way")
+	# Vig's play of build 146: the ! can meet the words. A line in a box covered it outright: the one-line
+	# explainers and a voice both sit on that strip.
+	other.free()
+	mark.visible = false
+	g.explainer.queue.clear()
+	g.explainer.queue.append("wear")
+	g.explainer._left = 0.0
+	g.explainer._process(0.0)
+	var voice: Control = preload("res://scripts/voice_box.gd").make("vesper", "Kneel, little ledger.")
+	for box: Control in [g.explainer, voice]:
+		if box == voice:
+			g.add_child(voice)
+		await process_frame
+		await process_frame
+		g._clear_names()
+		check(box.is_visible_in_tree() and box.modulate.a == 1.0, "%s: up while nothing warns" % box.name)
+		for m: Label3D in [g.arena._warn, mark]:
+			m.global_position = cam.project_position(box.get_global_rect().get_center(), 9.0)
+			m.visible = true
+			g._clear_names()
+			check(box.modulate.a == 0.0, "%s: gives way to a !" % box.name)
+			var left: float = box._left
+			box._process(0.5)
+			check(box._left == left, "%s: its seconds wait too, so the line can still be read" % box.name)
+			await _tap(box.get_global_rect().get_center())
+			check(is_instance_valid(box) and not box.is_queued_for_deletion(), "a tap where the hidden line is doesn't close it")
+			if not is_instance_valid(box):
+				return
+			m.visible = false
+			g._clear_names()
+			check(box.modulate.a == 1.0, "%s: back once the ! is gone" % box.name)
+	await _tap(voice.get_global_rect().get_center())
+	check(not is_instance_valid(voice), "back on screen, a tap closes it as before")
+	g.queue_free()
+	await process_frame
+	save.clear()
+	save.path = "user://run.json"
+	Explainer.forget_all()
+	Coach.forget_all()
+
+
+## Vig's review of 51c5d26: the symbol font went out without its permission and trademark notices.
+func test_font_notices_ship() -> void:
+	var text := FileAccess.get_file_as_string("res://assets/fonts/DEJAVU_LICENSE.txt")
+	for must in ["Copyright (c) 2003 by Bitstream, Inc.", "a trademark of Bitstream, Inc.", "Permission is hereby granted, free of charge",
+			"Copyright (c) 2006 by Tavmjong Bah.", "THE FONT SOFTWARE IS PROVIDED \"AS IS\""]:
+		check(text.contains(must), "the font's notices say: %s" % must)
+	var presets := ConfigFile.new()
+	presets.load("res://export_presets.cfg")
+	for sec in ["preset.0", "preset.1"]:
+		check("assets/fonts/*.txt" in str(presets.get_value(sec, "include_filter", "")), "%s ships the notices" % presets.get_value(sec, "name"))
+
+
+## Vig's play of build 133 in a browser: the search dots were empty boxes. A browser lends no fonts, so every
+## symbol in the scripts' and data's own text has to be in the game's font or its shipped backup.
+func test_every_symbol_has_a_glyph() -> void:
+	var own: Font = ThemeDB.fallback_font
+	var backup: Font = load("res://assets/fonts/symbols_dejavu.ttf")
+	check(own.fallbacks.has(backup), "the symbol font backs up the game's own")
+	var missing := {}
+	for dir: String in ["res://scripts", "res://data", "res://data/realms", "res://data/voices", "res://branding"]:
+		for f in DirAccess.get_files_at(dir):
+			if not (f.ends_with(".gd") or f.ends_with(".json")):
+				continue
+			for line in FileAccess.get_file_as_string(dir.path_join(f)).split("\n"):
+				if line.strip_edges().begins_with("#") or line.strip_edges().begins_with("\"_why\""):
+					continue
+				for i in line.length():
+					var c := line.unicode_at(i)
+					if c > 126 and not own.has_char(c) and not backup.has_char(c):
+						missing[String.chr(c)] = f
+	check(missing.is_empty(), "symbols no shipped font can draw: %s" % [missing])
+
+
+func _circle_clear(r: Rect2, c: Vector2, radius: float) -> bool:
+	return c.clamp(r.position, r.end).distance_to(c) >= radius
+
+
+## Vig's play of builds 136 and 137: a tab closed mid-hunt came back at the door, 89 HP healed to 100 and the study
+## gone. Nothing was saved between the start of a hunt and a kill, a phase or PAUSE. No checkpoint() here on purpose.
+func test_a_hunt_saves_itself() -> void:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_autosave.json"
+	save.clear()
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	g.arena.process_mode = Node.PROCESS_MODE_DISABLED
+	check(is_equal_approx(float(save.read().realm.studied), 0.0), "a hunt starts unstudied")
+	g.arena.rules.studied = 19.0
+	g.arena.hero.position += Vector3(0.5, 0, -1.0)
+	var stood: Vector3 = g.arena.hero.position
+	for i in 3:
+		g._process(1.0)
+	check(roundi(save.read().realm.studied) == 19, "three seconds on, the study is saved (%s)" % save.read().realm.studied)
+	g.arena.hp = 89
+	g._process(0.016)
+	check(int(save.read().hp) == 89, "a hit is saved the moment it lands (%s HP)" % save.read().hp)
+	# The tab is gone: no pause, no quit, nothing said goodbye.
+	g.leaving = true
+	g.free()
+	var back: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(back)
+	await process_frame
+	check(back.arena.hp == 89 and roundi(back.arena.rules.studied) == 19, "CONTINUE: 89 HP and 19%% studied (%d, %d)" % [back.arena.hp, roundi(back.arena.rules.studied)])
+	check(back.arena.hero.position.distance_to(stood) < 0.6, "and where you stood (%s, was %s)" % [back.arena.hero.position, stood])
+	# A dead hero is still never saved, and neither is a hunt you've left.
+	back.set_process(false)
+	back.arena.hp = 0
+	for i in 3:
+		back._process(1.0)
+	check(int(save.read().hp) == 89, "no save at 0 HP (%s)" % save.read().hp)
+	back.arena.hp = 50
+	back.leaving = true
+	for i in 3:
+		back._process(1.0)
+	check(int(save.read().hp) == 89, "and none on the way out (%s)" % save.read().hp)
+	back.free()
+	save.clear()
+	save.path = "user://run.json"
+
+
+## The save takes the old one's place in one step. With a hunt saving itself every couple of seconds, a kill between
+## "remove the old" and "put the new" would have lost the run.
+func test_a_failed_save_keeps_the_last_one() -> void:
+	var broken := _faulty_storage()
+	for fault: String in ["swap", "short", "shut"]:
+		var s: Node = load("res://scripts/save_game.gd").new()
+		s.path = "user://test_swap.json"
+		s.file = broken.new()
+		check(s.write({"hp": 70}), "%s: first save" % fault)
+		s.file.set("fault", fault)
+		check(not s.write({"hp": 60}), "%s: a save that failed says so" % fault)
+		check(int(s.read().get("hp", -1)) == 70, "%s: the last good one is still there (%s)" % [fault, s.read().get("hp", "gone")])
+		check(not FileAccess.file_exists(s.path + ".tmp"), "%s: no scrap left behind" % fault)
+		s.file.set("fault", "")
+		check(s.write({"hp": 50}) and int(s.read().get("hp", -1)) == 50, "%s: and the next one works" % fault)
+		s.clear()
+		s.free()
+		# Same for the profile: cash, trophies and voices must survive it too.
+		var p: Node = load("res://scripts/profile.gd").new()
+		p.path = "user://test_swap_profile.json"
+		p.file = broken.new()
+		p.load_profile()
+		p.data.cash = 70
+		check(p.save(), "%s: first profile save" % fault)
+		p.file.set("fault", fault)
+		p.data.cash = 60
+		check(not p.save(), "%s: a profile save that failed says so" % fault)
+		p.load_profile()
+		check(int(p.data.cash) == 70, "%s: the last good profile is still there (%s)" % [fault, p.data.cash])
+		p.reset()
+		p.free()
+
+
+## A stand-in for the phone's storage: "swap" can't put the new file in place, "short" runs out of room halfway
+## and still answers true, as Godot does, "shut" can't open the file at all. `skip` renames work before "swap" bites.
+func _faulty_storage() -> GDScript:
+	var broken := GDScript.new()
+	broken.source_code = "\n".join(["extends \"res://scripts/safe_file.gd\"", "var fault := \"\"", "var skip := 0",
+		"func _rename(a: String, b: String) -> Error:", "\tif fault == \"swap\":", "\t\tskip -= 1", "\t\tif skip < 0:",
+		"\t\t\treturn ERR_CANT_CREATE", "\treturn super(a, b)",
+		"func _write(to: String, text: String) -> bool:", "\tif fault == \"shut\":", "\t\treturn false",
+		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)", ""])
+	check(broken.reload() == OK, "the stand-in compiles")
+	return broken
+
+
+## Codex on 6cfcaa5: an old v3 run hands its rewards to the profile, two files, so either write can fail alone.
+## Whatever fails, and whenever the game is closed, they arrive once: never lost, never twice.
+func test_old_rewards_arrive_once_whatever_fails() -> void:
+	var save: Node = root.get_node("Save")
+	var prof := _fresh_profile("test_prof_carry")
+	var broken := _faulty_storage()
+	var save_file = save.file
+	var prof_file = prof.file
+	save.path = "user://test_carry.json"
+	var restart := func() -> void:      # what a closed app leaves: only the two files
+		prof.load_profile()
+		save._owed = {}
+		save._cleared = false
+	# which file fails, then what the player does before closing the game
+	for bad_file: String in ["none", "profile", "run", "both"]:
+		for then: String in ["close", "play on", "new game"]:
+			var what := "%s fails, %s" % [bad_file, then]
+			save.file = broken.new()
+			prof.file = broken.new()
+			prof.reset()
+			var f := FileAccess.open(save.path, FileAccess.WRITE)
+			f.store_string(JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"phase": 2,
+				"cash": 10, "parts": 8, "inventory": {"candle": 1}, "trophies": ["vesper"], "extra_special_slots": {"vesper": 1}}}))
+			f.close()
+			if bad_file in ["profile", "both"]:
+				prof.file.fault = "short"
+			if bad_file in ["run", "both"]:
+				save.file.fault = "short"
+			var d: Dictionary = save.read()
+			check(int(d.get("hp", 0)) == 80 and not d.has("carry"), what + ": the run itself still loads")
+			if then == "play on":
+				save.write({"where": "pews", "hp": 55})
+			elif then == "new game":
+				save.clear()
+				check(not save.exists(), what + ": NEW GAME still clears the run")
+			restart.call()
+			save.file.fault = ""
+			prof.file.fault = ""
+			for i in 2:                 # room again: two more launches
+				save.read()
+				save.write({"where": "pews", "hp": 50})
+				restart.call()
+			check(int(prof.data.cash) == 10 and int(prof.data.parts) == 8 and int(prof.data.inventory.get("candle", 0)) == 1
+				and prof.data.trophies == ["vesper"] and int(prof.data.voice_levels.get("vesper", 0)) == 1,
+				"%s: the old rewards are there once (cash %d, parts %d)" % [what, int(prof.data.cash), int(prof.data.parts)])
+			check(not FileAccess.get_file_as_string(save.path).contains("carry"), what + ": and the run stops carrying them")
+			save.clear()
+			check(not FileAccess.file_exists(save.path + ".owed"), what + ": nothing left over")
+	save.file = save_file
+	prof.file = prof_file
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## Codex on bc7e1c9: with the profile unsaved and the old run stuck in place, clear() used to delete the only copy.
+## A folder sitting where the old run would go makes the phone refuse the move for real.
+func test_clear_never_deletes_the_only_copy() -> void:
+	var save: Node = root.get_node("Save")
+	var prof := _fresh_profile("test_prof_stuck")
+	var broken := _faulty_storage()
+	var prof_file = prof.file
+	prof.file = broken.new()
+	save.path = "user://test_stuck.json"
+	var left: String = save.path + ".owed"
+	var old := JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"cash": 10, "parts": 8}})
+	for blocker: String in ["folder", "another old run"]:
+		prof.reset()
+		if blocker == "folder":
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(left + "/in_the_way"))
+		else:
+			var o := FileAccess.open(left, FileAccess.WRITE)
+			o.store_string(JSON.stringify({"_version": 3, "hp": 1, "pews": {"cash": 5}}))
+			o.close()
+		var f := FileAccess.open(save.path, FileAccess.WRITE)
+		f.store_string(old)
+		f.close()
+		prof.file.set("fault", "short")
+		save.read()
+		check(not save.clear(), blocker + ": clear says it couldn't")
+		check(FileAccess.get_file_as_string(save.path).contains("cash"), blocker + ": the old run is still there")
+		check(not save.exists() and save.read().is_empty(), blocker + ": but NEW GAME starts a new one")
+		if blocker == "folder":
+			check(save.write({"where": "pews", "hp": 90}) and int(save.read().get("hp", 0)) == 90, "the new run saves")
+		prof.load_profile()          # the game closes
+		save._owed = {}
+		save._cleared = false
+		prof.file.set("fault", "")
+		if blocker == "folder":
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(left + "/in_the_way"))
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+		save.read()
+		check(save.clear() and not save.exists(), blocker + ": with room again, it clears")
+		prof.load_profile()
+		var want := 10 if blocker == "folder" else 15
+		check(int(prof.data.cash) == want, "%s: every old reward is there once (cash %d)" % [blocker, int(prof.data.cash)])
+		check(not FileAccess.file_exists(left), blocker + ": nothing left over")
+	prof.file = prof_file
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## Vig's play of build 152: a damaged profile loaded as a blank one, and the next save wrote over it ($10 and eight
+## parts became $5 and none). Its bytes stay as they are until it opens again or the player starts fresh, and an old
+## run's rewards wait.
+func test_a_damaged_profile_is_never_replaced() -> void:
+	var save: Node = root.get_node("Save")
+	var prof := _fresh_profile("test_prof_damaged")
+	save.path = "user://test_damaged.json"
+	save.clear()
+	prof.data.cash = 10
+	prof.data.parts = 8
+	prof.save()
+	var good := FileAccess.get_file_as_string(prof.path)
+	var put := func(to: String, text: String) -> void:
+		var f := FileAccess.open(to, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	var restart := func() -> void:
+		save._owed = {}
+		save._cleared = false
+		prof.load_profile()
+	for damaged: String in [good.left(good.length() / 2), "", "[1, 2]"]:
+		var what := "'%s...'" % damaged.left(6)
+		put.call(prof.path, damaged)
+		put.call(save.path, JSON.stringify({"level": 1, "score": 0, "hp": 80, "_version": 3, "pews": {"cash": 5}}))
+		for i in 2:
+			restart.call()
+			check(prof.get("unreadable") == true, what + ": it knows the file won't open")
+			save.read()
+			save.write({"where": "pews", "hp": 60})
+			prof.data.cash = 999
+			check(not prof.save(), what + ": a save over it says no")
+			check(FileAccess.get_file_as_string(prof.path) == damaged, what + ": the file is byte for byte what it was")
+			check(FileAccess.get_file_as_string(save.path).contains("carry"), what + ": the old run still carries its rewards")
+		put.call(prof.path, good)          # it opens again
+		for i in 2:
+			restart.call()
+			save.read()
+		check(int(prof.data.cash) == 15 and int(prof.data.parts) == 8,
+			"%s: everything is back, the old rewards once (cash %d, parts %d)" % [what, int(prof.data.cash), int(prof.data.parts)])
+		save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## The title says so, and START FRESH takes two taps and sets the damaged file aside instead of erasing it.
+func test_title_offers_a_way_past_a_damaged_profile() -> void:
+	var prof := _fresh_profile("test_prof_fresh")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_fresh_run.json"
+	save.clear()
+	for n in ["", "2"]:
+		if FileAccess.file_exists(prof.path + ".damaged" + n):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(prof.path + ".damaged" + n))
+	var button := func(from: Node, starts: String) -> Button:
+		for b: Button in from.find_children("*", "Button", true, false):
+			if b.text.begins_with(starts) and not b.is_queued_for_deletion():
+				return b
+		return null
+	for round_ in ["", "2"]:
+		var f := FileAccess.open(prof.path, FileAccess.WRITE)
+		f.store_string("{cut off" + round_)
+		f.close()
+		prof.load_profile()
+		var t: Control = load("res://scenes/title.tscn").instantiate()
+		root.add_child(t)
+		await process_frame
+		check(button.call(t, "TRY AGAIN") != null, "the card is up by itself")
+		button.call(t, "TRY AGAIN").pressed.emit()
+		check(prof.unreadable, "still damaged, still locked")
+		button.call(t, "START FRESH").pressed.emit()
+		check(prof.unreadable and FileAccess.get_file_as_string(prof.path) == "{cut off" + round_, "one tap changes nothing")
+		button.call(t, "TAP AGAIN").pressed.emit()
+		await process_frame
+		check(not prof.unreadable and prof.save(), "two taps: progress saves again")
+		check(FileAccess.get_file_as_string(prof.path + ".damaged" + round_) == "{cut off" + round_, "the damaged file is kept aside")
+		check(button.call(t, "TRY AGAIN") == null and button.call(t, "PROGRESS FILE") == null, "the card and its button are gone")
+		t.free()
+	check(FileAccess.get_file_as_string(prof.path + ".damaged") == "{cut off", "a second one never replaces the first")
+	for n in ["", "2"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(prof.path + ".damaged" + n))
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## Codex on 9bc9342: START FRESH set the damaged file aside, then a full phone couldn't save the new one, and the card
+## closed as if it had worked. Whichever step fails, the card stays, the damaged bytes survive, and a second try finishes.
+func test_start_fresh_finishes_or_changes_nothing() -> void:
+	var prof := _fresh_profile("test_prof_half_fresh")
+	var broken := _faulty_storage()
+	var prof_file = prof.file
+	var aside: String = prof.path + ".damaged"
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_half_fresh_run.json"
+	save.clear()
+	var button := func(from: Node, starts: String) -> Button:
+		for b: Button in from.find_children("*", "Button", true, false):
+			if b.text.begins_with(starts) and not b.is_queued_for_deletion():
+				return b
+		return null
+	for step: Array in [["short", 0], ["shut", 0], ["swap", 0], ["swap", 1], ["swap", 2]]:
+		for reopen in [false, true]:
+			var what := "%s after %d, %s" % [step[0], step[1], "game closed" if reopen else "same card"]
+			for left in [aside, aside + "2", prof.path + ".new"]:
+				if FileAccess.file_exists(left):
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+			var f := FileAccess.open(prof.path, FileAccess.WRITE)
+			f.store_string("{cut off")
+			f.close()
+			prof.file = broken.new()
+			prof.load_profile()
+			var t: Control = load("res://scenes/title.tscn").instantiate()
+			root.add_child(t)
+			await process_frame
+			prof.file.fault = step[0]
+			prof.file.skip = step[1]
+			button.call(t, "START FRESH").pressed.emit()
+			button.call(t, "TAP AGAIN").pressed.emit()
+			await process_frame
+			check(button.call(t, "TRY AGAIN") != null, what + ": the card stays up")
+			button.call(t, "TRY AGAIN").pressed.emit()
+			await process_frame
+			check(button.call(t, "TRY AGAIN") != null, what + ": TRY AGAIN doesn't pretend it worked")
+			var bytes := ""
+			for at in [prof.path, aside]:
+				if FileAccess.file_exists(at) and FileAccess.get_file_as_string(at) == "{cut off":
+					bytes = at
+			check(bytes != "", what + ": the damaged file is whole somewhere")
+			prof.file.fault = ""
+			if reopen:
+				t.free()
+				prof.load_profile()
+				t = load("res://scenes/title.tscn").instantiate()
+				root.add_child(t)
+				await process_frame
+				if step[1] == 2:       # both files were already in place but the last move: opening the game finishes it
+					check(button.call(t, "TRY AGAIN") == null, what + ": opening the game finished it")
+				else:
+					check(button.call(t, "TRY AGAIN") != null, what + ": the card is back next time")
+					button.call(t, "START FRESH").pressed.emit()
+			var again: Button = button.call(t, "TAP AGAIN")
+			if again != null:
+				again.pressed.emit()
+			await process_frame
+			check(button.call(t, "TRY AGAIN") == null and not prof.unreadable, what + ": with room, the second try finishes")
+			t.free()
+			prof.data.cash = 7
+			check(prof.save(), what + ": and progress saves")
+			prof.load_profile()
+			check(not prof.unreadable and int(prof.data.cash) == 7, what + ": and comes back")
+			check(FileAccess.get_file_as_string(aside) == "{cut off" and not FileAccess.file_exists(aside + "2"),
+				what + ": the damaged file was set aside once")
+	for left in [aside, prof.path + ".new"]:
+		if FileAccess.file_exists(left):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(left))
+	prof.file = prof_file
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## Codex on fed9e0f: START FRESH's new file is only ever a blank one, so a leftover never becomes the profile, with or
+## without a live one beside it, and it never costs a backup.
+func test_a_leftover_new_file_is_never_the_profile() -> void:
+	var prof := _fresh_profile("test_prof_leftover")
+	var aside: String = prof.path + ".damaged"
+	var put := func(to: String, text: String) -> void:
+		var f := FileAccess.open(to, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	for live: String in ["", "{\"_version\": 2, \"cash\": 10}", "{cut off"]:
+		for leftover: String in ["{\"_version\": 2, \"cash\": 99}", "{half"]:
+			var what := "live '%s', leftover '%s'" % [live.left(8), leftover.left(8)]
+			prof.reset()
+			if live != "":
+				put.call(prof.path, live)
+			put.call(prof.path + ".new", leftover)
+			put.call(aside, "an older backup")
+			prof.load_profile()
+			check(int(prof.data.cash) == (10 if live.contains("10") else 0), "%s: only the live file counts (cash %d)" % [what, int(prof.data.cash)])
+			check(prof.unreadable == (live == "{cut off"), what + ": and only the live file can be damaged")
+			check(not FileAccess.file_exists(prof.path + ".new"), what + ": the leftover is cleared away")
+			check(FileAccess.get_file_as_string(aside) == "an older backup", what + ": the backup isn't touched")
+			check(live == "" or FileAccess.get_file_as_string(prof.path) == live, what + ": nor is the live file")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(aside))
+	_restore_profile(prof)
+
+
+## Vig's play of build 137: a brief T-pose on CONTINUE. It was the falling pose, arms out: the hero hadn't touched
+## the floor yet on his first tick, so every scene opened with him in the air for a moment.
+func test_hero_starts_on_his_feet() -> void:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_first_frames.json"
+	for where: String in ["lair", "pews"]:
+		save.write({"where": where})
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		root.add_child(g)
+		var hero: Node = g.arena.hero
+		var sk: Skeleton3D = hero.skeleton
+		var l := sk.find_bone("hand_l")
+		var r := sk.find_bone("hand_r")
+		var spans: Array[float] = []
+		var aired := 0
+		for i in 40:
+			spans.append(sk.get_bone_global_pose(l).origin.distance_to(sk.get_bone_global_pose(r).origin))
+			await physics_frame
+			aired += 1 if hero.mode == "air" else 0
+		var idle := spans[-1]
+		check(aired == 0, "%s: never in the air (%d ticks)" % [where, aired])
+		check(spans.max() < idle * 1.2, "%s: arms down from the first frame (standing %.2f, widest %.2f)" % [where, idle, spans.max()])
+		g.free()
+		save.clear()
+	save.path = "user://run.json"
+	# Off a real ledge he still falls: the benefit of the doubt is only COYOTE long.
+	var c: Node = C3DScript.new()
+	c.position.y = 30.0
+	root.add_child(c)
+	for i in 30:
+		await physics_frame
+	check(c.mode == "air", "nothing under him: he falls (%s)" % c.mode)
+	c.queue_free()
+	await process_frame
+
+
+## Torque, Dec 24: "damage from empty air". After the hook throws him back, the next punches went where he had been
+## (0.81 m off Rook on film, and the damage counted). Six quick strikes, the way a player taps them, at a boss
+## smaller, as big and bigger than Cain (Rook): on the frame a hit counts while he's off his feet, or still getting up,
+## the fist is on his body as drawn. (0.85 to 1.11 m off without the low strikes. 0.35 from the middle of him is his
+## front, more on a bigger man.)
+func test_a_punch_after_the_hook_finds_him() -> void:
+	for size: float in [0.85, 1.0, 1.28]:
+		var a := Arena.new()
+		root.add_child(a)
+		await process_frame
+		a.enemy_attack_every = 99.0
+		a._enemy_t = 99.0
+		a.dummy_max_hp = 9999.0
+		a.dummy_hp = 9999.0
+		a.dummy.model.scale = Vector3.ONE * size
+		await _ticks(30)
+		a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.2)
+		var drawn := {}
+		for c: Character3D in [a.hero, a.dummy]:
+			c.skeleton.skeleton_updated.connect(func():
+				for b: String in ["hand_l", "hand_r", "middle_01_l", "middle_01_r", "pelvis", "spine_03", "Head", "calf_l", "thigh_l", "calf_r", "thigh_r", "foot_l", "foot_r"]:
+					drawn[[c, b]] = c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone(b)).origin)
+		var thrown := 0
+		for id: String in ["jab", "cross", "hook", "jab", "cross", "hook"]:
+			await _until(func(): return a._free(), 120)
+			var hits: int = a.hits_landed
+			var hp: float = a.dummy_hp
+			a.light()
+			for i in 60:
+				await physics_frame
+				await process_frame
+				if a.hits_landed > hits:
+					break
+			var near := 9.0
+			var side := "l" if id == "jab" else "r"           # the hand that throws it
+			for h: String in ["hand_" + side, "middle_01_" + side]:
+				for part: Array in [["pelvis", "spine_03"], ["spine_03", "Head"], ["calf_l", "thigh_l"], ["calf_r", "thigh_r"], ["calf_l", "foot_l"], ["calf_r", "foot_r"]]:
+					var at: Vector3 = drawn[[a.hero, h]]
+					near = minf(near, at.distance_to(Geometry3D.get_closest_point_to_segment(at, drawn[[a.dummy, part[0]]], drawn[[a.dummy, part[1]]])))
+			var lying: bool = drawn[[a.dummy, "Head"]].y - a.dummy.global_position.y < 1.25 * size
+			thrown += 1 if lying else 0
+			check(a.hits_landed == hits + 1 and a.dummy_hp < hp, "size %.2f: the %s counts" % [size, id])
+			if lying:
+				check(near < 0.35 * maxf(1.0, size), "size %.2f: the fist is on him when the %s counts (%.2f m from his body, head at %.2f m)" % [size, id, near, drawn[[a.dummy, "Head"]].y - a.dummy.global_position.y])
+		check(thrown >= 2, "size %.2f: some of them met him off his feet (%d)" % [size, thrown])
+		a.queue_free()
+		await process_frame

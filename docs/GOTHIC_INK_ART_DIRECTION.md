@@ -8,7 +8,7 @@ This document refines `docs/style-guide.md`. The established 3D comic-ink look, 
 - **Neon Occult:** vivid supernatural magenta/violet/crimson ONLY when a ritual, boss power, voice ability, or realm breach activates. Avoid persistent neon ambient lighting.
 
 ## Lighting states
-1. **Exploration:** cold blue-gray ambient, charcoal shadows, sparse candle-gold pools. Occult emission normally OFF. Keep enemies readable at 720x1280.
+1. **Exploration:** cold blue-gray ambient, charcoal shadows, sparse candle-gold pools. Occult emission normally OFF. Keep enemies readable at 1280x720.
 2. **Combat:** same restrained world palette, stronger silhouettes, ink-like impact streaks and existing white hit flash; blood red for physical danger, orange for hero's established demonic accents.
 3. **Occult event:** short, unmistakable magenta/violet glow at the source, optional nearby purple tint, then fade back to normal. Never make all ordinary church candles pink.
 
@@ -24,7 +24,7 @@ This document refines `docs/style-guide.md`. The established 3D comic-ink look, 
 - Make the gameplay silhouettes and telegraph symbols readable without depending on color.
 - Do not let scenery obstruct the top-down combat camera.
 
-## Godot 4.7 / Android implementation
+## Godot 4.8 / Android implementation
 - Compatibility renderer, GDScript only. Prefer StandardMaterial3D unshaded/emission where necessary and existing toon/outline techniques.
 - Favor low-poly geometry, mesh reuse, baked/vertex colors and limited local lights. Avoid full-screen expensive post-processing, dense particles and per-object real-time shadows.
 - Use small reusable textures and materials; target the existing draw-call/triangle budgets in standards.

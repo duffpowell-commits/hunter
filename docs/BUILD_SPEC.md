@@ -3,8 +3,8 @@
 Read this, then docs/DESIGN.md (story and content), then docs/style-guide.md (art). If DESIGN.md and this file disagree on story, DESIGN.md wins. If they disagree on how to build, this file wins. Anything marked TBD is still open. Use the placeholder shown and don't invent a final answer.
 
 ## Hard rules
-- Godot 4.7.x only, 4.7.2-stable today (moved from 4.6.3 on Nov 24; Duff Nov 25: "Lets only build on 4.7", never downgrade), GDScript only, Compatibility renderer. Portrait 720x1280 base, `canvas_items` stretch, `expand` aspect. (Why 4.6.3: Duff asked which version fits his goals, Grok recommended 4.6.3 to match godot-game-starter, its CI and the latest Godot Android editor, and Duff confirmed "Yes, lock in 4.6.3" on Nov 21. This line said 4.5-stable before. docs/DECISIONS.md.)
-  - Not a hard rule, Grok's choice pending Duff's review (Nov 21): `stretch/scale` 1.3333 in project.godot. The UI lays out on about 540x960 logical units, so the starter's buttons and text keep their size and touch targets stay at least 48 dp. Drop it if Duff wants a denser UI, and re-check `test_touch_targets`.
+- Godot 4.8 stable only. Never downgrade. GDScript only, Compatibility renderer. Widescreen, 1280x720 base, sensor landscape (orientation 4: sideways either way round, also with auto-rotate off), `canvas_items` stretch, `expand` aspect. (Why wide: Duff, Dec 22 2026: "unless specified our games will be made widescreen as a standard", then he picked this game to turn. It was portrait 720x1280 before. docs/DECISIONS.md.) (Why 4.6.3: Duff asked which version fits his goals, Grok recommended 4.6.3 to match godot-game-starter, its CI and the latest Godot Android editor, and Duff confirmed "Yes, lock in 4.6.3" on Nov 21. This line said 4.5-stable before. docs/DECISIONS.md.)
+  - Not a hard rule, Grok's choice pending Duff's review (Nov 21): `stretch/scale` 1.3333 in project.godot. The UI lays out on 960x540 logical units (about 1170x540 on Duff's phone; the short side is always 540), so the starter's buttons and text keep their size and touch targets stay at least 48 dp. Drop it if Duff wants a denser UI, and re-check `test_touch_targets`.
 - Android APK first. Duff tests on his phone and edits in the Godot Android editor, so nothing may depend on desktop tools or C#/GDExtension.
 - Milestone 0 is NOT written from scratch. Copy the whole of `duffpowell-commits/godot-game-starter` into this repo (everything except `.git`). Keep docs/ in this repo where names collide: this repo's AGENTS.md, CLAUDE.md, QUEUE.md, docs/DECISIONS.md, docs/PITCH.md and docs/style-guide.md win. Merge the starter's AGENTS.md commands and standing rules into this repo's AGENTS.md (CLAUDE.md imports it with `@AGENTS.md`). Take `.claude/hooks/guard.cfg` from the starter on purpose: it turns on the test gate. (Why, Nov 21: Hunter's rules now live in AGENTS.md, so copying the starter's over it would lose them.) Then set `config/name="Hunter"` in project.godot. The starter already provides CI + signed APK, in-app updater, version on title, REPORT A BUG, boot/intro/title/pause/game over flow, autosave/resume, settings, subtitles, colorblind keys, dev menu, autoplay bot. Do not rebuild any of it.
 - Signing: the repo needs the `KEYSTONE_PASS` Actions secret (Duff adds it on github.com from his phone; docs/SIGNING.md in the starter). Without it CI signs with a throwaway key and APKs can't update in place.
@@ -19,13 +19,14 @@ Read this, then docs/DESIGN.md (story and content), then docs/style-guide.md (ar
 ## Camera, view and animation (Duff, Nov 20: "full range of movement")
 - **Characters are real-time 3D, not 2D sprites.** Duff rejected stills that bob and tilt. Every character needs real limb animation: walk and run in any direction (360°, not 4 or 8 facings), plus attacks, specials, dodge, hit, knockdown and death.
 - Look (LOCKED by Duff, Nov 20): the "ink and blood" style on 3D models. Details: docs/style-guide.md. Use a toon shader (2 or 3 hard light bands, no gradients) plus a thick black outline (inverted hull or a screen-space outline that keeps the same width on screen), flat colours, and an orange demon rim light on the hero. Reference clip: docs/art/ink-3d/full_movement_3d_ink_test.mp4 (Duff: "Excellent"). It's a stand-in robot model; the technique is what counts.
-- Engine: Godot 4.7.2 Compatibility renderer (4.7.x only; see Hard rules): `CharacterBody3D` + `AnimationTree` (blend space for idle/walk/run by speed, one-shots for attacks), low-poly skinned meshes (under ~5k tris each), one directional light + ambient. The world is 3D too (simple floor and props) so the camera angle stays consistent.
+- Engine: Godot 4.8 Compatibility renderer (4.8.x only; see Hard rules): `CharacterBody3D` + `AnimationTree` (blend space for idle/walk/run by speed, one-shots for attacks), low-poly skinned meshes (under ~5k tris each), one directional light + ambient. The world is 3D too (simple floor and props) so the camera angle stays consistent.
 - Animations: start from a CC0 humanoid animation library (for example Quaternius "Universal Animation Library", CC0, glTF) retargeted in Godot to every humanoid, so walk/run/punch/kick/dodge/hit/death come free. Boss specials get extra clips on the same skeleton. No paid assets without Duff's OK.
 - Models: start with CC0 low-poly humanoids recoloured per character (hoodie hero, robed zealots, suited Gus). Later, swap in models made from the Foxboard concept art (image-to-3D pipeline in the Chaos/DuffQuest repos) on the same skeleton. Never block gameplay on final models.
 - Camera: a fixed high three-quarter angle (about 50° down), following the player with slight look-ahead. Same angle in and out of combat. No player camera rotation.
 - Hit feel: 60 ms hit-stop, a white flash on the victim, small camera shake, spark particles.
 
-## Controls (portrait, one thumb each side)
+## Controls (widescreen, one thumb in each bottom corner)
+Wide layout (Dec 22 2026), mirrored by LEFT-HANDED CONTROLS: the stick in the bottom left with SIGHT, SNEAK and PAUSE in a column over it; STRIKE in the bottom right with DODGE and COUNTER beside it, the context button over it and HEAL in the top corner. HP and the profile line sit beside PAUSE (top centre stays clear for the boss you face), voice lines and explainers under them, captions bottom centre between the thumbs. `test_each_thumb_has_a_corner` holds it.
 - Left half of the screen: floating virtual stick for moving. Left-handed setting mirrors the halves.
 - Right half: the action pad.
   - Tap = light attack. Three taps in rhythm = light string (L, L, L). The third hit knocks back.
@@ -116,6 +117,7 @@ Lair (hub) -> map room: pick a realm and a target -> realm: explore, scavenge, s
 - **M2 The Pews and Vesper (vertical slice)**: the Pews realm (one map), zealots plus a choir buff enemy, collection-plate hazard, scavenging, Vesper boss (2 phases, Sermon/Flock/Laying of Hands), stalking/ambush, CLEAN vs BRUTAL finisher, EAT, Vesper as the first voice with dialogue boxes. Portal home.
 - **M3 The lair**: hub with the trophy wall, workshop crafting, map room, voice equip, Heat, a lair raid, Corruption tint. Save and resume all of it.
 - **M4 Furfur** (built Nov 26): the lost-hunt intro, the home-invasion fight, the cage, the talk menu, VENT gated on real failures.
+- **M6 on: docs/FULL_GAME_SCOPE.md is the plan** (Duff approved it Dec 16, 2026). The line below is the older outline.
 - **M5+**: one realm and boss per milestone in the order Casino (Gus) -> Quarry (Rook) / Ballroom (Ines) -> Nursery (Hollis) -> Price & Partners (Price, specials-void "objection" zones, loophole counters). Then endings.
 
 ## File layout to aim for
@@ -126,7 +128,7 @@ Lair (hub) -> map room: pick a realm and a target -> realm: explore, scavenge, s
 
 ## Still open (Duff decides; use the placeholder until then)
 - Protagonist name: **Cain Vantre** (Duff, Nov 26, 2026; "Cain Mercer" was dropped because it echoes Alex Mercer of Prototype, whose powers also come from eating enemies). Use it in text; the title is "The Devil You Owe".
-- Mom's name and past: TBD. Placeholder `MOM`.
-- The rival hunter/detective: TBD (not before M5).
-- Endings: TBD (not before M5).
+- Mom's name and past, the detective and the endings: approved defaults in docs/FULL_GAME_SCOPE.md
+  section 4 (Duff, Dec 16, 2026): Ruth Vantre; Detective Dana Wren; three endings by corruption band
+  plus the hidden Furfur ending.
 - Game title: **The Devil You Owe**.

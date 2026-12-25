@@ -22,7 +22,12 @@ static func blank() -> Dictionary:
 		"nights": 0, "hunts": 0, "raid_pending": false, "raids_won": 0, "raids_lost": 0,
 		"failures_unvented": 0,
 		# M4 (Nov 26): Furfur Kemp (furfur_rules.gd). Stage "none" | "invading" | "caged".
-		"furfur": "none", "furfur_lore": 0, "furfur_talk_night": -1, "clauses_read": 0, "vent_unlocks": 0}
+		"furfur": "none", "furfur_lore": 0, "furfur_talk_night": -1, "clauses_read": 0, "vent_unlocks": 0,
+		# M8 (Dec 16): how many times the credits rolled, and which endings were seen (ids from
+		# data/endings.json). NEW GAME never clears them (Duff: a second run keeps the profile).
+		"runs_finished": 0, "endings": [],
+		# Dec 23: ids of the old v3 runs whose rewards are in here already (save_game.gd _hand_over).
+		"carried": []}
 
 
 static func gain(p: Dictionary, delta: Dictionary) -> void:
@@ -58,6 +63,18 @@ static func add_voice(p: Dictionary, id: String) -> bool:
 
 
 # ---------------------------------------------------------------- inventory
+
+## The bag as the cold room draws it: one cell per stack, in the order things were found.
+## {"id", "count"} each; a kind with more than one stack takes more than one cell.
+static func bag_cells(p: Dictionary, stack: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id in p.inventory:
+		var left := int(p.inventory[id])
+		while left > 0:
+			out.append({"id": str(id), "count": mini(left, stack)})
+			left -= stack
+	return out
+
 
 static func slots_used(p: Dictionary, stack: int) -> int:
 	var used := 0
@@ -140,12 +157,49 @@ static func craft(p: Dictionary, r: Dictionary, cfg: Dictionary) -> bool:
 
 
 ## Extra durability every improvised weapon gets from workshop upgrades.
-static func durability_bonus(p: Dictionary, recipes: Dictionary) -> int:
-	var total := 0
+## What crafted upgrades add up to for one effect ("durability", "max_hp", "special_damage",
+## "heat_per_night"): level x the recipe's value, over every upgrade recipe (M9).
+static func upgrade_bonus(p: Dictionary, recipes: Dictionary, key: String) -> float:
+	var total := 0.0
 	for r: Dictionary in recipes.get("recipes", []):
 		if r.kind == "upgrade":
-			total += int(p.upgrades.get(r.id, 0)) * int(r.get("durability", 0))
+			total += float(p.upgrades.get(r.id, 0)) * float(r.get(key, 0))
 	return total
+
+
+static func durability_bonus(p: Dictionary, recipes: Dictionary) -> int:
+	return int(upgrade_bonus(p, recipes, "durability"))
+
+
+## The strongest healing item in the bag: {"id", "heal", "name"}, or {} when there is none. The
+## HEAL button uses it (M9: it only knew the wax poultice).
+static func best_heal(p: Dictionary, recipes: Dictionary) -> Dictionary:
+	var best := {}
+	for r: Dictionary in recipes.get("recipes", []):
+		if r.kind == "heal" and int(p.inventory.get(str(r.get("makes", "")), 0)) > 0 and int(r.get("heal", 0)) > int(best.get("heal", 0)):
+			best = {"id": str(r.makes), "heal": int(r.heal), "name": str(r.name)}
+	return best
+
+
+## A crafted trap in the bag ("" when there is none): the strongest first.
+static func trap_item(p: Dictionary, recipes: Dictionary) -> String:
+	var best := ""
+	var best_damage := -1.0
+	for r: Dictionary in recipes.get("recipes", []):
+		if r.kind == "trap" and int(p.inventory.get(str(r.get("makes", "")), 0)) > 0:
+			var d := float(r.get("damage", 0))
+			if d > best_damage:
+				best_damage = d
+				best = str(r.makes)
+	return best
+
+
+## What a set trap does to a raider: the recipe's own `damage`, else the lair's number.
+static func trap_damage(item: String, recipes: Dictionary, lair: Dictionary) -> float:
+	for r: Dictionary in recipes.get("recipes", []):
+		if r.kind == "trap" and str(r.get("makes", "")) == item and r.has("damage"):
+			return float(r.damage)
+	return float(lair.get("raid", {}).get("trap_damage", 30))
 
 
 # ---------------------------------------------------------------- trophy wall
@@ -170,8 +224,9 @@ static func row_of(slot: int, trophies: Dictionary) -> String:
 
 ## {"special_damage": 0.15, "max_hp": 15, "heat_per_night": 5}: the sum of every hung trophy's
 ## perk for the row it hangs on.
-static func perks(p: Dictionary, trophies: Dictionary) -> Dictionary:
-	var out := {"special_damage": 0.0, "max_hp": 0, "heat_per_night": 0}
+static func perks(p: Dictionary, trophies: Dictionary, recipes: Dictionary = GameData.load_json("recipes")) -> Dictionary:
+	# M9: three more kinds of perk, and crafted upgrades count too.
+	var out := {"special_damage": 0.0, "max_hp": 0, "heat_per_night": 0, "weapon_durability": 0, "dodge_cooldown": 0.0, "kill_heal": 0}
 	var wall: Array = p.wall
 	for i in wall.size():
 		var id := str(wall[i])
@@ -181,8 +236,13 @@ static func perks(p: Dictionary, trophies: Dictionary) -> Dictionary:
 		for k in perk:
 			if out.has(k):
 				out[k] = out[k] + perk[k]
+	for k in ["special_damage", "max_hp", "heat_per_night"]:
+		out[k] = out[k] + upgrade_bonus(p, recipes, k)
 	out.max_hp = int(out.max_hp)
 	out.heat_per_night = int(out.heat_per_night)
+	out.weapon_durability = int(out.weapon_durability)
+	out.kill_heal = int(out.kill_heal)
+	out.dodge_cooldown = clampf(float(out.dodge_cooldown), 0.0, 0.8)
 	return out
 
 
@@ -208,9 +268,35 @@ static func voice_slots(p: Dictionary) -> Dictionary:
 	var out := {}
 	var dirs := ["up", "down"]
 	for i in mini(p.equipped.size(), 2):
-		if not str(p.equipped[i]).is_empty() and (p.equipped[i] != "gus" or p.get("gus_debt_paid", false)):
+		if not str(p.equipped[i]).is_empty() and not voice_locked(p, str(p.equipped[i])):
 			out[dirs[i]] = str(p.equipped[i])
 	return out
+
+
+## What a BRUTAL finisher would really add to this voice (0 once it is at the cap).
+static func voice_gain(p: Dictionary, id: String, by: int, lair: Dictionary) -> int:
+	var cur := int(p.voice_levels.get(id, 0))
+	return maxi(0, mini(int(lair.get("voice_level_cap", 3)), cur + by) - cur)
+
+
+## A voice's grudge (voices/<id>.json "grudge"): its moves stay locked until the profile flag it
+## names is set (Gus: `gus_debt_paid`, set by robbing the vault). No grudge = never locked.
+static func voice_grudge(id: String) -> Dictionary:
+	return GameData.load_json("voices/" + id).get("grudge", {})
+
+
+static func voice_locked(p: Dictionary, id: String) -> bool:
+	var g := voice_grudge(id)
+	return not g.is_empty() and p.get(str(g.get("flag", "")), false) != true
+
+
+## BRUTAL raises a voice's power, up to lair.json "voice_level_cap" (Duff, Dec 16: capped at 3,
+## so re-hunting a boss can't stack it forever). Returns the new level.
+static func raise_voice(p: Dictionary, id: String, by: int, lair: Dictionary) -> int:
+	var cap := int(lair.get("voice_level_cap", 3))
+	var cur := int(p.voice_levels.get(id, 0))
+	p.voice_levels[id] = maxi(cur, mini(cap, cur + by))     # never lowers a level from before the cap
+	return int(p.voice_levels[id])
 
 
 ## The special a voice gives at its BRUTAL level: base damage + per_level for each level.
@@ -285,7 +371,4 @@ static func spend_trap(p: Dictionary, spot: int) -> void:
 
 
 static func realm_open(p: Dictionary, id: String) -> bool:
-	for realm in GameData.load_json("realms").realms:
-		if realm.id == id:
-			return bool(realm.open) or p.voices.has(realm.get("requires_voice", ""))
-	return false
+	return preload("res://scripts/realms.gd").open_for(p.voices, id)

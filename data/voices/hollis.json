@@ -1,0 +1,42 @@
+{
+  "_why": "M8 (Dec 16, 2026): Mother Hollis's voice. DESIGN.md: smothering, creepy-maternal; clashes with Mom's voice. One special for the thin run; her full kit and grudge are M10. Lines are placeholder writing, to be reviewed by Torque or Blitzo.",
+  "id": "hollis",
+  "name": "MOTHER HOLLIS",
+  "short": "HOLLIS",
+  "color": "9a9a4c",
+  "special": {
+    "id": "voice_hollis",
+    "name": "SWARM",
+    "action": "spin",
+    "damage": 20,
+    "per_level": 5,
+    "power": 0.5,
+    "reach": 3.4,
+    "arc": 360,
+    "cooldown": 4.5,
+    "hit_at": 0.25,
+    "recover": 0.5
+  },
+  "lines": {
+    "lair": [
+      "It's cold in here, dear. No wonder you turned out like this.",
+      "You never call anyone. I've counted."
+    ],
+    "fight": [
+      "Mind your manners. Then mind their throat.",
+      "Go on, sweet. Mother's watching."
+    ],
+    "low_hp": [
+      "You're pale. Have you eaten? Eat someone.",
+      "Sit down before you fall down. No, not now."
+    ],
+    "combo": [
+      "That's my boy.",
+      "Such strong little hands."
+    ],
+    "kill": [
+      "All done. Wipe your mouth.",
+      "Hush now. That one's sleeping."
+    ]
+  }
+}

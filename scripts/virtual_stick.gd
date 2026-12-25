@@ -9,6 +9,10 @@ extends Control
 const UI = preload("res://scripts/ui.gd")
 const RADIUS := 90.0
 
+const HOME := Vector2(130, 146)       # the idle hint: in from the outer edge, up from the bottom (wide, Dec 22 2026)
+
+var outer_right := false        # the stick is the left half (true = left-handed)
+var quiet := false              # a keyboard or pad is playing: no idle hint (the controls list sits there)
 var vec := Vector2.ZERO
 var _finger := -1
 var _origin := Vector2.ZERO
@@ -17,6 +21,11 @@ var _origin := Vector2.ZERO
 ## The stick value for a finger at `p` that went down at `origin`.
 static func stick_vector(origin: Vector2, p: Vector2, radius: float = RADIUS) -> Vector2:
 	return ((p - origin) / radius).limit_length(1.0)
+
+
+## The idle hint's centre, in this control's own space. A touch anywhere in the half still starts a stick.
+func home() -> Vector2:
+	return Vector2(size.x - HOME.x if outer_right else HOME.x, size.y - HOME.y)
 
 
 func _ready() -> void:
@@ -58,8 +67,10 @@ func held() -> bool:
 
 func _draw() -> void:
 	if _finger == -1:
+		if quiet:
+			return
 		# Nov 26 (8.5 pass): an idle hint so a first-timer sees where to move (it was blank).
-		var c := size * Vector2(0.5, 0.62)
+		var c := home()
 		draw_arc(c, 60, 0, TAU, 40, Color(1, 1, 1, 0.22), 3.0)
 		draw_circle(c, 24, Color(1, 1, 1, 0.18))
 		draw_string(ThemeDB.fallback_font, c + Vector2(-60, 92), "MOVE", HORIZONTAL_ALIGNMENT_CENTER, 120, UI.font_size(20), Color(1, 1, 1, 1.0 if UI.contrast() else 0.55))
