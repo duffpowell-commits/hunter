@@ -5816,7 +5816,8 @@ func test_a_punch_after_the_hook_finds_him() -> void:
 				if a.hits_landed > hits:
 					break
 			var near := 9.0
-			for h: String in ["hand_l", "hand_r", "middle_01_l", "middle_01_r"]:
+			var side := "l" if id == "jab" else "r"           # the hand that throws it
+			for h: String in ["hand_" + side, "middle_01_" + side]:
 				for part: Array in [["pelvis", "spine_03"], ["spine_03", "Head"], ["calf_l", "thigh_l"], ["calf_r", "thigh_r"], ["calf_l", "foot_l"], ["calf_r", "foot_r"]]:
 					var at: Vector3 = drawn[[a.hero, h]]
 					near = minf(near, at.distance_to(Geometry3D.get_closest_point_to_segment(at, drawn[[a.dummy, part[0]]], drawn[[a.dummy, part[1]]])))
