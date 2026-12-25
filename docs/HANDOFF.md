@@ -246,6 +246,7 @@ score against 8.5. No one-fix-per-PR loops.
   (`explainer.gd`, `voice_box.gd`) hides while it would cover an enemy's "!" and waits its time out, the fox test starts the fox
   from a known spot, and the move tests run up to 4x faster at the game's own 1/60 s step (`run_tests.gd _hurry`): all tests
   89 s -> 72 s here, and CI stops them at 120 s.
+- 2026-12-24 Claude: each build packs three autoplay photos for 3idfoxstudios.com (`tools/pack_site_photos.sh`, PR #59); main puts `hunter_photos.zip` on the `dev` release. Renaming `flow_title`, `flow_pews_combat` or `flow_lair_overview` fails the build on purpose. The fox follow test no longer depends on frame time.
 - 2026-12-23 Claude (Vig's play of build 155): CONTINUE's first drawn frame is the settled one. The camera is on Cain where
   the save left him (`game.gd` snaps the rig after `restore_state`), and every mesh is posed: `tree.advance(0.0)` only poses
   the bones, so `character3d.gd` and `fox_pet.gd` also tell the skeleton to update at once. Autoplay: FIRST FRAME PASS.

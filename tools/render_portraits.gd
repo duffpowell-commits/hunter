@@ -3,9 +3,11 @@ extends SceneTree
 ##   xvfb-run -a -s "-screen 0 800x600x24" godot --path . --rendering-driver opengl3 \
 ##     --script tools/render_portraits.gd -- [who,who,...]     -> assets/art/faces/<who>.jpg
 ## Re-import after. Run again when a head changes.
+## The bosses' faces (Dec 24, 2026) were shot this way from finer versions of the same heads (about 40,000 triangles,
+## 2048 textures) that don't ship, so by default this only shoots Cain: naming a boss would swap his face for the light one.
 
 const PaintedBody := preload("res://scripts/painted_body.gd")
-const WHO := ["vesper", "gus", "rook", "ines", "hollis", "furfur", "price", "cain"]
+const WHO := ["cain"]
 
 
 func _initialize() -> void:

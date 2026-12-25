@@ -528,15 +528,22 @@ func _off_hud(r: Rect2) -> Vector2:
 					top.append(_ink(l))
 		elif c is Button and c.visible and c.anchor_bottom == 0.0:
 			top.append(c.get_global_rect())
-	var down := maxf(0.0, 4.0 - r.position.y)
+	var in_view := maxf(0.0, 4.0 - r.position.y)      # its top line first: all of it on the screen
+	var down := in_view
 	for i in top.size():                              # each step down can land it on the next line
 		for t in top:
 			if t.intersects(Rect2(r.position + Vector2(0, down), r.size)):
 				down = t.end.y + 4.0 - r.position.y
 	var view := get_viewport().get_visible_rect().size
-	var side := _push(r, top)
-	if is_finite(side) and absf(side) < down and r.position.x + side >= 0.0 and r.end.x + side <= view.x:
-		return Vector2(side, 0)
+	var up := Rect2(r.position + Vector2(0, in_view), r.size)
+	var row := top.filter(func(t: Rect2): return t.position.y < up.end.y and t.end.y > up.position.y)
+	if down > in_view and not row.is_empty():      # beside them keeps it over his head
+		var right: float = row.map(func(t: Rect2): return t.end.x if t.get_center().x < view.x * 0.5 else -INF).max() + 6.0 - r.position.x
+		var left: float = row.map(func(t: Rect2): return t.position.x if t.get_center().x >= view.x * 0.5 else INF).min() - 6.0 - r.end.x
+		for side: float in ([right, left] if absf(right) < absf(left) else [left, right]):
+			var there := Rect2(up.position + Vector2(side, 0), r.size)
+			if absf(side) <= r.size.x and there.position.x >= 0.0 and there.end.x <= view.x and not top.any(func(t: Rect2): return t.intersects(there)):
+				return Vector2(side, in_view)
 	return Vector2(0, down if down < view.y * 0.35 else 0.0)
 
 

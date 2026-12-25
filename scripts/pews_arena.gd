@@ -443,6 +443,7 @@ func _pop_heal(amount: float) -> void:
 		return
 	if _heal_pop == null:
 		_heal_pop = Label3D.new()
+		_heal_pop.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_heal_pop.font_size = 96
 		_heal_pop.outline_size = 28
 		_heal_pop.billboard = BaseMaterial3D.BILLBOARD_ENABLED

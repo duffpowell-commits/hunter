@@ -223,6 +223,7 @@ func _build_world() -> void:
 
 func _prop_label(text: String, at: Vector3) -> void:
 	var label := Label3D.new()
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.text = text
 	label.font_size = 44
 	label.outline_size = 12
@@ -512,6 +513,7 @@ func _tick_sleep(dt: float) -> void:
 	_last_pos = hero.global_position
 	if _zz == null:
 		_zz = Label3D.new()
+		_zz.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_zz.font_size = 80
 		_zz.outline_size = 24
 		_zz.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -815,7 +817,7 @@ func _begin_boss_move() -> void:
 	# The shape sits on its own line above the name, so a long name ("BATTERING RAM") stays on
 	# screen at phone width (it ran off the left edge in the first render, Dec 16).
 	_warn.text = "+ HEALING" if healing else ("◆" if _stance else "▼" if kind == "slam" else "§" if kind == "objection" else "!") + "\n" + str(data.get("label", _boss_move.replace("_", " "))).to_upper()
-	_warn.font_size = 90 if healing else (58 if _warn.text.length() <= 10 else 44)
+	_warn.font_size = 90 if healing else (76 if _warn.text.length() <= 10 else 62)
 	_warn.modulate = UI.key("good") if healing else UI.key("bad")
 	_warn.visible = true
 	if kind == "slam":

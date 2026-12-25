@@ -115,6 +115,7 @@ func _spawn_realm_props() -> void:
 
 func _prop_label(text: String, at: Vector3) -> void:
 	var label := Label3D.new()
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.text = text
 	label.font_size = 44
 	label.outline_size = 12
