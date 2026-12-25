@@ -13,6 +13,10 @@ signal hero_died
 signal weapon_changed(id: String, durability: int)
 
 const Character3D = preload("res://scripts/character3d.gd")
+const PaintedBody = preload("res://scripts/painted_body.gd")
+const PaintedRoom = preload("res://scripts/painted_room.gd")
+## Things you can pick up sit a little brighter than the room, so they read as yours to take.
+const PROP_PAINT := {"amb": 0.75, "amb_up": "d8c8a8", "amb_dn": "4a3a28", "rim": 0.9, "rim_color": "f3d9a4"}
 const CameraRig = preload("res://scripts/camera_rig.gd")
 const Combat = preload("res://scripts/combat.gd")
 const GameData = preload("res://scripts/game_data.gd")
@@ -75,6 +79,7 @@ var enemy: Dictionary
 var weapon_data: Dictionary
 var combat: Combat
 var hero: Character3D
+var hero_body: PaintedBody             # Cain himself, on the hero's skeleton (looks only)
 var dummy: Character3D
 var rig: CameraRig
 var stick := Vector2.ZERO              # game.gd sets this from the virtual stick
@@ -154,11 +159,13 @@ func _ready() -> void:
 	clips.erase("_why")
 	hero = Character3D.new()
 	hero.name = "Hero"
-	hero.rim = 1.4                     # the orange demon rim (style guide)
 	hero.hero_light = true
 	hero.can_swim = false
-	hero.extra_actions = clips
+	var out: Dictionary = GameData.load_json("anim_events").cain_let_it_out
+	hero.extra_clips = {"out": str(out.file)}
+	hero.extra_actions = clips.merged({"let_it_out": "out/" + str(out.clip)})
 	add_child(hero)
+	hero_body = PaintedBody.dress(hero, "cain")
 	dummy = Character3D.new()
 	dummy.name = "Dummy"
 	dummy.tint = GameData.color(enemy.tint)
@@ -169,11 +176,14 @@ func _ready() -> void:
 	add_child(dummy)
 	dummy.look_target = hero
 	_warn = Label3D.new()
+	_warn.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_warn.text = "!"
 	_warn.font_size = 160
 	_warn.outline_size = 36
 	_warn.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_warn.no_depth_test = true
+	_warn.render_priority = 3                 # over the red bars, which draw through everything too
+	_warn.outline_render_priority = 2
 	_warn.position = Vector3(0, 2.4, 0)
 	_warn.visible = false
 	dummy.add_child(_warn)
@@ -235,6 +245,7 @@ func _build_world() -> void:
 		cm.radial_segments = 16
 		splat.mesh = cm
 		splat.material_override = _toon(Color("6e1212"), false)          # dried blood: darker than #B01818 so characters read first
+		splat.visible = not unseen
 		splat.position = b[0] + Vector3(0, 0.005, 0)
 		splat.scale = Vector3(1.0, 1.0, 0.7)
 		add_child(splat)
@@ -252,8 +263,12 @@ func _toon(c: Color, outline := true) -> ShaderMaterial:
 	return m
 
 
+var unseen := false                    # true while a painted place lays its solids: felt, not drawn
+
+
 func _box(a: Vector3, b: Vector3, c: Color, solid := true) -> Node3D:
 	var mi := MeshInstance3D.new()
+	mi.visible = not unseen
 	var bm := BoxMesh.new()
 	bm.size = (b - a).abs()
 	mi.mesh = bm
@@ -277,6 +292,8 @@ func _box(a: Vector3, b: Vector3, c: Color, solid := true) -> Node3D:
 
 func _pipe_mesh(id: String) -> MeshInstance3D:
 	var w: Dictionary = weapon_data[id]
+	if w.has("mesh"):
+		return PaintedRoom.piece(str(w.mesh), PROP_PAINT)
 	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.035
@@ -329,6 +346,7 @@ func _process(dt: float) -> void:
 	can_pick_up = _pickup != null and not hero.dead and combat.weapon == "" \
 		and hero.global_position.distance_to(_pickup.global_position) < float(moves.arena.pickup_radius)
 	hero.guard = _fight_near()
+	hero_body.holding = _held != null
 	_move_age += dt * hero.time_scale        # hero time: hit-stop pauses the swing's clock too
 	if not _lunge.is_empty():
 		_update_lunge()
@@ -962,6 +980,7 @@ func _make_mark(t: Character3D) -> Node3D:
 	var mk := Node3D.new()
 	mk.name = "SightMark"
 	var label := Label3D.new()
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.name = "Text"
 	label.font_size = 120
 	label.outline_size = 32

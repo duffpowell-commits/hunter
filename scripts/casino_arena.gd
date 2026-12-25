@@ -13,7 +13,8 @@ var _vault: Node3D
 var _slot_warning := false
 var _dice: Array[Dictionary] = []
 var _slots: Array[Node3D] = []
-var _roulette_segments: Array[MeshInstance3D] = []
+var _place: PaintedRoom
+var wheel_lit := false       # phase two: the wheel in the floor burns
 var _coin: MeshInstance3D
 var dice_spawned := 0
 var slot_rolls := 0
@@ -45,27 +46,8 @@ func _build_world() -> void:
 	sun.rotation_degrees = Vector3(-55,-35,0)
 	sun.light_energy = 1.1
 	add_child(sun)
+	unseen = true                          # felt, not drawn: the painted cellar is what you see
 	_box(Vector3(-9,-1,-9),Vector3(9,0,9),Color("443139"))
-	# A single mesh for worn checker tiles, the red carpet and gold inlay.
-	var floor_ink := SurfaceTool.new()
-	floor_ink.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for row in 18:
-		for col in 18:
-			var x := float(col)-9
-			var z := float(row)-9
-			var tint := Color("30242e") if (row+col)%2 == 0 else Color("4e3640")
-			if col in [7,8,9,10]:
-				tint = Color("76203a") if col in [8,9] else Color("432237")
-			_floor_tile(floor_ink,x,z,0.96,tint)
-	var pattern := MeshInstance3D.new()
-	pattern.mesh = floor_ink.commit()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pattern.material_override = material
-	add_child(pattern)
-	for x in [-1.04,1.04]:
-		_box(Vector3(x-0.025,0.012,-8),Vector3(x+0.025,0.018,8),Color("d5aa59"),false)
 	for side in [-1,1]:
 		var x := float(side)*9.0
 		_box(Vector3(x-0.3,0,-9),Vector3(x+0.3,2,9),Color("231823"))
@@ -73,15 +55,10 @@ func _build_world() -> void:
 			var cx := float(side)*4.2
 			_box(Vector3(cx-0.9,0,z-0.55),Vector3(cx+0.9,0.7,z+0.55),Color("43232f"))
 			_box(Vector3(cx-1.0,0.7,z-0.65),Vector3(cx+1.0,0.8,z+0.65),Color("9e1e3d"))
-			_box(Vector3(x-side*0.5,1.5,z-1.0),Vector3(x-side*0.4,1.65,z+1.0),Color("f33158"),false)
 	_box(Vector3(-9,0,-9.3),Vector3(9,2,-9),Color("231823"))
 	_box(Vector3(-9,0,9),Vector3(9,0.5,9.3),Color("231823"))
-	for i in 24:
-		var angle := float(i)*TAU/24.0
-		var segment := _box(Vector3(-0.45,0,-0.13),Vector3(0.45,0.015,0.13),Color("d21e3c") if i%2==0 else Color("d5aa59"),false)
-		segment.position = Vector3(sin(angle)*2.7,0.02,cos(angle)*2.7-3.5)
-		segment.rotation.y = angle + PI/2
-		_roulette_segments.append(segment as MeshInstance3D)
+	unseen = false
+	_place = _paint_place("casino")
 
 func _ready() -> void:
 	super._ready()
@@ -110,22 +87,35 @@ func spawn_realm_foes() -> void:
 func _spawn_realm_props() -> void:
 	for location in rules.config.field.slot_at:
 		var at := _v3(location)
+		unseen = true
 		var slot := _box(at-Vector3(0.4,0,0.5),at+Vector3(0.4,1.5,0.5),Color("d21e3c"))
+		unseen = false
+		var machine := PaintedRoom.piece("casino/slot", {"amb": 0.9, "amb_up": "c8a8a8", "amb_dn": "3a2226", "emit": 1.6})
+		add_child(machine)
+		machine.position = at
+		_place.solids.append(machine.transform * machine.get_aabb())
 		_slots.append(slot)
-		_box(at+Vector3(-0.35,0.65,0.49),at+Vector3(0.35,1.25,0.54),Color("1c151d"),false)
-		for i in 3:
-			_box(at+Vector3(-0.25+i*0.2,0.85,0.54),at+Vector3(-0.12+i*0.2,1.06,0.57),Color("d5aa59"),false)
 		_prop_label("★ CURSED SLOT",slot.position + Vector3(0,0.85,0))
 	for item in rules.config.loot:
 		var at := _v3(rules.config.field.loot_at[item.id])
-		var prop := _box(at-Vector3(.25,0,.25),at+Vector3(.25,.2,.25),Color("d5aa59"),false)
+		var prop := Node3D.new()
+		prop.add_child(PaintedRoom.piece("casino/" + str(item.id), PROP_PAINT))
+		add_child(prop)
+		prop.position = at - Vector3(0, 0.1, 0)
 		prop.set_meta("loot_id",item.id)
 		_loot_nodes.append(prop)
+	unseen = true
 	_vault = _box(Vector3(-.5,0,-8),Vector3(.5,1,-7),Color("d5aa59"))
+	unseen = false
+	var safe := PaintedRoom.piece("casino/vault", {"amb": 0.7, "amb_up": "c8a8a8", "amb_dn": "3a2226"})
+	add_child(safe)
+	safe.position = Vector3(0, 0, -7.5)
+	_place.solids.append(safe.transform * safe.get_aabb())
 	_prop_label("VAULT", _vault.position + Vector3(0,0.9,0))
 
 func _prop_label(text: String, at: Vector3) -> void:
 	var label := Label3D.new()
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.text = text
 	label.font_size = 44
 	label.outline_size = 12
@@ -153,13 +143,7 @@ func _begin_boss_move() -> void:
 	_warn.visible = true
 	_set_occult_halo(true)
 	if _boss_move == "double_or_nothing":
-		_coin = MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.22
-		mesh.bottom_radius = 0.22
-		mesh.height = 0.045
-		_coin.mesh = mesh
-		_coin.material_override = _toon(Color("ffd46c"),false)
+		_coin = PaintedRoom.piece("casino/coin", PROP_PAINT)
 		dummy.add_child(_coin)
 		_coin.position = Vector3(0,2.2,0)
 		create_tween().tween_property(_coin,"rotation:x",TAU*2,_boss_telegraph)
@@ -178,7 +162,8 @@ func _execute_boss_move() -> void:
 			_damage_hero(int(float(data.damage)*float(data.multiplier)),dummy.position)
 	elif _boss_move == "loaded_dice":
 		for offset in [-1.0, 0.0, 1.0]:
-			var die := _box(Vector3(-0.15,0,-0.15),Vector3(0.15,0.3,0.15),Color("f2d6b1"),false)
+			var die := PaintedRoom.piece("casino/die", PROP_PAINT)
+			add_child(die)
 			die.position = dummy.position + Vector3(0,0.6,0)
 			var direction := _aim.rotated(Vector3.UP,deg_to_rad(float(data.spread))*offset)
 			_dice.append({"node":die,"direction":direction,"remaining":float(data.radius),"damage":int(data.damage)})
@@ -262,6 +247,8 @@ func _process(dt: float) -> void:
 			get_node("/root/Subs").cue("[Slot effect ended]")
 
 func context_label() -> String:
+	if in_kill_scene():
+		return ""
 	if boss_defeated and not rules.eaten:
 		return "FINISH" if rules.finisher.is_empty() else "EAT"
 	if not combo_move().is_empty() and realm_combat_active():
@@ -298,6 +285,7 @@ func context_action() -> void:
 		if LairRules.add_voice(prof.data, "gus"):
 			_profile_gain({"corruption": int(result.get("corruption",0))})
 		portal_ready = true
+		show_demon()
 		voice_unlocked.emit()
 	elif action in ["TAKEDOWN", "FINISHER"]:
 		combo_action()
@@ -396,12 +384,6 @@ func _pipe_mesh(id: String) -> MeshInstance3D:
 	return mesh
 
 
-func _floor_tile(surface: SurfaceTool,x: float,z: float,size: float,tint: Color) -> void:
-	for point in [Vector3(x,0.007,z),Vector3(x+size,0.007,z),Vector3(x+size,0.007,z+size),Vector3(x,0.007,z),Vector3(x+size,0.007,z+size),Vector3(x,0.007,z+size)]:
-		surface.set_color(tint)
-		surface.add_vertex(point)
-
-
 func realm_combat_active() -> bool:
 	return _vault_run or not boss_defeated
 
@@ -448,11 +430,10 @@ func _ko(result: Dictionary) -> void:
 		get_node("/root/Subs").cue("[Gus: No, no, no! I'm ALL IN!]")
 
 func _light_roulette() -> void:
-	for i in _roulette_segments.size():
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = Color("ff3158") if i%2==0 else Color("ffdf91")
-		_roulette_segments[i].material_override = mat
+	wheel_lit = true
+	var wheel := _place.get_node("Roul") as MeshInstance3D
+	(wheel.material_override as ShaderMaterial).set_shader_parameter("emit", 5.0)
+	(wheel.material_override as ShaderMaterial).set_shader_parameter("gain", 1.7)
 
 
 func default_camera_distance() -> float:

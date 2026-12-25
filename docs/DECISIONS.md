@@ -1,5 +1,74 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-24: Cain's four boss kills (Claude; Duff's note of Dec 23, relayed by Torque: "clean kills and brutal kills")
+
+Duff on the first film (Dec 24): "the brutal kill needs blood, gore etc but the animation is cool, he should have more
+than one animation for each kill choice I think but brutal should be bloody". So: blood, and a second one of each.
+His yes on the new film comes before any merge. Claude's calls, all easy to change:
+
+1. *CLEAN*, never any blood: `snap` = both hands on the kneeling boss's head, one turn, he drops. `hush` = a hand over his
+   mouth from behind until he stops, then laid down (a choke came first; the arm vanished in Vesper's cowl).
+   *BRUTAL*, always bloody: `slam` = up by the throat, slammed on his back, a fist through him. `heart` = a fist into his
+   chest, his heart out, held up, crushed. The two of a sort take turns; which comes first goes by how many voices he has.
+   Blood is `scripts/blood.gd`: spray, a wound, a soak down his front, Cain's arm and coat, a pool that stays. Cain's own
+   comes off when the scene ends. There's no setting to turn it off yet.
+2. *Every boss with a FINISH* gets the same four. Price has no FINISH (his end is COLLECT), so he has none.
+3. *Looks only.* Rewards are booked before it starts. A tap skips it, a pause or a call ends it, and a closed tab
+   loses nothing. The HUD steps aside and EAT waits for it (3.1 to 4.3 s).
+4. *Both bodies play one matched pair of clips* on a shared stage, off one clock, with the ragdoll and every solver
+   off. The scene looks for clear floor and a camera nothing drawn stands in front of; a boxed-in kill plays from high up.
+   Painted people have their own arms and shoulders, so Cain's hands are set last of all, on the boss as drawn
+   (`scripts/kill_grip.gd`); where an arm falls short, his hips go with it and his feet stay planted.
+5. *Not done:* SILENT KILL and TAKEDOWN on minions keep the heavy swing. A short neck snap for SILENT KILL is the
+   obvious next one, if Duff wants it.
+
+## 2026-12-23: the whole game painted (Claude; Duff: "Get an art pass on hunter in its own lane please")
+
+**Looks only. No rule, timing, number, collision or save changed.** The look is the one Duff settled on
+Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour used sparingly.
+
+1. *People are skins on the same skeleton.* `scripts/painted_body.gd` + `data/people.json` hide the mannequin
+   and hang a painted mesh on the 65 bones; the pose the rules read isn't touched. Adding someone = a GLB
+   and a few lines of data. `test_everyone_is_painted` fails if a foe in the data has no model.
+2. *Places are data.* `scripts/painted_room.gd` builds `data/rooms/<id>.json`. The old boxes are still there,
+   felt but not drawn (`unseen`), and a test checks that each one has something painted standing on it and
+   that nothing painted looks solid without one.
+3. *Bosses pass as human until the fight turns* (boss phase 2). Vesper's ring of candles and Price's horns
+   show then; before it, Price's horns are in his shadow only. Duff OK'd both models for this repo Dec 23.
+4. *The lair* is a lived-in apartment. The third look is HOLLOW: colder and messier. It was HELLMOUTH, in red;
+   Duff ruled the red out on Dec 21.
+5. *Download size.* Textures of 512 and under are WebP, floors and Cain are Basis Universal
+   (`tools/set_texture_imports.sh` says why, with the numbers).
+6. *Meshy.* Grub, slot machine, roulette table, chandelier and cribs start from Meshy shapes (Duff's credits),
+   cut down and repainted. The Stone Brute was refused there and is hand-built. `assets/models/SOURCES.md`.
+7. *Autoplay* checks the lair's voice line before it waits for the fox: the line is up for three seconds and a
+   software renderer can spend them all watching the fox run.
+
+8. *Cain stays himself* (Duff, Dec 23: "Big moments only"). Corruption changes the lair, never his body. The demon
+   shows when he eats a boss, once the voice sheet closes: he doubles over (`cain_let_it_out.glb`, PR #50), the horns
+   break through, the demon comes out on the clip's roar, the horns go last. About five seconds from first horn to
+   himself. Beats in `data/anim_events.json`, the rest in `data/people.json` `big_moment`; another moment calls
+   `show_demon()` in `scripts/hunt_arena.gd`. The rules don't count it as a move, and walking off ends the clip.
+   Duff said yes to the boss moment on Dec 23 (9:04 PM CT). Any other scene is still to be chosen.
+
+9. *Nothing painted hides a fight* (Dec 24, Vig's play of build 176). Pieces taller than 1.3 m use
+   `shaders/paint_wall.gdshader` and open a soft hole in front of Cain, the boss and anyone standing
+   (`PaintedRoom.see`, fed by `hunt_arena.gd` `seen_people()`). A voice or tip box steps down between the buttons
+   while a fighter stands under it (`game.gd` `_step_down`), and lets taps through down there. A boss's warning
+   slides off the HP lines and back from the screen's edge (`_off_hud`, `_inside`). In a big moment the camera steps in and a light finds
+   Cain while he stands still. All looks only.
+
+10. *The boss heads, second go* (Duff, Dec 24: "The portraits still need work", then "Yes, do the others", then yes to
+   putting them in). The first heads had healed and blurred most of Cain's painted face away and put the iris under the
+   real eye. These keep the paint, then get their own bones, age, hair in separate locks and one thing that is only
+   theirs. 9,500 to 14,000 triangles each in play. Ines's cowl is violet now; the pale one washed out.
+11. *A boss's warning always reads* (Dec 24, Vig's play of build 182). It slides to the nearest spot clear of the buttons,
+    rings, lines, caption, red bars and a voice's box, keeps a size a phone can read, and a boss winding up off the screen
+    warns from the edge nearest him. Before, that warning was off the screen with him. Looks only: the wind-up, the
+    ground ring and the hit are as they were. Picture: `docs/renders/art/warnings_clear.jpg`.
+
+**Still plain:** ending cards, item pictures, buttons, the training dummy, warning rings.
+
 ## 2026-12-22: smoother combat moves (Claude; Duff on the combat film: "Fix all seven")
 
 **Rules did not change.** Every hit time, damage, reach, stun, i-frame, roll and lunge number is as it

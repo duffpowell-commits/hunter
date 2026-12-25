@@ -17,6 +17,6 @@
   "yip_hold": 1.6,
   "greet_distance": 4.0,
   "wary_follow": [1.2, 1.8, 2.8],
-  "rim": 1.5,
-  "outline_px": 2.5
+  "rim": 2.2,
+  "paint": {"gain": 0.8, "amb": 0.5, "amb_up": "8a90a8", "amb_dn": "2a1c18", "rim_color": "a8b0c8"}
 }

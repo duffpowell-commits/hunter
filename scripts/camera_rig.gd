@@ -24,6 +24,7 @@ extends Node3D
 const TUNE := {"pitch_deg": [20.0, 85.0], "distance": [3.0, 16.0], "look_ahead": [0.0, 1.0],
 	"smooth": [1.0, 20.0], "fov": [25.0, 80.0], "max_pitch": [50.0, 88.0], "min_distance": [1.0, 8.0]}
 
+var closer := 1.0                     # below 1 the camera steps in for a moment (Cain's demon, hunt_arena.gd)
 var follow: Node3D
 var frame_target: Node3D
 var cam: Camera3D
@@ -80,7 +81,7 @@ func _dist() -> float:
 	var d := distance
 	if frame_target != null and is_instance_valid(frame_target):
 		d += minf(follow.global_position.distance_to(frame_target.global_position) * frame_extra, frame_max)
-	return d
+	return maxf(d * closer, minf(d, min_distance))
 
 
 func _dir(p_deg: float = -1.0) -> Vector3:

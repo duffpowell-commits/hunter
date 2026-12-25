@@ -62,11 +62,16 @@ func burst(pos: Vector3, power: float, parent: Node3D) -> CPUParticles3D:
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.0
 	var q := QuadMesh.new()
-	q.size = Vector2(0.09, 0.09)
+	q.size = Vector2(0.13, 0.13)           # a soft dot: the bright middle is about what the old square was
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	m.albedo_color = SPARK_COLOR
+	m.albedo_texture = _ember()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.vertex_color_use_as_albedo = true
+	p.color_ramp = _cooling()
 	q.material = m
 	p.mesh = q
 	parent.add_child(p)
@@ -75,3 +80,31 @@ func burst(pos: Vector3, power: float, parent: Node3D) -> CPUParticles3D:
 	get_tree().create_timer(1.0).timeout.connect(p.queue_free)
 	bursts += 1
 	return p
+
+
+## A round ember with a hot middle, and how it cools: made once.
+static var _dot: GradientTexture2D
+static var _cool: Gradient
+
+
+static func _ember() -> Texture2D:
+	if _dot == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 0.75, 0.4, 0.8), Color(1, 0.4, 0.1, 0)])
+		_dot = GradientTexture2D.new()
+		_dot.gradient = g
+		_dot.width = 32
+		_dot.height = 32
+		_dot.fill = GradientTexture2D.FILL_RADIAL
+		_dot.fill_from = Vector2(0.5, 0.5)
+		_dot.fill_to = Vector2(1.0, 0.5)
+	return _dot
+
+
+static func _cooling() -> Gradient:
+	if _cool == null:
+		_cool = Gradient.new()
+		_cool.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+		_cool.colors = PackedColorArray([Color(1, 0.95, 0.8), Color(1, 0.6, 0.25), Color(0.6, 0.1, 0.05, 0)])
+	return _cool

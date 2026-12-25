@@ -203,6 +203,18 @@ static func top_strip(c: Control) -> void:
 	c.offset_top = maxf(96.0, read.get_rect().end.y + 4.0 if read != null else 0.0)
 	c.offset_bottom = c.offset_top
 
+## The other place for a line in a box: along the bottom, between the buttons. `slot` = left edge, right edge, lowest line.
+static func low_strip(c: Control, slot: Vector3) -> void:
+	c.anchor_left = 0.0
+	c.anchor_right = 0.0
+	c.anchor_top = 0.0
+	c.anchor_bottom = 0.0
+	c.offset_left = slot.x
+	c.offset_right = slot.y
+	c.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	c.offset_top = slot.z
+	c.offset_bottom = slot.z
+
 ## A sheet's heading with its close button beside it, so closing never scrolls out of reach and costs no
 ## row of its own. `sub` is an optional small line under the heading.
 static func heading(box: VBoxContainer, title: String, close_text: String = "CLOSE", sub: String = "", on_close: Callable = Callable()) -> Button:

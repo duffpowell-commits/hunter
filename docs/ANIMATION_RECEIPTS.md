@@ -101,3 +101,11 @@ only the combat-set checklist and the proof that each clip plays.
 | Block, BlockHold, BlockHit | guard pose | forearms in front of the face, rocked back by a blow. Not wired to a button |
 | Kick | kaykit/Melee_Unarmed_Attack_Kick (legs) | guard arms and fists, planted foot, belt height. Not wired to a button |
 | LowJab, LowCross, LowHook | guard pose | down on the front knee, feet pinned, the fist driven into someone on the floor. Dec 23 |
+
+## Set 5: Cain's four boss kills (Dec 24, 2026)
+- File: `assets/anim/cain_kills.res` (library `kills/`): `SnapCain`/`SnapBoss` (3.1 s), `HushCain`/`HushBoss`
+  (4.1 s), `SlamCain`/`SlamBoss` (3.7 s), `HeartCain`/`HeartBoss` (4.3 s).
+- Made by `tools/bake_cain_kills.gd`, all of it posed in code. From Set 1 (Quaternius, CC0) it takes two still poses:
+  the first frame of `Idle` and the closed fists of `Punch_Jab`. Nothing downloaded.
+- Played only by `scripts/kill_scene.gd`, which also holds the shared timings. Honest limits: made for two bodies of
+  one size (`kill_grip.gd` sets the hands on the bodies as drawn), faces don't move, and the boss lands in the same pose every time.

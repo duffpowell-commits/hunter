@@ -37,6 +37,13 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   All predate Godot 4.8 and need main merged in plus a fresh-eyes pass. What each needs is in
   docs/FULL_GAME_SCOPE.md section 3.
 
+## The art pass (2026-12-23, Claude, on top of PR #53)
+- Every person, place, weapon and pickup in the hunts and the lair is painted. How it works, what is still
+  plain and what waits on Duff: docs/DECISIONS.md, 2026-12-23.
+- Look at a place: `tools/render_place.gd` (spots, corruption, `full` lair). Faces, opening cards and the title
+  are renders: `tools/render_portraits.gd`, `render_cards.gd`, `render_title.gd`; re-import after.
+- A new model: name its textures with `tools/name_glb_textures.py`, import, then `tools/set_texture_imports.sh`.
+
 ## Smoother combat moves (2026-12-22, Claude, on top of PR #51)
 - Duff watched Cain chain his moves and said "Fix all seven". What and why: docs/DECISIONS.md,
   2026-12-22. New files: `scripts/pose_blend.gd`, `tools/bake_cain_moves.gd`, `assets/anim/cain_moves.res`.
@@ -170,7 +177,7 @@ score against 8.5. No one-fix-per-PR loops.
 4. Cold open: `scripts/intro.gd` four story cards; HUD "GOAL: HUNT VESPER".
 5. Readable lair: brighter, station rings, NEXT HUNT marker, context button off the attack pad.
 6. Explainers: `scripts/explainer.gd`, once ever per number.
-7. Title: Vesper key art `assets/art/title_vesper.png`.
+7. Title: key art (Cain in the Pews since Dec 23: `assets/art/title_cain.jpg`).
 8. Captions: `scripts/subs.gd` newest wins; dialogue never cut by a cue.
 
 ## Next steps, in order
@@ -224,6 +231,10 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-24 Claude (Duff's note through Torque, Dec 23): Cain's four boss kills. Picking CLEAN or BRUTAL now plays one of its two, in turn (brutal ones bleed: `scripts/blood.gd`)
+  (`scripts/kill_scene.gd`; clips `assets/anim/cain_kills.res`, baked by `tools/bake_cain_kills.gd`), then EAT. Looks only:
+  the rewards are booked first, a tap or a pause ends it. It picks its own spot and camera from what's drawn in the room.
+  `kill_grip.gd` keeps his hands on the boss as drawn, whatever size. Not used yet: SILENT KILL and TAKEDOWN still swing the heavy. DECISIONS 2026-12-24.
 - 2026-12-24 Claude (Torque's FIX FIRST on #58): after the hook threw a boss back, the next punches passed over him and still
   hurt (0.81 m off Rook on film). The low strikes from #57 fix it and are part of #53 now; new
   `test_a_punch_after_the_hook_finds_him` covers bodies 0.85, 1.0 and 1.28 (Rook), red without them.
@@ -232,6 +243,9 @@ score against 8.5. No one-fix-per-PR loops.
   reads the wrist after every modifier, over real ticks. Gotcha: a switched-off arena takes its floor with it.
 - 2026-12-24 Claude (Codex on 16a674c): the punch that shows is always for the one who's hit, right up to the frame it counts.
   `character3d.gd re_aim()` has no cut-off any more, and `land_on()` (called by `arena.gd _land_hit`) has the last word. Looks only.
+- 2026-12-24 Claude (Vig on build 182): nothing covers a boss's warning now. `game.gd _warning_slide` finds the nearest spot
+  clear of the edge, the HP lines, every button, both rings, the caption, the red bars and a voice's box, and a boss off the
+  screen warns from the edge nearest him. So a voice's line keeps its three seconds in one go. A body has no HP bar after CONTINUE.
 - 2026-12-24 Claude (Codex on 5b02ea2): a voice's line that's hidden behind a "!" takes no taps (`game.gd _clear_names`). One
   used to close it before it could be read.
 - 2026-12-23 Claude: PR #53 joined with main d63be59 (#51 and #50 in). No clash in the fight code. With it: a line in a box

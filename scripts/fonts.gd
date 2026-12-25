@@ -9,6 +9,11 @@ const SYMBOLS := preload("res://assets/fonts/symbols_dejavu.ttf")
 
 func _enter_tree() -> void:
 	var f: Font = ThemeDB.fallback_font
+	# Smaller copies of every letter, for words that stand in the world: on a small screen the far ones broke up
+	# into bits (Vig's play of build 179: BATTERING RAM at 422x195).
+	for font in [f, SYMBOLS]:
+		if font is FontFile:
+			font.generate_mipmaps = true
 	if f != null and not f.fallbacks.has(SYMBOLS):
 		var fb := f.fallbacks.duplicate()
 		fb.append(SYMBOLS)

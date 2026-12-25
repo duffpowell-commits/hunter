@@ -10,6 +10,7 @@ extends Node
 
 var shots := ""
 var clip := ""                          # --clip=DIR: save a gameplay clip's frames there
+const KillBlood = preload("res://scripts/blood.gd")
 const EndingRules = preload("res://scripts/ending_rules.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const UI_ = preload("res://scripts/ui.gd")
@@ -272,7 +273,7 @@ func _pews_checks() -> void:
 		return
 	await _frames(25)
 	arena.rig.cam.make_current()
-	_check(arena.dummy.name == "Vesper" and arena.get_node_or_null("Pews/Altar") != null
+	_check(arena.dummy.name == "Vesper" and arena.get_node_or_null("PaintedRoom/Altar") != null
 		and arena._foes.size() == 2, "PEWS MAP PASS (church altar, Vesper, Zealot and Choir)")
 	# Nov 26 (8.5 pass): the first stretch is safe and the first prompt is up.
 	_check(not arena._foes[0].aggro and not arena._foes[1].aggro and arena._foes[0].actor.move_input == Vector2.ZERO
@@ -379,11 +380,13 @@ func _pews_checks() -> void:
 	var stalk_by := Time.get_ticks_msec() + 12000
 	var wiggle := 1.0
 	_mouse(stick_point, true)
+	_draw(false)
 	while arena.rules.studied < 100.0 and Time.get_ticks_msec() < stalk_by:
 		wiggle = -wiggle
 		_mouse(stick_point + Vector2(22.0 * wiggle, 0), null)
 		await _secs(0.22)
 		_place(arena.hero, hide_at, PI)
+	_draw(true)
 	_mouse(stick_point, false)
 	await _frames(3)
 	var far: float = arena.rules.distance
@@ -391,8 +394,10 @@ func _pews_checks() -> void:
 		"PEWS AMBUSH RANGE PASS (study filled by sneaking; at %.1f m AMBUSH stays hidden)" % far)
 	_place(arena.hero, arena.dummy.global_position + Vector3(0, 0.05, 2.6), PI)
 	var near_by := Time.get_ticks_msec() + 2500
+	_draw(false)
 	while _find("AMBUSH") == null and Time.get_ticks_msec() < near_by:
 		await get_tree().process_frame
+	_draw(true)
 	_check(arena.rules.studied == 100.0 and _find("AMBUSH") != null,
 		"PEWS STALK PASS (study %.1f%% from real sneaking, context %s at %.1f m)" % [arena.rules.studied, arena.context_label(), arena.rules.distance])
 	await _click("AMBUSH")
@@ -415,8 +420,10 @@ func _pews_checks() -> void:
 	_check(draws > 0 and draws <= budget.draw_calls and triangles > 0 and triangles <= budget.primitives,
 		"PEWS RENDER BUDGET PASS (%d draw calls, %d triangles during the sermon)" % [draws, triangles])
 	var sermon_by := Time.get_ticks_msec() + 4000
+	_draw(false)
 	while arena._boss_telegraph > 0.0 and Time.get_ticks_msec() < sermon_by:
 		await get_tree().process_frame
+	_draw(true)
 	_check(arena._boss_telegraph <= 0.0 and not arena._occult_halo.is_visible_in_tree(),
 		"PEWS OCCULT CLEAR PASS (Vesper's halo goes dark after the sermon)")
 	await _shot("pews_after_sermon")
@@ -452,11 +459,17 @@ func _pews_checks() -> void:
 	await _click("CLEAN")
 	_check(arena.rules.trophies.has("vesper") and arena.rules.corruption == 5,
 		"PEWS FINISH PASS (CLEAN choice awards intact trophy and +5 corruption)")
-	await _frames(2)
+	await _watch_kill(game, "CLEAN")
 	await _click("EAT")
 	_check(arena.rules.eaten and arena.portal_ready and _has_label("BROTHER VESPER LYLE"),
 		"PEWS EAT PASS (EAT opens the voice sheet)")
+	_check(arena.hero_body.form == "human", "PEWS SHEET PASS (the moment waits for the voice sheet to close)")
 	await _click("CLOSE")
+	var from := Time.get_ticks_msec()
+	while arena.hero_body.form != "demon" and Time.get_ticks_msec() - from < 60000:
+		await get_tree().process_frame
+	_check(arena.hero_body.form == "demon", "PEWS DEMON PASS (eating Vesper: he doubles over, horns, then the demon)")
+	_shot("pews_demon")
 	# CONTINUE mid-hunt keeps the boss, the loot and where the hero stood (M2 review: the door).
 	var stood: Vector3 = arena.hero.position
 	await _click("PAUSE")
@@ -516,8 +529,10 @@ func _pews_danger_checks() -> void:
 	# Walk into Vesper's view cone (he faces the altar): no ambush, the fight starts on his terms.
 	_place(arena.hero, boss_at + Vector3(0, 0.05, -1.9), 0.0)
 	var by := Time.get_ticks_msec() + 2000
+	_draw(false)
 	while not arena.encounter_started and Time.get_ticks_msec() < by:
 		await get_tree().physics_frame
+	_draw(true)
 	_check(arena.spotted and arena.encounter_started and not arena.rules.ambush_started
 		and not arena._ambush_free_special, "PEWS SPOTTED PASS (walking into Vesper's view starts the fight with no ambush bonus)")
 
@@ -526,8 +541,10 @@ func _pews_danger_checks() -> void:
 	var hp0: int = arena.hp
 	arena._boss_cd = 0.0
 	by = Time.get_ticks_msec() + 4000
+	_draw(false)
 	while arena.hp == hp0 and Time.get_ticks_msec() < by:
 		await get_tree().physics_frame
+	_draw(true)
 	_check(hp0 - arena.hp == int(cfg.boss.moves.sermon.damage),
 		"PEWS SERMON PASS (the sermon cost %d HP inside its radius)" % (hp0 - arena.hp))
 
@@ -541,11 +558,13 @@ func _pews_danger_checks() -> void:
 	arena._boss_cd = 0.0
 	var saw_shadows := false
 	by = Time.get_ticks_msec() + 5000
+	_draw(false)
 	while arena.flock_ticks == 0 and Time.get_ticks_msec() < by:
 		if not saw_shadows and arena._flock_node != null and arena._flock_node.get_child_count() == 3:
 			saw_shadows = true
 			_place(arena.hero, arena._flock_node.global_position + Vector3(0, 0.05, 1.6), PI)
 		await get_tree().physics_frame
+	_draw(true)
 	_check(saw_shadows and arena.flock_ticks >= 1 and hp0 - arena.hp == int(cfg.boss.moves.flock.damage),
 		"PEWS FLOCK PASS (three shadows, a tick cost %d HP)" % (hp0 - arena.hp))
 	_place(arena.hero, boss_at + Vector3(0, 0.05, 9.0), PI)     # out of the Flock before the next check
@@ -557,12 +576,14 @@ func _pews_danger_checks() -> void:
 	arena._boss_cd = 0.0
 	var heal_tell := false
 	by = Time.get_ticks_msec() + 5000
+	_draw(false)
 	while arena.hands_healed == 0.0 and Time.get_ticks_msec() < by:
 		if arena._boss_move == "laying_of_hands" and arena._warn.visible and arena._warn.text.contains("HEALING"):
 			if not heal_tell:
 				heal_tell = true
 				await _shot("pews_heal_tell")
 		await get_tree().physics_frame
+	_draw(true)
 	_check(heal_tell, "HEAL TELL PASS (Vesper shows + HEALING before Laying of Hands)")
 	_check(arena.hands_healed == float(cfg.boss.moves.laying_of_hands.heal)
 		and arena.rules.boss_hp == boss0 + arena.hands_healed and arena.dummy_hp == arena.rules.boss_hp,
@@ -571,8 +592,10 @@ func _pews_danger_checks() -> void:
 
 	# A Zealot with the Choir in buff range (but out of its own chase range) hits harder.
 	by = Time.get_ticks_msec() + 5000
+	_draw(false)
 	while arena._flock_time > 0.0 and Time.get_ticks_msec() < by:
 		await get_tree().physics_frame
+	_draw(true)
 	var spot := Vector3(0, 0.05, 2.0)
 	_place(arena.hero, spot, 0.0)
 	_place(zealot.actor, spot + Vector3(0, 0, 1.5), PI)
@@ -581,8 +604,10 @@ func _pews_danger_checks() -> void:
 	hp0 = arena.hp
 	arena.last_minion_hit = 0
 	by = Time.get_ticks_msec() + 4000
+	_draw(false)
 	while arena.last_minion_hit == 0 and Time.get_ticks_msec() < by:
 		await get_tree().physics_frame
+	_draw(true)
 	var boosted := int(cfg.minions.zealot_damage) + int(cfg.minions.choir_bonus_damage)
 	_check(arena.last_minion_hit == boosted and hp0 - arena.hp == boosted,
 		"PEWS CHOIR BUFF PASS (Zealot hit for %d with the Choir singing)" % arena.last_minion_hit)
@@ -590,12 +615,14 @@ func _pews_danger_checks() -> void:
 	# Dying in the church: GAME OVER, and the run's save is gone.
 	arena.hp = 1
 	by = Time.get_ticks_msec() + 12000
+	_draw(false)
 	while not game.over and Time.get_ticks_msec() < by:
 		if not arena.hero.dead:
 			_place(arena.hero, zealot.actor.global_position + Vector3(0, 0, -1.5), 0.0)
 			if zealot.windup <= 0.0:
 				zealot.attack_cd = minf(zealot.attack_cd, 0.0)
 		await _frames(5)
+	_draw(true)
 	await _frames(10)
 	await _shot("pews_gameover")
 	_check(game.over and _find("TRY AGAIN") != null and not get_node("/root/Save").exists(),
@@ -624,6 +651,15 @@ func _lair_checks() -> void:
 	arena.rig.cam.make_current()
 	_check(game.where == "lair" and arena.name == "LairArena" and int(prof.nights) == 1 and int(prof.hunts) == 1,
 		"LAIR PASS (RETURN HOME opens the lair; a night passed, heat now %d)" % int(prof.heat))
+	# First, before the fox: the line is only up for three seconds, and a slow machine (a cloud
+	# session draws in software) can spend all of them on the fox and one screenshot (Dec 23).
+	_check(game.last_voice_kind == "lair" and game.get_node_or_null("VoiceBox") != null,
+		"VOICE LINE PASS (Vesper speaks in the dialogue box on a lair visit)")
+	game.get_node("VoiceBox")._left = 60.0     # hold it for the picture and the tap
+	await _shot("lair_voice_box")
+	await _click_node(game.get_node("VoiceBox"))
+	await _frames(3)
+	_check(game.get_node_or_null("VoiceBox") == null, "VOICE BOX TAP PASS (a tap dismisses the line)")
 	# The fox waits at the lair door and runs to greet Cain (Nov 26).
 	for i in 240:
 		if arena.fox.greeted:
@@ -635,13 +671,7 @@ func _lair_checks() -> void:
 	var Ex = preload("res://scripts/explainer.gd")
 	var explained: Array = Ex.LINES.keys().filter(func(id): return Ex.seen(id))
 	_check(explained.size() >= 2, "EXPLAINER PASS (first changes explained once: %s)" % [explained])
-	_check(game.last_voice_kind == "lair" and game.get_node_or_null("VoiceBox") != null,
-		"VOICE LINE PASS (Vesper speaks in the dialogue box on a lair visit)")
-	await _shot("lair_voice_box")
-	await _click_node(game.get_node("VoiceBox"))
-	await _frames(3)
-	_check(game.get_node_or_null("VoiceBox") == null, "VOICE BOX TAP PASS (a tap dismisses the line)")
-	_check(arena.band == 0 and not arena.horns.visible, "CORRUPTION HOME PASS (corruption %d: look 1 of 3, no horns)" % int(prof.corruption))
+	_check(arena.band == 0 and arena.hero_body.form == "human", "CORRUPTION HOME PASS (corruption %d: look 1 of 3, Cain is himself)" % int(prof.corruption))
 	# The whole room from above for the contact sheet.
 	arena.rig.distance = 17.0
 	_place(arena.hero, Vector3(0, 0.05, -1.5), PI)
@@ -768,8 +798,10 @@ func _brutal_and_raid_checks() -> void:
 	arena._boss_cd = 999.0
 	_place(arena.hero, arena.dummy.global_position + Vector3(0, 0.05, -1.4), 0.0)
 	var by := Time.get_ticks_msec() + 3000
+	_draw(false)
 	while not arena.encounter_started and Time.get_ticks_msec() < by:
 		await get_tree().physics_frame
+	_draw(true)
 	await _fight_vesper_phase(game, 2)
 	var corr0 := int(prof.corruption)
 	_place(arena.hero, arena.get_node("CollectionPlate").position + Vector3.UP * 0.05, PI)
@@ -784,7 +816,7 @@ func _brutal_and_raid_checks() -> void:
 	_check(arena.boss_defeated and int(prof.voice_levels.get("vesper", 0)) == 1 and int(prof.corruption) == corr0 + 15
 		and not arena.rules.trophies.has("vesper"),
 		"PEWS BRUTAL PASS (no trophy, Vesper's voice +1 level, corruption +15)")
-	await _frames(2)
+	await _watch_kill(game, "BRUTAL")
 	await _click("EAT")
 	await _click("CLOSE")
 	_check(int(prof.heat) >= int(GameData.load_json("lair").heat.raid_at), "HEAT PASS (the plate pushed heat to %d)" % int(prof.heat))
@@ -796,14 +828,15 @@ func _brutal_and_raid_checks() -> void:
 	await _frames(10)
 	arena.rig.cam.make_current()
 	_check(bool(prof.raid_pending) and _find("FIGHT") != null, "LAIR RAID WARNING PASS (heat %d brought a raid home)" % int(prof.heat))
-	_check(arena.band == 1 and arena.horns.visible and arena.hero.tint != Color.WHITE,
-		"CORRUPTION PASS (corruption %d: the lair turns STAINED, the hero tints and grows horns)" % int(prof.corruption))
+	_check(arena.band == 1 and arena.hero_body.form == "human",
+		"CORRUPTION PASS (corruption %d: the lair turns STAINED, Cain stays himself)" % int(prof.corruption))
 	var heat0 := int(prof.heat)
 	await _click("FIGHT")
 	await _frames(5)
 	await _shot("lair_raid")
 	var point := _pad_point(game)
 	by = Time.get_ticks_msec() + 60000
+	_draw(false)
 	while arena.raid_active and not game.over and Time.get_ticks_msec() < by:
 		var target: Node = arena._attack_target()
 		if target == null:
@@ -823,6 +856,7 @@ func _brutal_and_raid_checks() -> void:
 		_mouse(point, true)
 		_mouse(point, false)
 		await _secs(0.35)
+	_draw(true)
 	arena.bot_stick = Vector2.INF
 	await _frames(5)
 	_check(not arena.raid_active and int(prof.raids_won) == 1 and arena.traps_fired >= 1 and prof.traps[0] == ""
@@ -871,6 +905,7 @@ func _brutal_and_raid_checks() -> void:
 	var lost0 := int(prof.raids_lost)
 	arena.hp = 1
 	by = Time.get_ticks_msec() + 20000
+	_draw(false)
 	while int(prof.raids_lost) == lost0 and Time.get_ticks_msec() < by:
 		var near: Node3D = null
 		for foe in arena._foes:
@@ -879,6 +914,7 @@ func _brutal_and_raid_checks() -> void:
 		if near != null and not arena.hero.dead:
 			_place(arena.hero, near.global_position + Vector3(0, 0.05, -1.4), 0.0)
 		await _frames(5)
+	_draw(true)
 	await _frames(10)
 	_check(int(prof.raids_lost) == lost0 + 1 and int(prof.parts) < parts0 and not game.over
 		and get_node("/root/Save").exists() and not arena.hero.dead and _find("CLOSE") != null,
@@ -888,15 +924,14 @@ func _brutal_and_raid_checks() -> void:
 	# The third look, staged for the render only.
 	prof.corruption = 80
 	arena.refresh()
-	arena.apply_corruption(80)
 	await _frames(5)
 	arena.rig.distance = 17.0
 	_place(arena.hero, Vector3(0, 0.05, -1.5), PI)
 	arena.rig.snap()
 	await _physics(3)
-	await _shot("lair_hellmouth")
-	_check(arena.band == 2 and arena.get_node_or_null("Vein13") != null,
-		"CORRUPTION LOOKS PASS (all three lair looks build: HOME, STAINED, HELLMOUTH)")
+	await _shot("lair_hollow")
+	_check(arena.band == 2 and arena.place.get_node("Aptb").visible,
+		"CORRUPTION LOOKS PASS (all three lair looks build: HOME, STAINED, HOLLOW)")
 	arena.rig.distance = 7.5
 	await _click("PAUSE")
 	await _click("QUIT TO TITLE")
@@ -953,11 +988,13 @@ func _furfur_checks() -> void:
 	arena.hp = 1
 	var f: Dictionary = arena.furfur_foe()
 	by = Time.get_ticks_msec() + 15000
+	_draw(false)
 	while arena.knockdowns == 0 and not game.over and Time.get_ticks_msec() < by:
 		f = arena.furfur_foe()
 		if not arena.hero.dead and arena.hero.global_position.distance_to(f.actor.global_position) > 1.6:
 			_place(arena.hero, f.actor.global_position + Vector3(0, 0.05, -1.4), 0.0)
 		await _frames(5)
+	_draw(true)
 	await _frames(5)
 	await _shot("furfur_fight")
 	_check(arena.knockdowns == 1 and not game.over and not arena.hero.dead and arena.hp > 1 and arena.invasion_active,
@@ -969,6 +1006,7 @@ func _furfur_checks() -> void:
 	arena.furfur_beaten.connect(func(): beaten[0] = true)
 	var point := _pad_point(game)
 	by = Time.get_ticks_msec() + 40000
+	_draw(false)
 	while arena.invasion_active and not beaten[0] and Time.get_ticks_msec() < by:
 		f = arena.furfur_foe()
 		if f.is_empty() or f.dead:
@@ -982,6 +1020,7 @@ func _furfur_checks() -> void:
 		_mouse(point, true)
 		_mouse(point, false)
 		await _secs(0.35)
+	_draw(true)
 	arena.bot_stick = Vector2.INF
 	await _frames(5)
 	# A tap already on its way can land on CHAIN HIM as the sheet pops up (it's under the pad):
@@ -1062,7 +1101,99 @@ func _furfur_checks() -> void:
 	await _wait_scene("Title")
 
 
+## Cain behind one quarry pillar and Rook, mid-warning, behind the other, as drawn: with the pillar there each must
+## look the same as with it gone, warning included. The control shuts the holes, and then the pillar has to hide
+## them (Vig's play of build 176).
+func _occluder_check(arena: Node) -> void:
+	var room: Node = arena.get_node("PaintedRoom")
+	var pillars: Array = room.tall.filter(func(m): return str(m.name).begins_with("Pillar"))
+	var was := [arena.hero.global_position, arena.dummy.global_position]
+	for turn in 2:
+		var who: Node3D = arena.hero if turn == 0 else arena.dummy
+		var pillar: MeshInstance3D = pillars[turn]
+		var behind := pillar.global_position + Vector3(0, 0.05, -1.4)
+		_place(who, behind, 0.0)
+		if turn == 1:
+			_place(arena.hero, behind + Vector3(-2.6, 0, 1.2), PI)
+			arena._warn.visible = true          # held up for the picture: the words are his own from the tell
+		arena.rig.snap()
+		await _frames(1)
+		_place(who, behind, 0.0)
+		get_tree().paused = true
+		var cam: Camera3D = arena.rig.cam
+		var tall := cam.unproject_position(behind).distance_to(cam.unproject_position(behind + Vector3(0, 1.8, 0)))
+		var spots := [Rect2(cam.unproject_position(behind + Vector3(0, 1.1, 0)), Vector2.ZERO).grow_individual(tall * 0.2, tall * 0.35, tall * 0.2, tall * 0.35)]
+		if turn == 1:
+			get_tree().current_scene._clear_names()
+			var words: Rect2 = get_tree().current_scene._name_rect(cam, arena._warn)
+			words.position += Vector2(arena._warn.offset.x, -arena._warn.offset.y) * get_tree().current_scene._name_scale(cam, arena._warn)
+			spots.append(words)
+		var seen: Array = arena.seen_people()
+		room.see(seen)
+		var open := await _picture()
+		await _shot("quarry_pillar" if turn == 0 else "quarry_pillar_warning")
+		room.see([])
+		var shut := await _picture()
+		pillar.visible = false
+		var gone := await _picture()
+		pillar.visible = true
+		room.see(seen)
+		get_tree().paused = false
+		var hidden := spots.map(func(r): return _differs(open, gone, r))
+		var control := _differs(shut, gone, spots[0])
+		if turn == 0:
+			_check(hidden[0] < 0.1 and control > 0.2,
+				"OCCLUDER PASS (behind a pillar %.0f%% of Cain is hidden; without the hole %.0f%%)" % [hidden[0] * 100.0, control * 100.0])
+		else:
+			_check(hidden.max() < 0.1 and control > 0.2 and arena._warn.is_visible_in_tree(),
+				"OCCLUDER WARNING PASS (%s: %.0f%% of him and %.0f%% of the warning hidden; without the hole %.0f%% of him)" % [arena._warn.text.replace("\n", " "), hidden[0] * 100.0, hidden[1] * 100.0, control * 100.0])
+	_place(arena.hero, was[0], PI)
+	_place(arena.dummy, was[1], 0.0)
+	arena.rig.snap()
+	await _frames(2)
+
+
+func _picture() -> Image:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	return get_viewport().get_texture().get_image()
+
+
+## Share of the pixels inside a canvas rectangle that differ between two pictures.
+func _differs(a: Image, b: Image, r: Rect2) -> float:
+	var k := Vector2(a.get_size()) / get_viewport().get_visible_rect().size
+	var n := 0
+	var off := 0
+	for y in range(int(r.position.y * k.y), int(r.end.y * k.y), 2):
+		for x in range(int(r.position.x * k.x), int(r.end.x * k.x), 2):
+			if x < 0 or y < 0 or x >= a.get_width() or y >= a.get_height():
+				continue
+			n += 1
+			var p := a.get_pixel(x, y)
+			var q := b.get_pixel(x, y)
+			if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.12:
+				off += 1
+	return float(off) / maxf(n, 1.0)
+
+
+## Play on without drawing. A software renderer draws a painted fight at 3 to 5 frames a second, so the bot's
+## seconds ran out before the game's did (CI run of 3aebcfd, Dec 24). The rules, clocks and taps are the same.
+var _dark := 0
+
+
+func _draw(on: bool) -> void:
+	_dark = maxi(0, _dark + (-1 if on else 1))
+	RenderingServer.render_loop_enabled = _dark == 0
+
+
 func _fight_vesper_phase(game: Node, phase: int) -> void:
+	_draw(false)
+	await _fight_phase(game, phase)
+	_draw(true)
+	await _frames(2)
+
+
+func _fight_phase(game: Node, phase: int) -> void:
 	var arena: Node = game.arena
 	var point := _pad_point(game)
 	for attempt in 14:
@@ -1191,12 +1322,18 @@ func _movement_checks(ct: Node) -> void:
 	_shot("char_crouch")
 	ct.bot_stick = Vector2.ZERO
 	ct.toggle_crouch()
+	# He hears the stick let go on the next drawn frame. Placed before that, a slow machine walks him off his mark.
+	await _frames(2)
 	# Aim: turn in place, strafe (chest on target, legs sideways), backpedal, head looks at it.
 	_place(hero, Vector3(0, 0.05, 2), 0.0)
 	await _physics(5)
 	var turned0: float = hero.turned
 	await _click("AIM")
 	await _physics(60)
+	for k in 120:                          # a slow machine takes the tap late
+		if hero.turned - turned0 > 1.0:
+			break
+		await _physics(1)
 	var start_pos: Vector3 = hero.global_position
 	var to_d: Vector3 = (dummy.global_position - hero.global_position).normalized()
 	_check(hero.turned - turned0 > 1.0 and start_pos.distance_to(Vector3(0, 0, 2)) < 0.2, "TURN PASS (turned on the spot)")
@@ -2098,8 +2235,13 @@ func _wait_scene(node_name: String) -> void:
 func _shot(name: String) -> void:
 	if shots == "":
 		return
+	var dark := _dark
+	_dark = 0
+	RenderingServer.render_loop_enabled = true
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(shots.path_join("flow_%s.png" % name))
+	_dark = dark
+	RenderingServer.render_loop_enabled = _dark == 0
 
 
 # ---------------------------------------------------------------- widescreen (Duff, Dec 22 2026)
@@ -2269,6 +2411,43 @@ func _click(prefix: String) -> void:
 	await _click_node(b)
 
 
+## The kill plays to its end: nothing but the picture on screen, every beat, then the buttons and EAT are back.
+func _watch_kill(game: Node, method: String) -> void:
+	var arena: Node3D = game.arena
+	var k: Node = arena.kill_scene
+	_check(k != null and k.cam.current and game.modulate.a == 0.0 and arena.call("context_label") == "",
+		"KILL SCENE PASS (%s: the camera cuts in and the buttons step aside)" % method)
+	if k == null:
+		return
+	var seen := {"beats": 0}
+	k.over.connect(func(): seen.beats = k.beats_hit)
+	var kind: String = k.kind
+	var all: int = k.BEATS[kind].size()
+	var shot: float = {"snap": 1.0, "hush": 1.4, "slam": 2.52, "heart": 2.5}[kind]
+	var got := -1.0                        # stuck = the scene's own clock stands still. CI draws at a crawl, so a
+	var until := 0                         # whole kill can take it over half a minute (build 184: 32 s and counting)
+	while arena.kill_scene != null and (k.t > got or Time.get_ticks_msec() < until):
+		if k.t > got:
+			got = k.t
+			until = Time.get_ticks_msec() + 30000
+		if shot > 0.0 and k.t >= shot:
+			shot = -1.0
+			_shot("kill_" + kind)
+		await get_tree().process_frame
+	await _frames(2)
+	_check(seen.beats == all and arena.rig.cam.current and game.modulate.a == 1.0 and arena.call("context_label") == "EAT"
+		and arena.hero.is_physics_processing() and arena.hero.tree.active, "KILL SCENE OVER PASS (%s, %s: every blow, then EAT)" % [method, kind])
+	var pools := arena.get_children().filter(func(n): return n is KillBlood and n.get_child_count() > 0).size()
+	_check((pools > 0) == (method == "BRUTAL"), "KILL BLOOD PASS (%s: %s)" % [method, "a pool stays on the floor" if method == "BRUTAL" else "not a drop"])
+
+
+func _skip_kill(game: Node) -> void:
+	await get_tree().create_timer(0.5).timeout
+	var was: bool = game.arena.kill_scene != null
+	await _tap_at(get_viewport().get_visible_rect().get_center())
+	_check(was and game.arena.kill_scene == null and game.arena.call("context_label") == "EAT", "KILL SCENE SKIP PASS (a tap ends it)")
+
+
 ## A real press held on a button until `done` is true (SCAVENGE is a hold since M9).
 func _hold(prefix: String, secs := 4.0) -> void:
 	var b := _find(prefix)
@@ -2280,8 +2459,10 @@ func _hold(prefix: String, secs := 4.0) -> void:
 	var p := b.get_global_rect().get_center()
 	_mouse(p, true)
 	var until := Time.get_ticks_msec() + int(secs * 1000.0)
+	_draw(false)
 	while game.searches == before and Time.get_ticks_msec() < until:
 		await get_tree().process_frame
+	_draw(true)
 	_mouse(p, false)
 	await _frames(2)
 
@@ -2345,29 +2526,38 @@ func _realm_checks() -> void:
 		arena.rig.snap()
 		arena._boss_cd = 0.0
 		var until := Time.get_ticks_msec() + 4000
+		_draw(false)
 		while arena._boss_telegraph <= 0.0 and Time.get_ticks_msec() < until:
 			await get_tree().process_frame
+		_draw(true)
 		_check(arena._boss_telegraph >= 0.5 and arena._warn.visible and arena._warn.text.length() > 2,
 			"%s TELL PASS (%s warns with a shape and a name: %s)" % [up, who, arena._warn.text])
 		await _shot(id + "_tell")
 		if id == "quarry":
+			await _occluder_check(arena)
 			arena._rock_t = 0.05
 			until = Time.get_ticks_msec() + 3000
+			_draw(false)
 			while arena._rocks.is_empty() and Time.get_ticks_msec() < until:
 				await get_tree().process_frame
+			_draw(true)
 			var marked: bool = arena.get_node_or_null("RockMark") != null
 			await _shot("quarry_rock_mark")
 			until = Time.get_ticks_msec() + 5000
+			_draw(false)
 			while arena.rockfalls < 1 and Time.get_ticks_msec() < until:
 				await get_tree().process_frame
+			_draw(true)
 			_check(marked and arena.rockfalls >= 1, "QUARRY ROCKFALL PASS (the ground is marked, then rock lands)")
 		elif id == "nursery":
 			# Stand still in the fight: drowsiness fills, the HUD warns, and sleep comes at 100.
 			arena._boss_cd = 999.0
 			arena.drowsy = 80.0
 			until = Time.get_ticks_msec() + 5000
+			_draw(false)
 			while arena.asleep <= 0.0 and Time.get_ticks_msec() < until:
 				await get_tree().process_frame
+			_draw(true)
 			await _frames(3)
 			var said: bool = game.profile_label.text.contains("ASLEEP")
 			await _shot("nursery_asleep")
@@ -2379,8 +2569,10 @@ func _realm_checks() -> void:
 			arena._boss_move_index = 0
 			arena._boss_cd = 0.0
 			until = Time.get_ticks_msec() + 6000
+			_draw(false)
 			while arena.void_time <= 0.0 and Time.get_ticks_msec() < until:
 				await get_tree().process_frame
+			_draw(true)
 			arena._boss_cd = 999.0
 			var voided_before: int = arena.specials_voided
 			await _gus_swipe(game, Vector2.UP)
@@ -2417,6 +2609,10 @@ func _realm_checks() -> void:
 		await _frames(8)
 		await _shot(id + "_finish")
 		await _click("CLEAN")
+		if id == "quarry":
+			await _watch_kill(game, "CLEAN")     # Rook is a quarter bigger than the clips were made for
+		else:
+			await _skip_kill(game)
 		await _frames(8)
 		await _click_node(game.pick_btn)                 # EAT
 		await _frames(8)
@@ -2502,8 +2698,10 @@ func _casino_checks() -> void:
 	await _frames(3)
 	_check(arena._boss_move == "loaded_dice" and arena._slot_warning, "GUS DICE TELL PASS (phase two warns of slot activation)")
 	var until := Time.get_ticks_msec()+5000
+	_draw(false)
 	while arena._boss_telegraph > 0 and Time.get_ticks_msec() < until:
 		await get_tree().process_frame
+	_draw(true)
 	_check(arena.dice_spawned == dice_before + 3 and arena.slot_rolls == slots_before + 1 and arena._effect_time > 0, "GUS DICE PASS (projectiles and slot effect)")
 	await _shot("casino_dice")
 	arena._boss_cd = 0.0
@@ -2520,6 +2718,7 @@ func _casino_checks() -> void:
 	_check(arena.boss_defeated and arena.rules.boss_phase == 2, "GUS PHASE PASS")
 	await _click("FINISH")
 	await _click("CLEAN")
+	await _skip_kill(game)
 	await _click("EAT")
 	await _click("CLOSE")
 	_check(profile.data.voices.has("gus") and profile.data.trophies.has("gus"), "GUS REWARDS PASS")
