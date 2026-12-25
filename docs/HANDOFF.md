@@ -37,6 +37,23 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   All predate Godot 4.8 and need main merged in plus a fresh-eyes pass. What each needs is in
   docs/FULL_GAME_SCOPE.md section 3.
 
+## The art pass (2026-12-23, Claude, on top of PR #53)
+- Every person, place, weapon and pickup in the hunts and the lair is painted. How it works, what is still
+  plain and what waits on Duff: docs/DECISIONS.md, 2026-12-23.
+- Look at a place: `tools/render_place.gd` (spots, corruption, `full` lair). Faces, opening cards and the title
+  are renders: `tools/render_portraits.gd`, `render_cards.gd`, `render_title.gd`; re-import after.
+- A new model: name its textures with `tools/name_glb_textures.py`, import, then `tools/set_texture_imports.sh`.
+
+## Smoother combat moves (2026-12-22, Claude, on top of PR #51)
+- Duff watched Cain chain his moves and said "Fix all seven". What and why: docs/DECISIONS.md,
+  2026-12-22. New files: `scripts/pose_blend.gd`, `tools/bake_cain_moves.gd`, `assets/anim/cain_moves.res`.
+- New strike: give it an entry in `CONTACT` (character3d.gd) and pass `hit_at` to `act()`. New enemy
+  attack: call `lead_in("enemy_swing", seconds_left)` every tick of its wind-up, `stop_act` if cancelled.
+- Never abort shots on the tree directly: `stop_act()` keeps the rules' clock and the blend right.
+- Joined with main c4accbb (widescreen, the full game). A new prompt: add it to `FirstHunt.STEPS` and
+  `test_prompts_keep_off_the_buttons` checks it against every button, hand, text size and shape.
+- `cain/Kick` and `cain/Block*` are ready for `moves.json` "clips"; no button uses them yet.
+
 ## Animation pass, Workstream B (2026-12-18, Claude)
 - Cain's combat set is in `data/anim_combat_set.json` (idle, locomotion, strike combos, heavy
   finisher, block, sneak, dodge/roll, hit reaction, death, spellcast): UAL 1 + UAL 2 clips (native,
@@ -158,7 +175,7 @@ score against 8.5. No one-fix-per-PR loops.
 4. Cold open: `scripts/intro.gd` four story cards; HUD "GOAL: HUNT VESPER".
 5. Readable lair: brighter, station rings, NEXT HUNT marker, context button off the attack pad.
 6. Explainers: `scripts/explainer.gd`, once ever per number.
-7. Title: Vesper key art `assets/art/title_vesper.png`.
+7. Title: key art (Cain in the Pews since Dec 23: `assets/art/title_cain.jpg`).
 8. Captions: `scripts/subs.gd` newest wins; dialogue never cut by a cue.
 
 ## Next steps, in order
@@ -212,6 +229,15 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-24 Claude (Vig on build 182): nothing covers a boss's warning now. `game.gd _warning_slide` finds the nearest spot
+  clear of the edge, the HP lines, every button, both rings, the caption, the red bars and a voice's box, and a boss off the
+  screen warns from the edge nearest him. So a voice's line keeps its three seconds in one go. A body has no HP bar after CONTINUE.
+- 2026-12-24 Claude (Codex on 5b02ea2): a voice's line that's hidden behind a "!" takes no taps (`game.gd _clear_names`). One
+  used to close it before it could be read.
+- 2026-12-23 Claude: PR #53 joined with main d63be59 (#51 and #50 in). No clash in the fight code. With it: a line in a box
+  (`explainer.gd`, `voice_box.gd`) hides while it would cover an enemy's "!" and waits its time out, the fox test starts the fox
+  from a known spot, and the move tests run up to 4x faster at the game's own 1/60 s step (`run_tests.gd _hurry`): all tests
+  89 s -> 72 s here, and CI stops them at 120 s.
 - 2026-12-24 Claude: each build packs three autoplay photos for 3idfoxstudios.com (`tools/pack_site_photos.sh`, PR #59); main puts `hunter_photos.zip` on the `dev` release. Renaming `flow_title`, `flow_pews_combat` or `flow_lair_overview` fails the build on purpose. The fox follow test no longer depends on frame time.
 - 2026-12-23 Claude (Vig's play of build 155): CONTINUE's first drawn frame is the settled one. The camera is on Cain where
   the save left him (`game.gd` snaps the rig after `restore_state`), and every mesh is posed: `tree.advance(0.0)` only poses

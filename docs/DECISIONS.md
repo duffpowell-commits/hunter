@@ -1,5 +1,88 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-23: the whole game painted (Claude; Duff: "Get an art pass on hunter in its own lane please")
+
+**Looks only. No rule, timing, number, collision or save changed.** The look is the one Duff settled on
+Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour used sparingly.
+
+1. *People are skins on the same skeleton.* `scripts/painted_body.gd` + `data/people.json` hide the mannequin
+   and hang a painted mesh on the 65 bones; the pose the rules read isn't touched. Adding someone = a GLB
+   and a few lines of data. `test_everyone_is_painted` fails if a foe in the data has no model.
+2. *Places are data.* `scripts/painted_room.gd` builds `data/rooms/<id>.json`. The old boxes are still there,
+   felt but not drawn (`unseen`), and a test checks that each one has something painted standing on it and
+   that nothing painted looks solid without one.
+3. *Bosses pass as human until the fight turns* (boss phase 2). Vesper's ring of candles and Price's horns
+   show then; before it, Price's horns are in his shadow only. Duff OK'd both models for this repo Dec 23.
+4. *The lair* is a lived-in apartment. The third look is HOLLOW: colder and messier. It was HELLMOUTH, in red;
+   Duff ruled the red out on Dec 21.
+5. *Download size.* Textures of 512 and under are WebP, floors and Cain are Basis Universal
+   (`tools/set_texture_imports.sh` says why, with the numbers).
+6. *Meshy.* Grub, slot machine, roulette table, chandelier and cribs start from Meshy shapes (Duff's credits),
+   cut down and repainted. The Stone Brute was refused there and is hand-built. `assets/models/SOURCES.md`.
+7. *Autoplay* checks the lair's voice line before it waits for the fox: the line is up for three seconds and a
+   software renderer can spend them all watching the fox run.
+
+8. *Cain stays himself* (Duff, Dec 23: "Big moments only"). Corruption changes the lair, never his body. The demon
+   shows when he eats a boss, once the voice sheet closes: he doubles over (`cain_let_it_out.glb`, PR #50), the horns
+   break through, the demon comes out on the clip's roar, the horns go last. About five seconds from first horn to
+   himself. Beats in `data/anim_events.json`, the rest in `data/people.json` `big_moment`; another moment calls
+   `show_demon()` in `scripts/hunt_arena.gd`. The rules don't count it as a move, and walking off ends the clip.
+   Duff said yes to the boss moment on Dec 23 (9:04 PM CT). Any other scene is still to be chosen.
+
+9. *Nothing painted hides a fight* (Dec 24, Vig's play of build 176). Pieces taller than 1.3 m use
+   `shaders/paint_wall.gdshader` and open a soft hole in front of Cain, the boss and anyone standing
+   (`PaintedRoom.see`, fed by `hunt_arena.gd` `seen_people()`). A voice or tip box steps down between the buttons
+   while a fighter stands under it (`game.gd` `_step_down`), and lets taps through down there. A boss's warning
+   slides off the HP lines and back from the screen's edge (`_off_hud`, `_inside`). In a big moment the camera steps in and a light finds
+   Cain while he stands still. All looks only.
+
+10. *The boss heads, second go* (Duff, Dec 24: "The portraits still need work", then "Yes, do the others", then yes to
+   putting them in). The first heads had healed and blurred most of Cain's painted face away and put the iris under the
+   real eye. These keep the paint, then get their own bones, age, hair in separate locks and one thing that is only
+   theirs. 9,500 to 14,000 triangles each in play. Ines's cowl is violet now; the pale one washed out.
+11. *A boss's warning always reads* (Dec 24, Vig's play of build 182). It slides to the nearest spot clear of the buttons,
+    rings, lines, caption, red bars and a voice's box, keeps a size a phone can read, and a boss winding up off the screen
+    warns from the edge nearest him. Before, that warning was off the screen with him. Looks only: the wind-up, the
+    ground ring and the hit are as they were. Picture: `docs/renders/art/warnings_clear.jpg`.
+
+**Still plain:** ending cards, item pictures, buttons, the training dummy, warning rings.
+
+## 2026-12-22: smoother combat moves (Claude; Duff on the combat film: "Fix all seven")
+
+**Rules did not change.** Every hit time, damage, reach, stun, i-frame, roll and lunge number is as it
+was. Moves are fitted to those numbers, not the other way round.
+
+1. *Hits land when the fist does.* `Character3D.act(what, hit_in)` starts a clip late and plays its
+   wind-up at 0.6x to 1.9x so the blow is out on the tick the rules land it (`CONTACT` holds each
+   clip's moment). Enemies start their swing up to 0.4 s before their damage (`lead_in`), inside the
+   warning they already had, so the arm arrives with the damage.
+2. *One move at a time.* Actions were a fixed stack, so a mashed fourth strike was hidden under an
+   older one. Starting a move now stops the others, and `PoseBlend` (new, `scripts/pose_blend.gd`)
+   fades the leftover pose out in `move_blend` seconds (TUNE). `is_acting()` now answers from a clock
+   with the old clip lengths, so the rules see exactly what they saw.
+3. *Fighting stance* while an enemy who has noticed him is within `guard_range` (TUNE, 7 m).
+4. *Hook, knockdown, get-up, lunge, roll*: new baked clips, docs/ANIMATION_RECEIPTS.md set 4. The
+   get-up is looks only: he can move, dodge or strike the moment the stun ends, as before.
+5. *Kick and block* are remade but still have no button. Wiring them in is Duff's call.
+6. *One behaviour change to know about:* striking out of a roll now ends the roll's slide. Before, he
+   punched while still gliding along the floor.
+7. *Sparks* drew in the middle of the room in Godot 4.8 (a burst already emitting when it's added).
+
+8. *A called-off attack leaves nothing* (Codex review of 9f95c91). `stop_act()` also withdraws a start
+   the tree hasn't shown yet and a queued press; a knockback ends an enemy's early swing; death clears
+   every action. A phase change revives a boss who isn't dead, so there his stun runs on, as before.
+   A realm script that overrides `_cancel_boss_attack()` without `super()` must call
+   `dummy.stop_act("enemy_swing")` itself: `test_cancelled_swing_leaves_nothing` checks every realm.
+9. *Joined with the live widescreen game* (main c4accbb). Vig's play of build 142, which was still
+   upright, saw TAP SNEAK TO CROUCH run through the fight's buttons. The widescreen layout had already
+   moved the prompt clear of them, so nothing in the layout changed here;
+   `test_prompts_keep_off_the_buttons` holds it for every prompt, both hands, all four text sizes and
+   four screen shapes.
+
+**Proof it's as hard as before.** The same scripted inputs in the old and new code: 18 cases, every hit
+and hurt on the same frame for the same damage, positions equal to 1 cm. The full-run bot
+(seeds 1-6, title to credits) took 44 damage a run on average before and after, no deaths, 4.5 minutes.
+
 ## 2026-12-22: The Devil You Owe goes widescreen (Claude)
 
 **Duff's words, Dec 22 2026:** "Also unless specified our games will be made widescreen as a standard", and,

@@ -4,7 +4,7 @@ extends "res://scripts/arena.gd"
 ##     Moved here from pews_arena.gd so the lair raid uses the same fight code. Why steering (M2
 ##     review): minions walked straight at the hero and snagged on pews.
 ##   - The profile reaches the fight: trophy perks (special damage, max HP), workshop durability,
-##     equipped voices on the UP/DOWN swipes (BRUTAL levels add damage), corruption tint and horns.
+##     equipped voices on the UP/DOWN swipes (BRUTAL levels add damage), Cain's form by corruption.
 ##   - Voice moments (fight start, low HP, big combo, boss kill) go out as `voice_moment`;
 ##     game.gd shows the line of an equipped voice.
 ##   - tune_spec(): the training dummy's sliders are dropped here (they did nothing; M2 review).
@@ -23,7 +23,6 @@ var kill_heal := 0                       # trophy perk (M9): HP back for each mi
 var dodge_perk := 0.0                    # trophy perk (M9): share of DODGE's cooldown removed
 var low_hp_said := false
 var combo_said := false
-var horns: Node3D
 var search_hold := 1.0                   # seconds SCAVENGE must be held (BUILD_SPEC; 0 = a tap)
 var low_hp_at := 0.3                     # share of max HP that triggers the low-HP voice line
 var combo_line_at := 5.0                   # hits in a combo that trigger the big-combo voice line
@@ -77,7 +76,6 @@ func apply_profile() -> void:
 		return
 	_apply_loadout()
 	hp = max_hp
-	apply_corruption(int(prof.data.corruption))
 
 
 ## Voices on the swipes, trophy perks, workshop durability. Re-run twice a second from push_tune so
@@ -114,37 +112,60 @@ func _apply_loadout() -> void:
 	dodge_perk = float(perk.dodge_cooldown)
 
 
-## The hero's tint and horns follow corruption (BUILD_SPEC: 3 looks).
-func apply_corruption(corruption: int) -> void:
-	var lair := GameData.load_json("lair")
-	var band := LairRules.corruption_band(corruption, lair)
-	var look: Dictionary = lair.corruption.looks[band]
-	hero.tint = Color(str(look.hero_tint))
-	hero._mats = Character3D.apply_toon(hero.model, hero.tint, hero.rim, hero.outline_px)
-	_set_horns(float(look.horn_scale))
+var _moment_t := -1.0                  # seconds into a big moment; below 0 = he's himself
 
 
-func _set_horns(s: float) -> void:
-	if horns == null:
-		var att := BoneAttachment3D.new()
-		att.name = "Horns"
-		att.bone_name = "Head"
-		hero.skeleton.add_child(att)
-		horns = att
-		for side in [-1.0, 1.0]:
-			var horn := MeshInstance3D.new()
-			var cone := CylinderMesh.new()
-			cone.top_radius = 0.0
-			cone.bottom_radius = 0.045
-			cone.height = 0.22
-			cone.radial_segments = 8
-			horn.mesh = cone
-			horn.material_override = _toon(Color("2a1414"))
-			horn.position = Vector3(side * 0.07, 0.17, 0.02)
-			horn.rotation = Vector3(-0.35, 0, -side * 0.45)
-			att.add_child(horn)
-	horns.visible = s > 0.01
-	horns.scale = Vector3.ONE * maxf(s, 0.01)
+## A big moment: the disguise breaks. Cain doubles over, the horns push through, the demon comes out on the
+## clip's roar, then the horns are the last to go and he's himself again (Duff, Dec 23 2026: "Big moments
+## only", about five seconds). Looks only: same reach, speed and damage, and he can walk or fight out of it.
+func show_demon() -> void:
+	_moment_t = 0.0
+
+
+func in_big_moment() -> bool:
+	return _moment_t >= 0.0
+
+
+## Standing through it, the camera steps in and a light finds him, so the change can be seen in a dark room.
+## Walk or fight on, and both let go at once. Looks only.
+const MOMENT_CLOSER := 0.62
+const MOMENT_LIGHT := 2.6
+
+
+func _show_moment(on: bool) -> void:
+	rig.closer = MOMENT_CLOSER if on else 1.0
+	hero.hold_turn = on
+	var lamp: OmniLight3D = hero.get_node("HeroLight")
+	if not lamp.has_meta("energy"):
+		lamp.set_meta("energy", lamp.light_energy)
+	lamp.light_energy = float(lamp.get_meta("energy")) * (MOMENT_LIGHT if on else 1.0)
+
+
+func _tick_big_moment(dt: float) -> void:
+	if _moment_t < 0.0:
+		return
+	_show_moment(hero.move_input == Vector2.ZERO and not hero.is_busy() and not hero.dead)
+	if _moment_t == 0.0:
+		if hero.is_busy():                     # a roll or a strike under way finishes first
+			return
+		hero.act("let_it_out")
+		if hero.move_input == Vector2.ZERO:    # standing: his body turns to us. His facing for the rules stays
+			hero.shown_turn = wrapf(-hero.heading, -PI, PI)
+	_moment_t += dt
+	var ev: Dictionary = GameData.load_json("anim_events").cain_let_it_out
+	var secs: Dictionary = GameData.load_json("people").big_moment
+	var out := float(ev.demon[0]) / float(ev.fps)
+	if _moment_t < float(ev.horns[0]) / float(ev.fps):
+		return
+	if _moment_t >= out + float(secs.demon) + float(secs.horns):
+		hero_body.wear("human")
+		_moment_t = -1.0
+		_show_moment(false)
+	elif _moment_t < out or _moment_t >= out + float(secs.demon):
+		hero_body.wear("horns")
+	elif hero_body.form != "demon":
+		hero_body.wear("demon")
+		get_node("/root/Feel").burst(hero.global_position + Vector3(0, 1.1, 0), 1.0, self)
 
 
 var _loadout_t := 0.0
@@ -159,8 +180,24 @@ func push_tune() -> void:
 	combat.durability_max += durability_bonus
 
 
+## Cain, the boss and whoever else is on their feet, nearest first: painted walls and pillars open up in front
+## of them (scripts/painted_room.gd, see). Looks only.
+func seen_people() -> Array:
+	var out: Array = [hero]
+	if is_instance_valid(dummy) and dummy.is_visible_in_tree():
+		out.append(dummy)
+	var near := _foes.filter(func(f): return not f.dead and is_instance_valid(f.actor) and f.actor.is_visible_in_tree()).map(func(f): return f.actor)
+	near.sort_custom(func(a, b): return a.global_position.distance_squared_to(hero.global_position) < b.global_position.distance_squared_to(hero.global_position))
+	return out + near
+
+
 func _process(dt: float) -> void:
 	super._process(dt)
+	var room := get_node_or_null("PaintedRoom")
+	if room != null:
+		room.see(seen_people())
+	if get_tree().get_nodes_in_group("sheet").is_empty():
+		_tick_big_moment(dt)           # it waits behind an open sheet, so he sees it when the sheet closes
 	if not low_hp_said and hp > 0 and float(hp) <= float(max_hp) * low_hp_at:
 		low_hp_said = true
 		voice_moment.emit("low_hp")
@@ -183,26 +220,31 @@ func _spawn_foe(label: String, at: Vector3, tint: Color, hp_value: float) -> voi
 	actor.can_climb = false
 	actor.can_vault = false
 	add_child(actor)
+	PaintedBody.dress(actor, label.to_lower())
 	var warning := Label3D.new()
+	warning.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	warning.text = "!"
 	warning.font_size = 110
 	warning.outline_size = 30
 	warning.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	warning.no_depth_test = true
+	warning.render_priority = 3
+	warning.outline_render_priority = 2
 	warning.modulate = UI.key("bad")
 	warning.position = Vector3(0, 2.2, 0)
 	warning.visible = false
 	actor.add_child(warning)
 	if label == "Choir":
-		var aura := MeshInstance3D.new()
-		var ring := CylinderMesh.new()
-		ring.top_radius = 1.15
-		ring.bottom_radius = 1.15
-		ring.height = 0.025
-		ring.radial_segments = 24
+		var aura := MeshInstance3D.new()       # candlelight round the singer: stay out of it
+		var ring := QuadMesh.new()
+		ring.size = Vector2(2.7, 2.7)
+		ring.orientation = PlaneMesh.FACE_Y
 		aura.mesh = ring
-		aura.material_override = _toon(Color("74658f"), false)
-		aura.position.y = 0.04
+		var glow := ShaderMaterial.new()
+		glow.shader = preload("res://shaders/floor_glow.gdshader")
+		aura.material_override = glow
+		aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		aura.position.y = 0.05
 		actor.add_child(aura)
 	var bar := hp_bar(actor, 2.0, 0.9)
 	_foes.append({"actor": actor, "warn": warning, "hp": hp_value, "max_hp": hp_value, "bar": bar,
@@ -323,6 +365,7 @@ func _foe_ai(dt: float) -> void:
 			actor.move_input = Vector2.ZERO
 		if foe.windup > 0.0:
 			foe.windup -= dt
+			actor.lead_in("enemy_swing", foe.windup)
 			if foe.windup <= 0.0:
 				actor.act("enemy_swing")
 				foe.warn.visible = false
@@ -432,6 +475,7 @@ func _cancel_threat(t: Character3D) -> void:
 		super._cancel_threat(t)
 		return
 	var foe: Dictionary = _foes[i]
+	foe.actor.stop_act("enemy_swing")
 	foe.windup = 0.0
 	foe.warn.visible = false
 	foe.attack_cd = float(foe_rules().get("attack_cooldown", 2.0))

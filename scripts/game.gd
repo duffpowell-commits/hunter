@@ -352,7 +352,13 @@ func _clear_names() -> void:
 	var foes: Variant = arena.get("_foes")
 	for w: Label3D in [arena._warn] + ((foes as Array).map(func(f): return f.warn) if foes is Array else []):
 		if is_instance_valid(w) and w.is_visible_in_tree() and not cam.is_position_behind(w.global_position):
-			marks.append(_name_rect(cam, w))
+			_fit_warning(cam, w)
+			var r := _name_rect(cam, w)               # cut off, or printed under a button or through a line,
+			var push := _warning_slide(cam, r, marks, w == arena._warn)    # a warning slides to where it reads whole
+			r.position += push
+			w.offset = Vector2(push.x, -push.y) / _name_scale(cam, w)
+			marks.append(r)
+	_step_down(cam)
 	var taken: Array[Rect2] = marks.duplicate()
 	for c in get_children():
 		if c.name == "Readout" or c.name == "Tally":      # HP and money; hits and the weapon count
@@ -367,7 +373,14 @@ func _clear_names() -> void:
 			# self_modulate, because the prompt pulses and fades itself with modulate, some of it after this.
 			c.self_modulate.a = 0.0 if marks.any(func(m: Rect2): return m.intersects(words)) else 1.0
 		elif (c is Button or c is VoiceBox or c is Explainer or c.name == "Legend") and c.visible:
-			taken.append((c as Control).get_global_rect())
+			var box := (c as Control).get_global_rect()
+			taken.append(box)
+			if c is VoiceBox or c is Explainer:      # a line in a box covers a "!" outright: it waits till that's gone
+				var aside := marks.any(func(m: Rect2): return m.intersects(box))
+				c.modulate.a = 0.0 if aside else 1.0
+				if c is VoiceBox:                    # unseen, it takes no taps: one would close a line nobody could read
+					# Stepped down, it lies on the thumbs' halves: the press goes through to the stick or STRIKE.
+					c.mouse_filter = Control.MOUSE_FILTER_IGNORE if aside or c.low != Vector3.ZERO else Control.MOUSE_FILTER_STOP
 	for mark: Node3D in get_tree().get_nodes_in_group("place_mark"):      # NEXT HUNT's arrow, off the money line
 		if is_ancestor_of(mark):
 			var at := cam.unproject_position(mark.global_position)
@@ -393,6 +406,86 @@ func _clear_names() -> void:
 			l.offset.x = push / _name_scale(cam, l)
 
 
+## A line in a box (a voice, a one-line tip) leaves the top of the screen for the strip along the bottom while a
+## fighter stands under it, and goes back when they stand under it there instead. It changes places at most once a
+## second. Why (Dec 24 2026): Vig's play of build 176, Vesper's line lay over the fight by the far wall.
+## Down there it takes no taps: that glass is the stick's and STRIKE's (_clear_names).
+const LINE_STAYS_MS := 1000
+
+
+func _step_down(cam: Camera3D) -> void:
+	if not arena.has_method("seen_people"):
+		return
+	var fighters := _fighters(cam)
+	var covered := func(r: Rect2) -> float: return fighters.reduce(func(sum: float, f: Rect2): return sum + f.intersection(r).get_area(), 0.0)
+	for c in get_children():
+		if not (c is VoiceBox or c is Explainer) or not c.visible or c.is_queued_for_deletion():
+			continue
+		if not get_tree().get_nodes_in_group("sheet").is_empty():
+			continue
+		if c.moved_ms != 0 and Time.get_ticks_msec() - c.moved_ms < LINE_STAYS_MS:
+			continue
+		var box: Rect2 = c.get_global_rect()
+		var now: float = covered.call(box)
+		if now <= 0.0:
+			continue
+		var to := Vector3.ZERO
+		var there: Rect2
+		if c.low == Vector3.ZERO:
+			var slot := _low_slot(box.size.y + 20.0)
+			if slot.y - slot.x < 300.0:
+				continue
+			var tall := box.size.y * maxf(1.0, box.size.x / (slot.y - slot.x)) + 20.0      # narrower, so more lines
+			to = _low_slot(tall)
+			if to.y - to.x < 300.0:
+				continue
+			there = Rect2(to.x, to.z - tall, to.y - to.x, tall)
+			c.set_meta("top", box)
+		else:
+			there = c.get_meta("top")
+		if covered.call(there) > now * 0.5:
+			continue                           # no better over there
+		c.low = to
+		c.moved_ms = Time.get_ticks_msec()
+		c._place()
+
+
+## Everyone in the fight as they stand on the screen.
+func _fighters(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for who: Node3D in arena.seen_people():
+		if cam.is_position_behind(who.global_position):
+			continue
+		var feet := cam.unproject_position(who.global_position)
+		var head := cam.unproject_position(who.global_position + Vector3(0, 1.9, 0))
+		var half := maxf(feet.distance_to(head) * 0.3, 14.0)
+		out.append(Rect2(head, Vector2.ZERO).expand(feet).grow_individual(half, 4.0, half, 4.0))
+	return out
+
+
+## The strip along the bottom: between the buttons of both thumbs, above a caption.
+func _low_slot(tall: float) -> Vector3:
+	var view := get_viewport().get_visible_rect().size
+	var subs := get_node("/root/Subs")
+	var end: float = view.y - 16.0 - (subs._bg.size.y + 8.0 if subs.showing() != "" else 0.0)
+	var from := 16.0
+	var to := view.x - 16.0
+	var blocks: Array[Rect2] = []
+	for c in get_children():
+		if (c is Button or c.name == "Legend") and c.visible:
+			blocks.append((c as Control).get_global_rect())
+	for ring in [stick, pad]:
+		if ring != null:
+			blocks.append(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(SwipePad.RING))
+	for b in blocks:
+		if b.end.y > end - tall and b.position.y < end:
+			if b.get_center().x < view.x / 2.0 - 1.0:
+				from = maxf(from, b.end.x + 12.0)
+			else:
+				to = minf(to, b.position.x - 12.0)
+	return Vector3(from, to, end)
+
+
 ## How far a name has to slide sideways to be clear: 0 where it stands, INF when up to half its width won't do
 ## it, or when it would be cut by the top edge. At huge text the money line hid NEXT HUNT and MAP ROOM even
 ## while you stood at the map.
@@ -412,6 +505,108 @@ func _push(r: Rect2, taken: Array[Rect2]) -> float:
 		if not taken.any(func(t: Rect2): return t.intersects(there)):
 			return x
 	return INF
+
+
+## How far a warning slides so nothing covers a letter of it: onto the screen, off the HP lines, every button, both
+## thumbs' rings, the caption and the red bars over heads. It stays put when it's clear. When it has to move it keeps off the
+## fighters too, unless that would take it too far from its owner. Why (Dec 24 2026): Vig's play of build 182, while
+## Rook charged, BATTERING RAM ran through a red bar and under COUNTER. Before, only the top edge was looked at.
+## A boss who winds up off the screen warns from the edge nearest him: his charge covers nine metres.
+const WARN_EDGE := 8.0
+const WARN_GAP := 6.0
+const WARN_FAR := 260.0                       # screen units of 540 tall; further than this it stops looking like his
+
+
+func _warning_slide(cam: Camera3D, r: Rect2, others: Array[Rect2], bosses: bool) -> Vector2:
+	var view := get_viewport().get_visible_rect()
+	var free := view.grow(-WARN_EDGE)
+	if r.size.x > free.size.x or r.size.y > free.size.y or not (bosses or view.has_point(r.get_center())):
+		return Vector2.ZERO                   # it fits nowhere, or it's a minion's and he's off the screen
+	var hud_: Array[Rect2] = others.duplicate()
+	var lines: Array[Rect2] = []              # a voice hides while a warning lies on it: go round it, and it needn't
+	for c in get_children():
+		if c.name == "Readout" or c.name == "Tally":
+			for l: Label in c.get_children():
+				if l.text != "" and l.visible:
+					hud_.append(_ink(l))
+		elif c is Button and c.visible:
+			hud_.append(c.get_global_rect())
+		elif (c is VoiceBox or c is Explainer) and c.visible and not c.is_queued_for_deletion():
+			lines.append((c as Control).get_global_rect())
+	for ring in [stick, pad]:
+		if ring != null:
+			hud_.append(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(SwipePad.RING))
+	var subs := get_node("/root/Subs")
+	if subs.showing() != "":                  # the caption along the bottom prints over everything
+		hud_.append(subs._bg.get_global_rect())
+	var bars := hud_ + _hp_bars(cam)
+	var clear := bars + lines
+	var home := Rect2(r.position.clamp(free.position, free.end - r.size), r.size)
+	if not clear.any(func(t: Rect2): return t.intersects(home)):
+		return home.position - r.position
+	var people := clear + _fighters(cam) if arena.has_method("seen_people") else clear
+	for tries: Array in [[people, WARN_FAR], [clear, WARN_FAR], [bars, INF], [hud_, INF]]:
+		var at := _nearest_gap(home, tries[0], free, tries[1])
+		if at.is_finite():
+			return at - r.position
+	return home.position - r.position
+
+
+## Right under the camera his letters would grow past every gap between the buttons, and far off a move's name would be
+## too small to read on a phone, so both ends stop.
+const WARN_BIGGEST := Vector2(400, 130)
+const WARN_LEAST := 84.0                      # tall, for a sign with the move's name under it
+
+
+func _fit_warning(cam: Camera3D, w: Label3D) -> void:
+	if not w.has_meta("pixel_size"):
+		w.set_meta("pixel_size", w.pixel_size)
+		w.extra_cull_margin = 50.0            # slid far from him, it must still be drawn when he himself is off the screen
+	w.pixel_size = w.get_meta("pixel_size")
+	var size := _name_rect(cam, w).size
+	var most := minf(WARN_BIGGEST.x / size.x, WARN_BIGGEST.y / size.y)
+	w.pixel_size *= clampf(1.0, minf(WARN_LEAST / size.y if "\n" in w.text else 0.0, most), most)
+
+
+## The nearest spot for r that touches nothing taken, or INF when there's none within far: every place it could
+## stand flush against an edge of something.
+func _nearest_gap(r: Rect2, taken: Array[Rect2], free: Rect2, far: float) -> Vector2:
+	var xs: Array[float] = [r.position.x]
+	var ys: Array[float] = [r.position.y]
+	for t in taken:
+		xs.append_array([t.position.x - WARN_GAP - r.size.x, t.end.x + WARN_GAP])
+		ys.append_array([t.position.y - WARN_GAP - r.size.y, t.end.y + WARN_GAP])
+	var best := Vector2.INF
+	var best_d := far * far
+	for x in xs:
+		if x < free.position.x or x + r.size.x > free.end.x:
+			continue
+		for y in ys:
+			var d := Vector2(x, y).distance_squared_to(r.position)
+			if d >= best_d or y < free.position.y or y + r.size.y > free.end.y:
+				continue
+			var there := Rect2(Vector2(x, y), r.size)
+			if not taken.any(func(t: Rect2): return t.intersects(there)):
+				best = there.position
+				best_d = d
+	return best
+
+
+## The red bars over heads, as they stand on the screen.
+func _hp_bars(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var bars: Array = [arena.get("_boss_bar")]
+	var foes: Variant = arena.get("_foes")
+	if foes is Array:
+		bars.append_array((foes as Array).map(func(f): return f.get("bar")))
+	for bar: Variant in bars:
+		if not is_instance_valid(bar) or not bar.is_visible_in_tree() or cam.is_position_behind(bar.global_position):
+			continue
+		var at := cam.unproject_position(bar.global_position)
+		var one := cam.unproject_position(bar.global_position + cam.global_basis.x).distance_to(at)
+		var size := Vector2(float(bar.get_meta("width")) + 0.06, 0.13) * one
+		out.append(Rect2(at - size / 2.0, size))
+	return out
 
 
 ## Where a name in the world prints on screen before any slide, its outline included.
@@ -516,6 +711,7 @@ func _refresh_hud() -> void:
 			explainer.drop("study")
 		if arena.combat.weapon != "":
 			vals["wear"] = arena.combat.durability
+		explainer.hush = arena.has_method("in_big_moment") and arena.in_big_moment()
 		explainer.watch(vals)
 	if where == "lair" and not _lair_map_done and arena.has_method("idle") and bool(arena.call("idle")) \
 			and not has_node("Coach_lair_map") and get_tree().get_nodes_in_group("sheet").is_empty():
@@ -888,7 +1084,6 @@ func chain_furfur() -> void:
 		return
 	prof.save()
 	arena.call("chain_furfur")
-	arena.call("apply_corruption", int(prof.data.corruption))
 	checkpoint()
 	get_node("/root/Subs").cue("[chains lock: Furfur is caged]")
 	furfur_says("chained")

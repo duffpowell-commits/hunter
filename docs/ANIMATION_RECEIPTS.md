@@ -83,3 +83,20 @@ only the combat-set checklist and the proof that each clip plays.
   `kaykit` library fails it, and the pre-fix hip bake fails the floor check.
 - `tools/autoplay.sh` -> `ANIM COMBAT SET PASS (54 clips in 10 roles on the hero, 29 retargeted KayKit)`
   then `AUTOPLAY PASS`, in the real training arena on the live hero.
+
+## Set 4: Cain's own moves, baked from the sets above (Dec 22, 2026)
+| | |
+|---|---|
+| Output | `assets/anim/cain_moves.res` (library `cain/`, 9 clips, 60 keys/s), sha256 `4b4ed3e007e9f5fb6386f3483b2c900cd4b5427c96d094e7f0054973cfc755bf`. Re-running the bake gives the same file. |
+| Made by | `godot --headless --path . --script tools/bake_cain_moves.gd` |
+| Sources | Sets 1-3 only (all CC0). Nothing new downloaded, no money spent. |
+
+| Clip | From | What changed |
+|---|---|---|
+| Guard | first frame of Punch_Jab | a looping fighting stance: small bounce, feet pinned |
+| Hook | ual2/Melee_Hook + ual2/Melee_Hook_Rec | the recovery clip is played at last; hips drop half as far, back straighter |
+| Knockdown | ual2/Hit_Knockback into ual2/LayToIdle | same length and same travel; he lands sooner and is pushing up when the stun ends |
+| GetUp | ual2/LayToIdle | from there to the guard; anything he does cuts it short |
+| Dash | Sprint, flight phase | the lunge as one leap, both feet off the floor |
+| Block, BlockHold, BlockHit | guard pose | forearms in front of the face, rocked back by a blow. Not wired to a button |
+| Kick | kaykit/Melee_Unarmed_Attack_Kick (legs) | guard arms and fists, planted foot, belt height. Not wired to a button |
