@@ -40,6 +40,10 @@ Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour
    putting them in). The first heads had healed and blurred most of Cain's painted face away and put the iris under the
    real eye. These keep the paint, then get their own bones, age, hair in separate locks and one thing that is only
    theirs. 9,500 to 14,000 triangles each in play. Ines's cowl is violet now; the pale one washed out.
+11. *A boss's warning always reads* (Dec 24, Vig's play of build 182). It slides to the nearest spot clear of the buttons,
+    rings, lines, caption, red bars and a voice's box, keeps a size a phone can read, and a boss winding up off the screen
+    warns from the edge nearest him. Before, that warning was off the screen with him. Looks only: the wind-up, the
+    ground ring and the hit are as they were. Picture: `docs/renders/art/warnings_clear.jpg`.
 
 **Still plain:** ending cards, item pictures, buttons, the training dummy, warning rings.
 

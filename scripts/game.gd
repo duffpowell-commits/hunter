@@ -352,8 +352,9 @@ func _clear_names() -> void:
 	var foes: Variant = arena.get("_foes")
 	for w: Label3D in [arena._warn] + ((foes as Array).map(func(f): return f.warn) if foes is Array else []):
 		if is_instance_valid(w) and w.is_visible_in_tree() and not cam.is_position_behind(w.global_position):
+			_fit_warning(cam, w)
 			var r := _name_rect(cam, w)               # cut off, or printed under a button or through a line,
-			var push := _warning_slide(cam, r, marks) # a warning slides to the nearest place it reads whole
+			var push := _warning_slide(cam, r, marks, w == arena._warn)    # a warning slides to where it reads whole
 			r.position += push
 			w.offset = Vector2(push.x, -push.y) / _name_scale(cam, w)
 			marks.append(r)
@@ -507,20 +508,22 @@ func _push(r: Rect2, taken: Array[Rect2]) -> float:
 
 
 ## How far a warning slides so nothing covers a letter of it: onto the screen, off the HP lines, every button, both
-## thumbs' rings and the red bars over heads. It stays put when it's clear. When it has to move it keeps off the
+## thumbs' rings, the caption and the red bars over heads. It stays put when it's clear. When it has to move it keeps off the
 ## fighters too, unless that would take it too far from its owner. Why (Dec 24 2026): Vig's play of build 182, while
 ## Rook charged, BATTERING RAM ran through a red bar and under COUNTER. Before, only the top edge was looked at.
+## A boss who winds up off the screen warns from the edge nearest him: his charge covers nine metres.
 const WARN_EDGE := 8.0
 const WARN_GAP := 6.0
 const WARN_FAR := 260.0                       # screen units of 540 tall; further than this it stops looking like his
 
 
-func _warning_slide(cam: Camera3D, r: Rect2, others: Array[Rect2]) -> Vector2:
+func _warning_slide(cam: Camera3D, r: Rect2, others: Array[Rect2], bosses: bool) -> Vector2:
 	var view := get_viewport().get_visible_rect()
 	var free := view.grow(-WARN_EDGE)
-	if not view.has_point(r.get_center()) or r.size.x > free.size.x or r.size.y > free.size.y:
-		return Vector2.ZERO                   # its owner is off the screen, or it fits nowhere
+	if r.size.x > free.size.x or r.size.y > free.size.y or not (bosses or view.has_point(r.get_center())):
+		return Vector2.ZERO                   # it fits nowhere, or it's a minion's and he's off the screen
 	var hud_: Array[Rect2] = others.duplicate()
+	var lines: Array[Rect2] = []              # a voice hides while a warning lies on it: go round it, and it needn't
 	for c in get_children():
 		if c.name == "Readout" or c.name == "Tally":
 			for l: Label in c.get_children():
@@ -528,19 +531,41 @@ func _warning_slide(cam: Camera3D, r: Rect2, others: Array[Rect2]) -> Vector2:
 					hud_.append(_ink(l))
 		elif c is Button and c.visible:
 			hud_.append(c.get_global_rect())
+		elif (c is VoiceBox or c is Explainer) and c.visible and not c.is_queued_for_deletion():
+			lines.append((c as Control).get_global_rect())
 	for ring in [stick, pad]:
 		if ring != null:
 			hud_.append(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(SwipePad.RING))
+	var subs := get_node("/root/Subs")
+	if subs.showing() != "":                  # the caption along the bottom prints over everything
+		hud_.append(subs._bg.get_global_rect())
 	var bars := hud_ + _hp_bars(cam)
+	var clear := bars + lines
 	var home := Rect2(r.position.clamp(free.position, free.end - r.size), r.size)
-	if not bars.any(func(t: Rect2): return t.intersects(home)):
+	if not clear.any(func(t: Rect2): return t.intersects(home)):
 		return home.position - r.position
-	var people := bars + _fighters(cam) if arena.has_method("seen_people") else bars
-	for tries: Array in [[people, WARN_FAR], [bars, WARN_FAR], [hud_, INF]]:
+	var people := clear + _fighters(cam) if arena.has_method("seen_people") else clear
+	for tries: Array in [[people, WARN_FAR], [clear, WARN_FAR], [bars, INF], [hud_, INF]]:
 		var at := _nearest_gap(home, tries[0], free, tries[1])
 		if at.is_finite():
 			return at - r.position
 	return home.position - r.position
+
+
+## Right under the camera his letters would grow past every gap between the buttons, and far off a move's name would be
+## too small to read on a phone, so both ends stop.
+const WARN_BIGGEST := Vector2(400, 130)
+const WARN_LEAST := 84.0                      # tall, for a sign with the move's name under it
+
+
+func _fit_warning(cam: Camera3D, w: Label3D) -> void:
+	if not w.has_meta("pixel_size"):
+		w.set_meta("pixel_size", w.pixel_size)
+		w.extra_cull_margin = 50.0            # slid far from him, it must still be drawn when he himself is off the screen
+	w.pixel_size = w.get_meta("pixel_size")
+	var size := _name_rect(cam, w).size
+	var most := minf(WARN_BIGGEST.x / size.x, WARN_BIGGEST.y / size.y)
+	w.pixel_size *= clampf(1.0, minf(WARN_LEAST / size.y if "\n" in w.text else 0.0, most), most)
 
 
 ## The nearest spot for r that touches nothing taken, or INF when there's none within far: every place it could
