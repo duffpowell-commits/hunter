@@ -37,6 +37,18 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   All predate Godot 4.8 and need main merged in plus a fresh-eyes pass. What each needs is in
   docs/FULL_GAME_SCOPE.md section 3.
 
+## Smoother combat moves (2026-12-22, Claude, on top of PR #51)
+- Duff watched Cain chain his moves and said "Fix all seven". What and why: docs/DECISIONS.md,
+  2026-12-22. New files: `scripts/pose_blend.gd`, `tools/bake_cain_moves.gd`, `assets/anim/cain_moves.res`.
+- New strike: give it an entry in `CONTACT` (character3d.gd) and pass `hit_at` to `act()`. New enemy
+  attack: call `lead_in("enemy_swing", seconds_left)` every tick of its wind-up, `stop_act` if cancelled.
+- Never abort shots on the tree directly: `stop_act()` keeps the rules' clock and the blend right.
+- Joined with main c4accbb (widescreen, the full game). A new prompt: add it to `FirstHunt.STEPS` and
+  `test_prompts_keep_off_the_buttons` checks it against every button, hand, text size and shape.
+- New punch: give it a kneeling twin in `LOW` (character3d.gd) or it goes over a floored enemy's head.
+  `test_strikes_go_down_to_a_floored_enemy` checks the three there are.
+- `cain/Kick` and `cain/Block*` are ready for `moves.json` "clips"; no button uses them yet.
+
 ## Animation pass, Workstream B (2026-12-18, Claude)
 - Cain's combat set is in `data/anim_combat_set.json` (idle, locomotion, strike combos, heavy
   finisher, block, sneak, dodge/roll, hit reaction, death, spellcast): UAL 1 + UAL 2 clips (native,
@@ -212,6 +224,20 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-24 Claude (Torque's FIX FIRST on #58): after the hook threw a boss back, the next punches passed over him and still
+  hurt (0.81 m off Rook on film). The low strikes from #57 fix it and are part of #53 now; new
+  `test_a_punch_after_the_hook_finds_him` covers bodies 0.85, 1.0 and 1.28 (Rook), red without them.
+- 2026-12-24 Claude (Codex on eb97cd2): a punch that changed between high and low just before it lands is whole when it does:
+  `land_on()` drops what's left of the old steering and pose, or the hit-stop froze it there. `test_a_late_change_is_whole_when_it_lands`
+  reads the wrist after every modifier, over real ticks. Gotcha: a switched-off arena takes its floor with it.
+- 2026-12-24 Claude (Codex on 16a674c): the punch that shows is always for the one who's hit, right up to the frame it counts.
+  `character3d.gd re_aim()` has no cut-off any more, and `land_on()` (called by `arena.gd _land_hit`) has the last word. Looks only.
+- 2026-12-24 Claude (Codex on 5b02ea2): a voice's line that's hidden behind a "!" takes no taps (`game.gd _clear_names`). One
+  used to close it before it could be read.
+- 2026-12-23 Claude: PR #53 joined with main d63be59 (#51 and #50 in). No clash in the fight code. With it: a line in a box
+  (`explainer.gd`, `voice_box.gd`) hides while it would cover an enemy's "!" and waits its time out, the fox test starts the fox
+  from a known spot, and the move tests run up to 4x faster at the game's own 1/60 s step (`run_tests.gd _hurry`): all tests
+  89 s -> 72 s here, and CI stops them at 120 s.
 - 2026-12-24 Claude: each build packs three autoplay photos for 3idfoxstudios.com (`tools/pack_site_photos.sh`, PR #59); main puts `hunter_photos.zip` on the `dev` release. Renaming `flow_title`, `flow_pews_combat` or `flow_lair_overview` fails the build on purpose. The fox follow test no longer depends on frame time.
 - 2026-12-23 Claude (Vig's play of build 155): CONTINUE's first drawn frame is the settled one. The camera is on Cain where
   the save left him (`game.gd` snaps the rig after `restore_state`), and every mesh is posed: `tree.advance(0.0)` only poses

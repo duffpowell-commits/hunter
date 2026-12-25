@@ -323,6 +323,7 @@ func _foe_ai(dt: float) -> void:
 			actor.move_input = Vector2.ZERO
 		if foe.windup > 0.0:
 			foe.windup -= dt
+			actor.lead_in("enemy_swing", foe.windup)
 			if foe.windup <= 0.0:
 				actor.act("enemy_swing")
 				foe.warn.visible = false
@@ -353,23 +354,34 @@ func _on_foe_killed(_foe: Dictionary) -> void:
 	pass
 
 
+## The boss first, then the foes in their list's order: what _check_hit() and _check_foe_hits() do.
+func _victim(m: Dictionary) -> Character3D:
+	var boss := super._victim(m) if _boss_in_play() else null
+	if boss != null:
+		return boss
+	for foe: Dictionary in _foes:
+		if not foe.dead and _in_swing(foe.actor, m):
+			return foe.actor
+	return null
+
+
+## Can a plain swing hit the boss at all right now?
+func _boss_in_play() -> bool:
+	return true
+
+
 ## The swing in progress lands on the first foe in reach and in front (once per swing).
 func _check_foe_hits() -> void:
 	if _move.is_empty() or _landed or hero.dead or _move.get("id", "") == "voice_gus_edge":
 		return
 	if not hero.is_acting(_move.action) or _move_age < float(_move.get("hit_at", 0.0)):
 		return
-	var reach := combat.reach(_move)
 	for i in _foes.size():
 		var foe: Dictionary = _foes[i]
 		if foe.dead:
 			continue
 		var actor: Character3D = foe.actor
-		var to := actor.global_position - hero.global_position
-		to.y = 0.0
-		var forward := Vector3(sin(hero.heading), 0, cos(hero.heading))
-		var arc := float(_move.get("arc", 120))
-		if to.length() > reach or (arc < 360.0 and forward.dot(to.normalized()) <= cos(deg_to_rad(arc / 2.0))):
+		if not _in_swing(actor, _move):
 			continue
 		var result := _land_hit(actor)
 		_damage_foe(i, float(result.damage))
@@ -432,6 +444,7 @@ func _cancel_threat(t: Character3D) -> void:
 		super._cancel_threat(t)
 		return
 	var foe: Dictionary = _foes[i]
+	foe.actor.stop_act("enemy_swing")
 	foe.windup = 0.0
 	foe.warn.visible = false
 	foe.attack_cd = float(foe_rules().get("attack_cooldown", 2.0))

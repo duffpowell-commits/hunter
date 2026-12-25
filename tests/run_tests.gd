@@ -598,6 +598,815 @@ func test_combat_set_plays_on_cain() -> void:
 	await process_frame
 
 
+## Dec 22, 2026 (Duff on the combat film: "Fix all seven"). Real ticks, not render frames.
+func _ticks(k: int) -> void:
+	for i in k:
+		await physics_frame
+
+
+## The move tests watch real seconds of moves go by. On: up to four times as fast, with the step the game has
+## (1/60 s) and never more than one of them in a frame, so nothing they look at is skipped however slow the machine.
+func _hurry(on: bool) -> void:
+	var fast := 4 if on else 1
+	Engine.time_scale = fast
+	Engine.physics_ticks_per_second = 60 * fast
+	Engine.max_physics_steps_per_frame = 1 if on else 8
+	root.get_node("Battery").set_process(not on)      # nobody touches the screen here, and its saver would cap this at 30 fps
+	Engine.max_fps = 0 if on else ProjectSettings.get_setting("application/run/max_fps", 0)
+
+
+## A real press and release at a canvas point, through the viewport's own input.
+func _tap(at: Vector2) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		root.push_input(e, true)
+	await process_frame
+
+
+## A hero on a floor, ticked by the engine, for the move tests below.
+func _fighter() -> Character3D:
+	_hurry(true)
+	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = 1 | 2
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(60, 1, 60)
+	shape.shape = box
+	shape.position.y = -0.5
+	floor_body.add_child(shape)
+	root.add_child(floor_body)
+	var c := Character3D.new()
+	var clips: Dictionary = GameData.load_json("moves").clips.duplicate()
+	clips.erase("_why")
+	clips.merge({"kick": "cain/Kick", "block": "cain/Block"})
+	c.extra_actions = clips
+	root.add_child(c)
+	c.set_meta("floor", floor_body)
+	return c
+
+
+func _free_fighter(c: Character3D) -> void:
+	_hurry(false)
+	c.get_meta("floor").queue_free()
+	c.queue_free()
+	await process_frame
+
+
+## A bone of the pose the tree made, from where the body stands, turned so +z is where it faces.
+func _bone(c: Character3D, bone: String) -> Vector3:
+	var sk := c.skeleton
+	return c.model.global_transform.affine_inverse() * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone))).origin
+
+
+## Fix 1: on the tick a hit counts, the fist (or claw) is out, for every strike in moves.json and for
+## an enemy's swing. It used to be still in the guard, up to 0.2 s early.
+func test_blow_is_out_when_the_hit_counts() -> void:
+	var moves: Dictionary = GameData.load_json("moves")
+	var c := _fighter()
+	await _ticks(10)
+	for m in [[moves.light[0], "hand_l"], [moves.light[1], "hand_r"], [moves.light[2], "hand_r"], [moves.heavy, "hand_r"]]:
+		var hit_at := float(m[0].hit_at)
+		c.act(m[0].action, hit_at)
+		var n_hit := int(ceil(hit_at * 60.0 - 0.001))
+		var at_hit := 0.0
+		var best := -1.0
+		for i in 40:
+			await physics_frame
+			var z := _bone(c, m[1]).z
+			best = maxf(best, z)
+			if i + 1 == n_hit or i == n_hit:
+				at_hit = maxf(at_hit, z)
+		check(at_hit > best * 0.85, "%s: fist out %.2f of %.2f m when it hits" % [m[0].id, at_hit, best])
+		c.stop_act(m[0].action)
+		await _ticks(30)
+	var left := 0.6
+	var reach := 0.0
+	var claw := -1.0
+	while left > 0.0:
+		c.lead_in("enemy_swing", left)
+		await physics_frame
+		left -= 1.0 / 60.0
+	reach = _bone(c, "hand_r").z
+	c.act("enemy_swing")
+	for i in 30:
+		claw = maxf(claw, _bone(c, "hand_r").z)
+		await physics_frame
+	check(reach > claw * 0.8, "enemy swing: arm out %.2f of %.2f m when its damage lands" % [reach, claw])
+	await _free_fighter(c)
+
+
+## Fix 2: a mashed fourth strike shows. The jab used to be hidden under the cross still playing.
+func test_mashed_jab_shows() -> void:
+	var c := _fighter()
+	await _ticks(10)
+	c.act("punch", 0.12)
+	await _ticks(18)
+	c.act("cross", 0.15)
+	await _ticks(20)
+	c.act("hook", 0.22)
+	await _ticks(27)
+	c.act("punch", 0.12)
+	var best := -1.0
+	for i in 14:
+		await physics_frame
+		best = maxf(best, _bone(c, "hand_l").z)
+	check(best > 0.5, "the second jab reaches out (%.2f m)" % best)
+	await _free_fighter(c)
+
+
+## Fix 3: fists up when an enemy who has noticed him is near, hands down when nobody is.
+func test_fighting_stance() -> void:
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -3)
+	await _ticks(40)
+	check(a.hero.guard and _bone(a.hero, "hand_l").y > 1.25 and _bone(a.hero, "hand_r").y > 1.2, "fists up near an enemy")
+	a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -a.guard_range - 2.0)
+	await _ticks(60)
+	check(not a.hero.guard and _bone(a.hero, "hand_l").y < 1.1, "hands down with nobody near")
+	a.queue_free()
+	await process_frame
+
+
+## Fixes 4 and 5: the hook doesn't squat, and nobody springs up off the floor. Hips never rise
+## faster than a person can stand (they used to go from lying to standing in 0.15 s).
+func test_hook_and_get_up_are_smooth() -> void:
+	var c := _fighter()
+	c.guard = true
+	await _ticks(40)
+	c.act("hook", 0.22)
+	var low := 9.0
+	for i in 70:
+		await physics_frame
+		low = minf(low, _bone(c, "pelvis").y)
+	check(low > 0.6, "hook: hips stay up (%.2f m)" % low)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	var down := 9.0
+	var last := _bone(c, "pelvis").y
+	var fastest := 0.0
+	var stun := 0
+	for i in 120:
+		await physics_frame
+		var y := _bone(c, "pelvis").y
+		down = minf(down, y)
+		if i > 25:
+			fastest = maxf(fastest, (y - last) * 60.0)
+		last = y
+		stun += 1 if c.is_acting("knockback") else 0
+	check(down < 0.2, "a big hit still floors him (%.2f m)" % down)
+	check(fastest < 2.6, "he gets up, he doesn't pop up (%.1f m/s)" % fastest)
+	check(absi(stun - 52) <= 1, "the stun is as long as it was, hit-stop included (%d ticks)" % stun)
+	await _free_fighter(c)
+
+
+## Fix 6: in the lunge both feet are off the floor, and out of the roll the legs run. The roll still
+## counts for its full length: it carries him as far as ever.
+func test_dash_and_roll_feet() -> void:
+	var c := _fighter()
+	await _ticks(10)
+	c.dash_velocity = Vector3(0, 0, 14)
+	c.dash_t = 0.25
+	await _ticks(3)
+	var feet := 9.0
+	for i in 10:
+		await physics_frame
+		feet = minf(feet, minf(_bone(c, "foot_l").y, _bone(c, "foot_r").y))
+	check(feet > 0.2, "lunge: both feet stay off the floor (%.2f m)" % feet)
+	c.dash_t = 0.0
+	await _ticks(60)
+	var from := c.global_position
+	c.act("dodge")
+	var stride := 0.0
+	for i in 120:
+		await physics_frame
+		if i > 62 and i < 85:
+			stride = maxf(stride, absf(_bone(c, "foot_l").z - _bone(c, "foot_r").z))
+	check(stride > 0.6, "roll: he runs out of it (%.2f m stride)" % stride)
+	check(absf(c.global_position.distance_to(from) - 6.6) < 0.15, "roll: same distance (%.2f m)" % c.global_position.distance_to(from))
+	await _free_fighter(c)
+
+
+## Fix 7: closed fists and no flailing: both hands stay up through the kick and the block.
+func test_kick_and_block_keep_the_guard() -> void:
+	var c := _fighter()
+	c.guard = true
+	await _ticks(40)
+	c.act("kick", 0.42)
+	var low := 9.0
+	var foot := 0.0
+	for i in 50:
+		await physics_frame
+		low = minf(low, minf(_bone(c, "hand_l").y, _bone(c, "hand_r").y))
+		foot = maxf(foot, _bone(c, "foot_r").y)
+	check(low > 1.1, "kick: hands stay up (%.2f m)" % low)
+	check(foot > 0.9, "kick: belt height (%.2f m)" % foot)
+	c.act("block")
+	await _ticks(14)
+	var head := _bone(c, "Head")
+	for h in ["hand_l", "hand_r"]:
+		var p := _bone(c, h)
+		check(p.y > head.y - 0.1 and p.z > head.z + 0.1, "block: %s is in front of his face" % h)
+	var sk := c.skeleton
+	check(sk.get_bone_pose_rotation(sk.find_bone("index_02_r")).angle_to(sk.get_bone_rest(sk.find_bone("index_02_r")).basis.get_rotation_quaternion()) > 0.6,
+		"block: the fist is closed")
+	await _free_fighter(c)
+
+
+## Codex review of 9f95c91: an attack that is called off leaves nothing behind. Every boss (each realm
+## script has its own cancel), a minion and the training dummy, called off on the same tick the early
+## swing was asked for and again once it shows; the next warning must start a fresh swing.
+func test_cancelled_swing_leaves_nothing() -> void:
+	var prof := _fresh_profile("test_prof_cancel")
+	var arenas := {"arena": Arena.new(), "pews": Realms.make("pews"), "casino": Realms.make("casino")}
+	for r: Dictionary in _data_realms():
+		arenas[str(r.id)] = Realms.make(str(r.id))
+	for id: String in arenas:
+		var a: Node = arenas[id]
+		root.add_child(a)
+		await process_frame
+		a.set_process(false)                   # the test runs the warnings itself
+		var boss: Character3D = a.dummy
+		for late in [false, true]:
+			var ways := {"counter": func(): a._cancel_threat(boss)}
+			if id != "arena":
+				a.encounter_started = true
+				a.rules.engaged = true
+				ways["cancel"] = func(): a._cancel_boss_attack()
+				ways["phase change"] = func():
+					a.rules.boss_phase = 1
+					a.rules.boss_hp = 1.0
+					a.dummy_hp = 0.0
+					a._ko({"power": 0.3})
+			for way: String in ways:
+				if id == "arena":
+					a.telegraphing = true
+				else:
+					a._begin_boss_move()
+				boss.lead_in("enemy_swing", 0.35)
+				check(boss._led == "enemy_swing", "%s: the swing starts early" % id)
+				if late:
+					await _ticks(4)
+				ways[way].call()
+				check(boss._led == "", "%s, %s, late=%s: the early swing is forgotten" % [id, way, late])
+				await _ticks(3)
+				check(not boss._shot_on("enemy_swing"), "%s, %s, late=%s: and off the screen" % [id, way, late])
+				for x in 60:                       # the counter's flinch or a phase stun first
+					if not boss._stunned():
+						break
+					await physics_frame
+		if id != "arena" and not a._foes.is_empty():
+			var foe: Dictionary = a._foes[0]
+			foe.windup = 0.35
+			foe.actor.lead_in("enemy_swing", 0.35)
+			a._cancel_threat(foe.actor)
+			await _ticks(3)
+			check(foe.actor._led == "" and not foe.actor._shot_on("enemy_swing"), "%s: a countered minion's swing is gone too" % id)
+		a.queue_free()
+		await process_frame
+	_restore_profile(prof)
+
+
+## The flurry's next blow starts early too, so clearing the air must stop it.
+func test_cleared_flurry_stops_the_swing() -> void:
+	var prof := _fresh_profile("test_prof_flurry")
+	var arena = _fixture_realm()
+	await process_frame
+	arena.set_process(false)
+	arena._flurry = {"left": 2, "gap": 0.25, "t": 0.25, "data": arena.rules.config.boss.moves.cuts}
+	arena.dummy.lead_in("enemy_swing", 0.25)
+	arena._clear_flock()
+	await _ticks(3)
+	check(arena.dummy._led == "" and not arena.dummy._shot_on("enemy_swing"), "no swing left over from a cleared flurry")
+	arena.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+## The same rules on the character itself: a start not shown yet, a knockback, a death, a queued press.
+func test_actions_end_cleanly() -> void:
+	var c := _fighter()
+	await _ticks(10)
+	c.act("punch", 0.12)
+	c.stop_act("punch")
+	await _ticks(3)
+	check(not c._shot_on("punch") and not c.is_acting("punch"), "stopped before it showed: it never shows")
+	c.lead_in("enemy_swing", 0.35)
+	await _ticks(3)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	check(c._led == "", "a knockback ends an early swing")
+	await _ticks(80)
+	check(not c._shot_on("enemy_swing"), "and it doesn't come back when he's up")
+	c.lead_in("enemy_swing", 0.35)
+	check(c._led == "enemy_swing", "the next warning starts a new one")
+	c.stop_act("enemy_swing")
+	c.act("heavy", 0.35)
+	await _ticks(3)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	check(c.is_acting("heavy"), "his own swing still counts in the rules, as it always did")
+	await _ticks(100)
+	# A press queued while he's knocked back fires the moment he's free. Called off, it never does.
+	for off: bool in [false, true]:
+		c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+		check(c._stunned(), "knocked back, so a press waits")
+		for i in 200:
+			if not c._stunned():
+				break
+			c.act("punch")
+			if off:
+				c.stop_act("punch")
+				check(c._buffer.is_empty(), "stop_act() takes the queued press back")
+			await _ticks(1)
+		await _ticks(3)
+		check(c.is_acting("punch") != off, "free again: the queued punch %s" % ("stays off" if off else "comes out"))
+		c.stop_act("punch")
+		await _ticks(30)
+	for rag in [false, true]:
+		c.use_ragdoll = rag
+		c.act("heavy", 0.35)
+		c.lead_in("enemy_swing", 0.35)
+		await _ticks(2)
+		c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+		c.act("punch")                         # stunned: waits in the buffer
+		c.die()
+		check(c._led == "" and c._acting.is_empty() and c._swing.is_empty() and c._buffer.is_empty(), "death ends it all (ragdoll %s)" % rag)
+		await _ticks(5)
+		c.revive()
+		await _ticks(3)
+		var left := c.actions.keys().filter(func(x): return c._shot_on(x) or c.is_acting(x))
+		check(left.is_empty(), "nothing left after a revive (ragdoll %s): %s" % [rag, left])
+	await _free_fighter(c)
+
+
+## Codex review of 9f95c91: the real arena, not the character alone. On the frame a strike's damage is
+## counted his fist is out, and on the frame he loses HP the enemy's arm is.
+func test_damage_and_blow_together() -> void:
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy_max_hp = 9999.0
+	a.dummy_hp = 9999.0
+	await _ticks(30)                           # past the hitch of building the scene
+	var hands := {"jab": "hand_l", "cross": "hand_r", "hook": "hand_r"}
+	var full := {"jab": 0.64, "cross": 0.55, "hook": 1.25}
+	for id: String in hands:
+		a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.2)
+		a._face(Vector3(0, 0, -1))
+		await _until(func(): return a._free(), 120)
+		var before: int = a.hits_landed
+		a.light()
+		await _until(func(): return a.hits_landed > before, 60)
+		check(a.hits_landed > before, "the %s's damage counted" % id)      # _until gives up quietly
+		check(a.last_hit.get("kind", "") == "light" and a._move.get("id", "") == id, "the %s landed" % id)
+		check(_bone(a.hero, hands[id]).z > full[id] * 0.7, "%s: fist out %.2f m on the frame its damage counts" % [id, _bone(a.hero, hands[id]).z])
+	await _ticks(100)
+	a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.4)
+	a.dummy.velocity = Vector3.ZERO
+	a._enemy_t = 0.0
+	var hp: int = a.hp
+	await _until(func(): return a.hp < hp, 120)
+	check(a.hp < hp and _bone(a.dummy, "hand_r").z > 0.5, "enemy: arm out %.2f m on the frame Cain loses HP" % _bone(a.dummy, "hand_r").z)
+	a.queue_free()
+	await process_frame
+
+
+## Dec 23, Vig's play of build 146: the fist went over a floored enemy at head height when the damage counted.
+## Now it goes down to him, on the same clock, and a light hit doesn't stand him up.
+func test_strikes_go_down_to_a_floored_enemy() -> void:
+	const Shown = preload("res://scripts/character3d.gd")
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy_max_hp = 9999.0
+	a.dummy_hp = 9999.0
+	await _ticks(30)
+	var wrist := {}                             # the pose on screen, after every modifier
+	a.hero.skeleton.skeleton_updated.connect(func():
+		for h in ["hand_l", "hand_r"]:
+			wrist[h] = a.hero.skeleton.global_transform * a.hero.skeleton.get_bone_global_pose(a.hero.skeleton.find_bone(h)).origin)
+	var low := 0
+	for id: String in ["jab", "cross", "hook", "jab", "cross", "hook"]:
+		a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.0) if low == 0 and id == "jab" else a.dummy.global_position
+		await _until(func(): return a._free(), 120)
+		var before: int = a.hits_landed
+		var down := false
+		a.light()
+		for i in 60:
+			down = a.dummy.floored_in(0.0)
+			await physics_frame
+			await process_frame
+			if a.hits_landed > before:
+				break
+		check(a.hits_landed > before and a._move.get("id", "") == id, "the %s landed (%s)" % [id, a._move.get("id", "")])
+		if not down:
+			check(a.hero.low_reach.weight() == 0.0, "the %s at a standing enemy is the usual one" % id)
+			continue
+		low += 1
+		var at: Vector3 = wrist["hand_" + Shown.LOW[a.hero.actions[a._move.action]][1]]
+		var near := 9.0
+		for part in [["pelvis", "spine_03"], ["calf_l", "thigh_l"], ["calf_r", "thigh_r"]]:
+			var ends: Array = part.map(func(b): return a.dummy.skeleton.global_transform * a.dummy.skeleton.get_bone_global_pose(a.dummy.skeleton.find_bone(b)).origin)
+			near = minf(near, at.distance_to(Geometry3D.get_closest_point_to_segment(at, ends[0], ends[1])))
+		check(near < 0.2, "%s on the floor: the fist is on him (wrist %.2f m from his body)" % [id, near])
+	check(low >= 2, "strikes met him on the floor (%d)" % low)
+	# The clock is the action's own, high or low.
+	var c := _fighter()
+	await _ticks(5)
+	for m in [["punch", 0.12], ["cross", 0.15], ["hook", 0.22]]:
+		var secs := []
+		for at: Character3D in [null, a.dummy]:
+			a.dummy._down_t = 0.5
+			c.act(m[0], m[1], at)
+			secs.append(c._acting[m[0]])
+			var node := (c.tree.tree_root as AnimationNodeBlendTree).get_node("clip_" + m[0]) as AnimationNodeAnimation
+			check((node.animation in ["cain/LowJab", "cain/LowCross", "cain/LowHook"]) == (at != null), "%s: %s" % [m[0], node.animation])
+			c.stop_act(m[0])
+			await _ticks(3)
+		check(secs[0] == secs[1], "%s counts as long, high or low %s" % [m[0], secs])
+	# Hit while he pushes himself up: the flinch counts for the rules, and he keeps getting up.
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.8)
+	await _until(func(): return not c._stunned(), 120)
+	await _ticks(3)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.3)
+	await _ticks(2)
+	check(c.is_acting("hit_chest") and not c._shot_on("hit_chest") and c._shot_on("getup"), "a light hit doesn't stand him up")
+	await _ticks(60)
+	c.hit(c.global_position + Vector3(0, 1.2, 1), 0.3)
+	await _ticks(2)
+	check(c._shot_on("hit_chest"), "on his feet, he flinches as ever")
+	await _free_fighter(c)
+	a.queue_free()
+	await process_frame
+
+
+## Codex review of babe9f4: a punch goes down only to the one it will really hurt. In a hunt the boss is
+## checked first and a minion second, whoever is nearer. Each posture, who takes it, the sparks.
+func test_low_strikes_follow_the_one_they_hurt() -> void:
+	var prof := _fresh_profile("test_low_victim_profile")
+	var a: Node = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(a)
+	await process_frame
+	a.process_mode = Node.PROCESS_MODE_DISABLED
+	for i in range(1, a._foes.size()):
+		a._foes[i].dead = true
+	var boss: Character3D = a.dummy
+	var minion: Character3D = a._foes[0].actor
+	var lows := ["cain/LowJab", "cain/LowCross", "cain/LowHook"]
+	var place := func() -> void:
+		a.hero.global_position = Vector3(0, 0.01, 0)
+		a._face(Vector3(0, 0, -1))
+		minion.global_position = Vector3(0, 0.01, -1.0)
+		boss.global_position = Vector3(sin(deg_to_rad(40.0)), 0.0077, -cos(deg_to_rad(40.0))) * 1.3
+	var clip := func(what: String) -> String:
+		return ((a.hero.tree.tree_root as AnimationNodeBlendTree).get_node("clip_" + what) as AnimationNodeAnimation).animation
+	var down := func(c: Character3D, on: bool) -> void:
+		c._down_t = 0.55 if on else -1.0
+	# [the fight is on, the minion is down, the boss is down, who takes it, low?]
+	for row: Array in [[true, true, false, "boss", false], [true, false, true, "boss", true], [true, true, true, "boss", true],
+			[false, true, false, "minion", true], [false, false, true, "minion", false]]:
+		var what := "fight %s, minion %s, boss %s" % ["on" if row[0] else "not on", "down" if row[1] else "up", "down" if row[2] else "up"]
+		a.encounter_started = row[0]
+		place.call()
+		down.call(minion, row[1])
+		down.call(boss, row[2])
+		a._landed = false
+		var m: Dictionary = a.moves.light[0].merged({"kind": "light"})
+		a._start(m)
+		var hit: Character3D = boss if row[3] == "boss" else minion
+		check(a._victim(m) == hit, "%s: the %s takes it" % [what, row[3]])
+		check((clip.call("punch") in lows) == row[4], "%s: %s" % [what, clip.call("punch")])
+		a.hero.low_reach.step(0.12)
+		check(a.hero.low_reach.is_on(hit) == row[4] and not a.hero.low_reach.is_on(minion if hit == boss else boss), "%s: the fist is on the one it hurts" % what)
+		a._move_age = 1.0
+		a.hero._acting["punch"] = 0.3
+		var before := [a.dummy_hp, a._foes[0].hp]
+		a._check_hit()
+		check((a.dummy_hp < before[0]) == (row[3] == "boss") and (a._foes[0].hp < before[1]) == (row[3] == "minion"), "%s: and that's who lost HP" % what)
+		if row[4]:
+			check(a._floor_spot(hit) == a.hero.low_reach.spot and a._floor_spot(minion if hit == boss else boss) != a.hero.low_reach.spot, "%s: sparks on him, not on the other" % what)
+		a.hero._clear_actions()
+		a._foes[0].hp = 50.0
+		a._foes[0].dead = false
+	# It can change its mind while he winds up, both ways, and then arrives on the same tick.
+	a.encounter_started = true
+	for low_first: bool in [true, false]:
+		place.call()
+		down.call(minion, low_first)
+		down.call(boss, not low_first)
+		boss.global_position = Vector3(6, 0.01, 0)
+		a._landed = false
+		var m: Dictionary = a.moves.light[2].merged({"kind": "light"})
+		a._start(m)
+		check((clip.call("hook") in lows) == low_first, "only the minion in reach: %s" % clip.call("hook"))
+		var acting: float = a.hero._acting["hook"]
+		a.hero._swing.t = 0.1
+		a._move_age = 0.1
+		boss.global_position = Vector3(sin(deg_to_rad(40.0)), 0.0077, -cos(deg_to_rad(40.0))) * 1.3
+		a._re_aim()
+		check((clip.call("hook") in lows) == not low_first, "the boss steps in: %s" % clip.call("hook"))
+		check(is_equal_approx(a.hero._swing.contact - a.hero._swing.t, float(m.hit_at) - 0.1) and a.hero._acting["hook"] == acting, "still out when the hit counts, and the rules' clock didn't move")
+		a.hero._clear_actions()
+	# Codex review of 16a674c: the last tick counts too. The boss steps in with 0.03 s left (time to swing round),
+	# on the contact frame itself (no time at all), or walks into a swing that's already out.
+	for low_first: bool in [true, false]:
+		for left: float in [0.03, 0.0, -0.1]:
+			var what := "%s, boss in at %.2f s" % ["low to high" if low_first else "high to low", left]
+			place.call()
+			down.call(minion, low_first)
+			down.call(boss, not low_first)
+			boss.global_position = Vector3(6, 0.01, 0)
+			if left < 0.0:                          # nobody there when it first counts
+				minion.global_position = Vector3(-6, 0.01, 0)
+				minion.dead = true
+			a._landed = false
+			var m: Dictionary = a.moves.light[1].merged({"kind": "light"})
+			a._start(m)
+			if left < 0.0:                          # it was meant for someone who's out of reach by now
+				a._lunge = {}
+				a._move = m
+				a._face(Vector3(0, 0, -1))
+				a.hero.act("cross", float(m.hit_at), minion)
+			check((clip.call("cross") in lows) == low_first, "%s: starts %s" % [what, clip.call("cross")])
+			a.hero.tree.advance(0.0)
+			var at: float = float(m.hit_at) - left
+			for i in int(round(at * 60.0)):
+				a.hero._tick_actions(1.0 / 60.0)
+				a.hero.tree.advance(1.0 / 60.0)
+				a.hero.low_reach.step(1.0 / 60.0)
+			a._move_age = at
+			boss.global_position = Vector3(sin(deg_to_rad(40.0)), 0.0077, -cos(deg_to_rad(40.0))) * 1.3
+			if left > 0.0:
+				a._re_aim()
+				check((clip.call("cross") in lows) == not low_first, "%s: changes in time" % what)
+				for i in 2:
+					a.hero._tick_actions(left / 2.0)
+					a.hero.tree.advance(left / 2.0)
+					a.hero.low_reach.step(left / 2.0)
+				a._move_age = float(m.hit_at)
+			var hp := [a.dummy_hp, a._foes[0].hp]
+			a._check_hit()
+			check(a.dummy_hp < hp[0] and a._foes[0].hp == hp[1], "%s: the boss takes it" % what)
+			check((clip.call("cross") in lows) == not low_first, "%s: and the punch that shows is the one that hits him (%s)" % [what, clip.call("cross")])
+			check(a.hero.low_reach.is_on(boss) == not low_first and not a.hero.low_reach.is_on(minion), "%s: no hand left on the other" % what)
+			var head := _bone(a.hero, "Head").y
+			check(head < 1.35 if not low_first else head > 1.4, "%s: on that very frame he's %s (head at %.2f m)" % [what, "standing" if low_first else "down there", head])
+			a.hero._clear_actions()
+			a.hero.time_scale = 1.0
+			minion.dead = false
+	# From one man on the floor to another: the same punch, a new body.
+	place.call()
+	down.call(minion, true)
+	down.call(boss, true)
+	boss.global_position = Vector3(6, 0.01, 0)
+	a._landed = false
+	a._start(a.moves.light[1].merged({"kind": "light"}))
+	a.hero.low_reach.step(0.1)
+	check(a.hero.low_reach.is_on(minion), "down to the minion")
+	boss.global_position = Vector3(sin(deg_to_rad(40.0)), 0.0077, -cos(deg_to_rad(40.0))) * 1.3
+	a._move_age = 0.05
+	a._re_aim()
+	check(a.hero.low_reach.is_on(boss) and clip.call("cross") in lows, "the boss, also down, rolls in: it turns to him")
+	a.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+## Codex review of eb97cd2: a late change has to be whole when it lands. Hero time stops on the hit, so anything left
+## of the old punch (the steering letting go, the old pose fading) would hang there for all to see. Real ticks and the
+## skeleton's own update; the wrist is read after every modifier has run.
+func test_a_late_change_is_whole_when_it_lands() -> void:
+	var prof := _fresh_profile("test_late_profile")
+	var a: Node = preload("res://scripts/pews_arena.gd").new()
+	root.add_child(a)
+	await process_frame
+	a.process_mode = Node.PROCESS_MODE_DISABLED
+	for i in range(1, a._foes.size()):
+		a._foes[i].dead = true
+	a.encounter_started = true
+	a.hero.process_mode = Node.PROCESS_MODE_ALWAYS          # only he moves
+	var ground := StaticBody3D.new()                        # the arena's own is switched off with it
+	ground.collision_layer = 1 | 2
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	ground.add_child(shape)
+	root.add_child(ground)
+	var boss: Character3D = a.dummy
+	var minion: Character3D = a._foes[0].actor
+	var near_at := Vector3(0.45, 0.0077, -1.0)
+	var seen := {}
+	a.hero.skeleton.skeleton_updated.connect(func():
+		for b in ["hand_r", "Head"]:
+			seen[b] = a.hero.global_transform.affine_inverse() * (a.hero.skeleton.global_transform * a.hero.skeleton.get_bone_global_pose(a.hero.skeleton.find_bone(b)).origin))
+	var m: Dictionary = a.moves.light[1].merged({"kind": "light"})
+	var ticks := int(round(float(m.hit_at) * 60.0))
+	var plain := {}                         # what a cross that was right from the start looks like, high and low
+	for row: Array in [[true, -1], [false, -1], [true, 2], [false, 2], [true, 1], [false, 1], [true, 0], [false, 0], [true, -6], [false, -6]]:
+		var to_low: bool = not row[0]
+		var from_start: bool = row[1] == -1
+		var what := "to %s, %s" % ["low" if to_low else "high", "from the start" if from_start else "%d ticks before it lands" % row[1]]
+		a.hero._clear_actions()
+		a.hero.pose_blend.reset()
+		a.hero.time_scale = 1.0
+		a.hero.velocity = Vector3.ZERO
+		a.hero.global_position = Vector3(0, 0.01, 0)
+		a._face(Vector3(0, 0, -1))
+		await _ticks(12)
+		a.hero.global_position = Vector3(0, 0.01, 0)
+		a.dummy_hp = 200.0
+		boss.dead = false
+		boss._down_t = 0.55 if to_low else -1.0
+		minion._down_t = -1.0 if to_low else 0.55
+		minion.global_position = Vector3(0, 0.01, -1.0)
+		boss.global_position = near_at if from_start else Vector3(6, 0.01, 0)
+		a._landed = false
+		a._lunge = {}
+		a._move = m
+		a._move_age = 0.0
+		a.hero.act("cross", float(m.hit_at), boss if from_start else minion)
+		var n_ticks := ticks + (6 if row[1] == -6 else 0)
+		for i in n_ticks:
+			if not from_start and row[1] > 0 and i == n_ticks - row[1]:
+				boss.global_position = near_at
+				a._re_aim()
+			await _ticks(1)
+			a._move_age += 1.0 / 60.0
+		boss.global_position = near_at
+		a._move_age = maxf(a._move_age, float(m.hit_at))
+		var hp: float = a.dummy_hp
+		a._check_hit()
+		check(a.dummy_hp < hp, what + ": the boss takes it")
+		for wait in [0, 1, 2]:                      # the frame it counts, and on into the hit-stop
+			if wait > 0:
+				await process_frame
+			check(a.hero.low_reach.weight() == (1.0 if to_low else 0.0) or (from_start and to_low), "%s: steering all on or all off (%.2f)" % [what, a.hero.low_reach.weight()])
+			check(a.hero.pose_blend.weight() == 0.0 or from_start, "%s: nothing left of the old pose (%.2f)" % [what, a.hero.pose_blend.weight()])
+			if from_start:
+				plain[to_low] = seen.duplicate()
+			else:
+				for b: String in seen:
+					var off: float = seen[b].distance_to(plain[to_low][b])
+					check(off < 0.06, "%s: %s where a plain one has it (%.2f m off, frame %d)" % [what, b, off, wait])
+	a.queue_free()
+	ground.queue_free()
+	await process_frame
+	_restore_profile(prof)
+
+
+## Codex review of babe9f4: calling the punch off has to let go of the body too, or a dodge, a counter's
+## dash or a death keeps an arm stretched at someone who's behind him by now.
+func test_a_called_off_low_strike_lets_go() -> void:
+	var c := _fighter()
+	var foe := _fighter()
+	foe.global_position = Vector3(0, 0.01, 1.3)
+	await _ticks(10)
+	var feet := {}
+	c.skeleton.skeleton_updated.connect(func():
+		for b in ["foot_l", "foot_r"]:
+			feet[b] = c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone(b)).origin)
+	var reach := func(what: String, hit_in: float, ticks: int) -> void:
+		foe._down_t = 0.4
+		c.act(what, hit_in, foe)
+		await _ticks(ticks)
+	for how: String in ["a dodge", "a dash", "a stop", "a knockback", "a heavy"]:
+		await reach.call("cross", 0.15, 9)
+		var w: float = c.low_reach.weight()
+		check(w > 0.8, "%s: mid-reach first (%.2f)" % [how, w])
+		match how:
+			"a dodge": c.act("dodge")
+			"a dash":                             # COUNTER stops the punch, then dashes before its own blow
+				c.stop_act("cross")
+				c.dash_t = 0.2
+				c.dash_velocity = Vector3(0, 0, -10)
+			"a stop": c.stop_act("cross")
+			"a knockback": c.hit(Vector3(0, 1.2, 2), 0.8)
+			"a heavy": c.act("heavy", 0.35)
+		await _ticks(1)
+		check(c.low_reach.weight() <= w and not c.low_reach.is_on(foe), "%s: letting go at once" % how)
+		await _ticks(10 if how == "a knockback" else 6)          # a blow freezes him for a few ticks first
+		check(c.low_reach.weight() == 0.0, "%s: gone a tenth of a second later (%.2f)" % [how, c.low_reach.weight()])
+		await _ticks(100)
+		c.global_position = Vector3(0, 0.01, 0)
+		c.heading = 0.0
+		c.model.rotation.y = 0.0
+		await _ticks(5)
+	# The same action, low then high, gets its own clip and its own arm back.
+	var node := (c.tree.tree_root as AnimationNodeBlendTree).get_node("clip_cross") as AnimationNodeAnimation
+	await reach.call("cross", 0.15, 9)
+	check(node.animation == "cain/LowCross", "low")
+	c.act("cross", 0.15)
+	await _ticks(9)
+	check(node.animation == "Punch_Cross" and c.low_reach.weight() == 0.0 and _bone(c, "hand_r").y > 1.1, "then high: the usual cross (%s, fist at %.2f m)" % [node.animation, _bone(c, "hand_r").y])
+	await _ticks(60)
+	# All three: the hand on him at the hit, both feet where the clip has them.
+	for m: Array in [["punch", 0.12, "hand_l"], ["cross", 0.15, "hand_r"], ["hook", 0.22, "hand_r"]]:
+		await reach.call(m[0], m[1], 2)
+		var from := feet.duplicate()
+		await _ticks(int(round(m[1] * 60.0)) - 1)
+		check(c.low_reach.weight() > 0.9, "%s: on him at the hit (%.2f)" % [m[0], c.low_reach.weight()])
+		for b: String in feet:
+			check(from[b].distance_to(feet[b]) < 0.12, "%s: %s stays planted (%.2f m)" % [m[0], b, from[b].distance_to(feet[b])])
+		await _ticks(60)
+	# Without a ragdoll nothing ticks a dead body: it can't be left holding on.
+	c.use_ragdoll = false
+	await reach.call("hook", 0.22, 12)
+	check(c.low_reach.weight() > 0.5, "mid-reach again")
+	c.die()
+	check(c.low_reach.weight() == 0.0 and c._low == "", "death lets go at once")
+	await _ticks(3)
+	c.revive()
+	await _ticks(3)
+	check(c.low_reach.weight() == 0.0, "and a revive doesn't bring it back")
+	await _free_fighter(foe)
+	await _free_fighter(c)
+
+
+func _until(what: Callable, frames: int) -> void:
+	for i in frames:
+		if what.call():
+			return
+		await physics_frame
+		await process_frame
+
+
+## A light strike out of a roll: the roll stops carrying him, the punch shows, and the roll's i-frames
+## run out on their own clock (only a special gives them up).
+func test_light_strike_out_of_a_roll() -> void:
+	var a := Arena.new()
+	root.add_child(a)
+	await process_frame
+	a.enemy_attack_every = 99.0
+	a._enemy_t = 99.0
+	a.dummy.global_position = Vector3(9, 0, 9)
+	await _ticks(5)
+	a.dodge()
+	await _ticks(6)
+	var safe: float = a._iframes
+	check(safe > 0.0, "rolling: i-frames on")
+	a.light()
+	check(a._iframes == safe, "the strike leaves the i-frames alone")
+	await _ticks(3)
+	check(not a.hero.is_acting("dodge") and not a.hero._shot_on("dodge") and a.hero._shot_on("punch"), "the punch replaces the roll")
+	await _ticks(15)
+	check(a.hero.speed() < 0.5, "and he isn't gliding (%.1f m/s)" % a.hero.speed())
+	a.queue_free()
+	await process_frame
+
+
+## The fixes are looks: a cut between any two moves never jumps a hand across the screen in a frame.
+func test_moves_run_into_each_other() -> void:
+	var c := _fighter()
+	c.guard = true
+	await _ticks(40)
+	for pair in [["heavy", "dodge"], ["cross", "punch"], ["hook", "hit_chest"], ["dodge", "heavy"]]:
+		c.act(pair[0], 0.2)
+		await _ticks(16)
+		var before := _shown_head(c)
+		var tick := Engine.get_physics_frames()
+		c.act(pair[1], 0.2)
+		await _ticks(1)
+		await process_frame
+		var ticks := maxi(1, Engine.get_physics_frames() - tick)      # a busy machine runs a few in one frame, and he keeps moving
+		check(_shown_head(c).distance_to(before) < 0.2 * ticks, "%s into %s: no jump (%.2f m in %d ticks)" % [pair[0], pair[1], _shown_head(c).distance_to(before), ticks])
+		await _ticks(100)
+	await _free_fighter(c)
+
+
+var _shown := {}
+
+
+## The head as drawn (after the skeleton's modifiers), in the hero's own space.
+func _shown_head(c: Character3D) -> Vector3:
+	if not c.has_meta("watched"):
+		c.set_meta("watched", true)
+		c.skeleton.skeleton_updated.connect(func(): _shown[c] = c.skeleton.get_bone_global_pose(c.skeleton.find_bone("Head")).origin)
+		c.skeleton.force_update_all_bone_transforms()
+	return _shown.get(c, c.skeleton.get_bone_global_pose(c.skeleton.find_bone("Head")).origin)
+
+
+## A hit's sparks start switched off and are only lit once they're in place (Godot 4.8 draws a burst
+## that is already emitting when it's added at the world origin).
+func test_sparks_start_at_the_hit() -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var lit_early := []
+	holder.child_entered_tree.connect(func(n_): lit_early.append((n_ as CPUParticles3D).emitting))
+	var p: CPUParticles3D = root.get_node("Feel").burst(Vector3(5, 2, 0), 0.6, holder)
+	check(lit_early == [false], "off while it's being placed")
+	check(p.emitting and p.global_position.is_equal_approx(Vector3(5, 2, 0)), "lit at the hit")
+	holder.queue_free()
+	await process_frame
+
+
 ## Review of 95847e0: every number you feel in a fight is a live TUNE slider and acts at once.
 func test_arena_tune_live() -> void:
 	var a := Arena.new()
@@ -669,7 +1478,7 @@ func test_special_rules_in_arena() -> void:
 	check(a._iframes > 0.0, "the roll gives i-frames")
 	a.special("toward")
 	check(a._iframes == 0.0 and a.last_special.get("id", "") != "", "a special out of a roll drops the i-frames")
-	a.hero.tree.set("parameters/shot_lunge/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	a.hero.stop_act("lunge")
 	a.combat.cooldowns.clear()
 	a._move = {}
 	a.hero.act("knockback")
@@ -1902,6 +2711,7 @@ func test_fox_pet_follows_and_sees() -> void:
 	fox.yipped = true
 	fox.global_position.x = a.hero.global_position.x   # it drifts with frame time, which left it 3.02-3.05 m from its spot (run_at is 3.0)
 	var d0: float = fox.global_position.distance_to(a.hero.global_position)
+	fox.global_position = a.hero.global_position      # not wherever a slow first frame let it walk to: 5 m is close to run_at
 	a.hero.global_position += Vector3(5.0, 0, 0)
 	fox._process(0.1)
 	check(fox.clip == "Run" and fox.speed > fox.cfg().walk_speed, "far behind: it runs (clip %s)" % fox.clip)
@@ -3397,6 +4207,10 @@ func test_web_build_turns_sideways_when_upright() -> void:
 func test_wide_screens_fit() -> void:
 	const Screens = preload("res://tests/wide_screens.gd")
 	var s: Node = root.get_node("Settings")
+	# Nothing here is timed, so don't wait out a 60 fps cap between screens: this test alone took half of CI's
+	# two minutes for all of them.
+	var fps := Engine.max_fps
+	Engine.max_fps = 0
 	var save: Node = root.get_node("Save")
 	save.path = "user://test_wide.json"
 	var prof := _fresh_profile("test_wide_profile")
@@ -3422,6 +4236,7 @@ func test_wide_screens_fit() -> void:
 				await process_frame
 			await _check_fits(v, "%s at %dx%d, text %d%s" % [name, m[0].x, m[0].y, m[1], ", left-handed" if m[2] else ""])
 			v.free()
+	Engine.max_fps = fps
 	save.clear()
 	save.path = "user://run.json"
 	s.reset_for_tests()
@@ -3514,6 +4329,59 @@ func test_each_thumb_has_a_corner() -> void:
 	save.path = "user://run.json"
 	s.reset_for_tests()
 	subs._middle()
+
+
+## Vig's play of build 142, still upright: TAP SNEAK TO CROUCH ran through the fight's buttons. On the wide
+## screen every prompt keeps off every button, both thumbs' rings, HP and the combo: each hand, every text
+## size, 16:9 to 20:9 and a 4:3 tablet.
+func test_prompts_keep_off_the_buttons() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	const Coach = preload("res://scripts/coach.gd")
+	const Hunt = preload("res://scripts/first_hunt.gd")
+	Coach.forget_all()
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_prompt_room.json"
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540), Vector2i(1200, 540), Vector2i(960, 720)]:
+		for text in s.TEXT_SCALES.size():
+			for left: bool in [false, true]:
+				s.values["text_size"] = text
+				s.values["left_handed"] = left
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var g := Screens.crowded(v)
+				g.tutor.set_process(false)
+				UI.set_fitted(g.pick_btn, "TAKEDOWN")
+				g.weapon_label.add_theme_font_size_override("font_size", UI.fit_size(g.weapon_label.text, UI.font_size(20), Vector2(g.CONTEXT_W, 60)))
+				for c in g.get_children():
+					if c is Coach:
+						c.free()
+				await process_frame
+				await process_frame
+				var words := {"lair_map": "MAP ROOM: NEXT HUNT"}
+				for st: Array in Hunt.STEPS:
+					words[st[0]] = str(st[1]).replace("{stick}", "RIGHT" if left else "LEFT").replace("{pad}", "LEFT" if left else "RIGHT")
+				for id: String in words:
+					var c := Coach.teach(g, id, words[id], func(): return false)
+					var r: Rect2 = g._ink(c)
+					var where := "%s at %dx%d, text %d, %s" % [words[id], size.x, size.y, text, "left-handed" if left else "right-handed"]
+					check(Rect2(Vector2.ZERO, size).encloses(r), "%s: on screen %s" % [where, r])
+					var buttons := 0
+					for b: Button in g.find_children("*", "Button", true, false):
+						if b.is_visible_in_tree():
+							buttons += 1
+							check(not r.intersects(b.get_global_rect()), "%s: off %s" % [where, b.text.get_slice("\n", 0)])
+					check(buttons == 7, "%s: checked against every button (%d)" % [where, buttons])
+					check(_circle_clear(r, g.pad.global_position + g.pad.home(), 70.0) and _circle_clear(r, g.stick.global_position + g.stick.home(), 60.0), "%s: off STRIKE and the stick" % where)
+					for l: Label in [g.hud, g.profile_label, g.combo_label, g.weapon_label]:
+						check(not r.grow(-4.0).intersects(g._ink(l).grow(-4.0)), "%s: off %s" % [where, l.name])
+					c.free()
+				v.free()
+	Coach.forget_all()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
 
 
 ## Vig's review of build 133: with a keyboard or a pad the controls list came up over SNEAK and SIGHT. It
@@ -3864,6 +4732,39 @@ func test_hints_give_way_to_the_fight() -> void:
 	mark.global_position = cam.project_position(g._ink(other).get_center(), 9.0)
 	g._clear_names()
 	check(_alpha(other) == 0.0, "a minion's ! on the prompt: the prompt gives way")
+	# Vig's play of build 146: the ! can meet the words. A line in a box covered it outright: the one-line
+	# explainers and a voice both sit on that strip.
+	other.free()
+	mark.visible = false
+	g.explainer.queue.clear()
+	g.explainer.queue.append("wear")
+	g.explainer._left = 0.0
+	g.explainer._process(0.0)
+	var voice: Control = preload("res://scripts/voice_box.gd").make("vesper", "Kneel, little ledger.")
+	for box: Control in [g.explainer, voice]:
+		if box == voice:
+			g.add_child(voice)
+		await process_frame
+		await process_frame
+		g._clear_names()
+		check(box.is_visible_in_tree() and box.modulate.a == 1.0, "%s: up while nothing warns" % box.name)
+		for m: Label3D in [g.arena._warn, mark]:
+			m.global_position = cam.project_position(box.get_global_rect().get_center(), 9.0)
+			m.visible = true
+			g._clear_names()
+			check(box.modulate.a == 0.0, "%s: gives way to a !" % box.name)
+			var left: float = box._left
+			box._process(0.5)
+			check(box._left == left, "%s: its seconds wait too, so the line can still be read" % box.name)
+			await _tap(box.get_global_rect().get_center())
+			check(is_instance_valid(box) and not box.is_queued_for_deletion(), "a tap where the hidden line is doesn't close it")
+			if not is_instance_valid(box):
+				return
+			m.visible = false
+			g._clear_names()
+			check(box.modulate.a == 1.0, "%s: back once the ! is gone" % box.name)
+	await _tap(voice.get_global_rect().get_center())
+	check(not is_instance_valid(voice), "back on screen, a tap closes it as before")
 	g.queue_free()
 	await process_frame
 	save.clear()
@@ -4321,3 +5222,52 @@ func test_hero_starts_on_his_feet() -> void:
 	check(c.mode == "air", "nothing under him: he falls (%s)" % c.mode)
 	c.queue_free()
 	await process_frame
+
+
+## Torque, Dec 24: "damage from empty air". After the hook throws him back, the next punches went where he had been
+## (0.81 m off Rook on film, and the damage counted). Six quick strikes, the way a player taps them, at a boss
+## smaller, as big and bigger than Cain (Rook): on the frame a hit counts while he's off his feet, or still getting up,
+## the fist is on his body as drawn. (0.85 to 1.11 m off without the low strikes. 0.35 from the middle of him is his
+## front, more on a bigger man.)
+func test_a_punch_after_the_hook_finds_him() -> void:
+	for size: float in [0.85, 1.0, 1.28]:
+		var a := Arena.new()
+		root.add_child(a)
+		await process_frame
+		a.enemy_attack_every = 99.0
+		a._enemy_t = 99.0
+		a.dummy_max_hp = 9999.0
+		a.dummy_hp = 9999.0
+		a.dummy.model.scale = Vector3.ONE * size
+		await _ticks(30)
+		a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.2)
+		var drawn := {}
+		for c: Character3D in [a.hero, a.dummy]:
+			c.skeleton.skeleton_updated.connect(func():
+				for b: String in ["hand_l", "hand_r", "middle_01_l", "middle_01_r", "pelvis", "spine_03", "Head", "calf_l", "thigh_l", "calf_r", "thigh_r", "foot_l", "foot_r"]:
+					drawn[[c, b]] = c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone(b)).origin)
+		var thrown := 0
+		for id: String in ["jab", "cross", "hook", "jab", "cross", "hook"]:
+			await _until(func(): return a._free(), 120)
+			var hits: int = a.hits_landed
+			var hp: float = a.dummy_hp
+			a.light()
+			for i in 60:
+				await physics_frame
+				await process_frame
+				if a.hits_landed > hits:
+					break
+			var near := 9.0
+			var side := "l" if id == "jab" else "r"           # the hand that throws it
+			for h: String in ["hand_" + side, "middle_01_" + side]:
+				for part: Array in [["pelvis", "spine_03"], ["spine_03", "Head"], ["calf_l", "thigh_l"], ["calf_r", "thigh_r"], ["calf_l", "foot_l"], ["calf_r", "foot_r"]]:
+					var at: Vector3 = drawn[[a.hero, h]]
+					near = minf(near, at.distance_to(Geometry3D.get_closest_point_to_segment(at, drawn[[a.dummy, part[0]]], drawn[[a.dummy, part[1]]])))
+			var lying: bool = drawn[[a.dummy, "Head"]].y - a.dummy.global_position.y < 1.25 * size
+			thrown += 1 if lying else 0
+			check(a.hits_landed == hits + 1 and a.dummy_hp < hp, "size %.2f: the %s counts" % [size, id])
+			if lying:
+				check(near < 0.35 * maxf(1.0, size), "size %.2f: the fist is on him when the %s counts (%.2f m from his body, head at %.2f m)" % [size, id, near, drawn[[a.dummy, "Head"]].y - a.dummy.global_position.y])
+		check(thrown >= 2, "size %.2f: some of them met him off his feet (%d)" % [size, thrown])
+		a.queue_free()
+		await process_frame

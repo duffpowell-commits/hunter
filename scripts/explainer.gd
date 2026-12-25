@@ -78,6 +78,8 @@ func _process(dt: float) -> void:
 		return
 	if _left > 0.0:
 		visible = true
+		if modulate.a == 0.0:              # stepped aside for a "!" (game.gd, _clear_names)
+			return
 		_left -= dt
 		if _left <= 0.0:
 			visible = false
