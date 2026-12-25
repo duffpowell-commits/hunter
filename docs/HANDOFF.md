@@ -224,6 +224,9 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-24 Claude (Torque's FIX FIRST on #58): after the hook threw a boss back, the next punches passed over him and still
+  hurt (0.81 m off Rook on film). The low strikes from #57 fix it and are part of #53 now; new
+  `test_a_punch_after_the_hook_finds_him` covers bodies 0.85, 1.0 and 1.28 (Rook), red without them.
 - 2026-12-24 Claude (Codex on eb97cd2): a punch that changed between high and low just before it lands is whole when it does:
   `land_on()` drops what's left of the old steering and pose, or the hit-stop froze it there. `test_a_late_change_is_whole_when_it_lands`
   reads the wrist after every modifier, over real ticks. Gotcha: a switched-off arena takes its floor with it.
