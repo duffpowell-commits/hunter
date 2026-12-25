@@ -235,6 +235,9 @@ score against 8.5. No one-fix-per-PR loops.
   (`scripts/kill_scene.gd`; clips `assets/anim/cain_kills.res`, baked by `tools/bake_cain_kills.gd`), then EAT. Looks only:
   the rewards are booked first, a tap or a pause ends it. It picks its own spot and camera from what's drawn in the room.
   `kill_grip.gd` keeps his hands on the boss as drawn, whatever size. Not used yet: SILENT KILL and TAKEDOWN still swing the heavy. DECISIONS 2026-12-24.
+- 2026-12-24 Claude (Torque's FIX FIRST on #58): after the hook threw a boss back, the next punches passed over him and still
+  hurt (0.81 m off Rook on film). The low strikes from #57 fix it and are part of #53 now; new
+  `test_a_punch_after_the_hook_finds_him` covers bodies 0.85, 1.0 and 1.28 (Rook), red without them.
 - 2026-12-24 Claude (Codex on eb97cd2): a punch that changed between high and low just before it lands is whole when it does:
   `land_on()` drops what's left of the old steering and pose, or the hit-stop froze it there. `test_a_late_change_is_whole_when_it_lands`
   reads the wrist after every modifier, over real ticks. Gotcha: a switched-off arena takes its floor with it.

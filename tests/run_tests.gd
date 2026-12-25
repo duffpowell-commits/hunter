@@ -5662,3 +5662,50 @@ func test_hero_starts_on_his_feet() -> void:
 	check(c.mode == "air", "nothing under him: he falls (%s)" % c.mode)
 	c.queue_free()
 	await process_frame
+
+
+## Torque, Dec 24: "damage from empty air". After the hook throws him back, the next punches went where he had been
+## (0.81 m off Rook on film, and the damage counted). Six quick strikes, the way a player taps them, at a boss
+## smaller, as big and bigger than Cain (Rook): on the frame a hit counts while he's off his feet, or still getting up,
+## the fist is on his body as drawn. (0.85 to 1.11 m off without the low strikes. 0.35 from the middle of him is his front.)
+func test_a_punch_after_the_hook_finds_him() -> void:
+	for size: float in [0.85, 1.0, 1.28]:
+		var a := Arena.new()
+		root.add_child(a)
+		await process_frame
+		a.enemy_attack_every = 99.0
+		a._enemy_t = 99.0
+		a.dummy_max_hp = 9999.0
+		a.dummy_hp = 9999.0
+		a.dummy.model.scale = Vector3.ONE * size
+		await _ticks(30)
+		a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -1.2)
+		var drawn := {}
+		for c: Character3D in [a.hero, a.dummy]:
+			c.skeleton.skeleton_updated.connect(func():
+				for b: String in ["hand_l", "hand_r", "middle_01_l", "middle_01_r", "pelvis", "spine_03", "Head", "calf_l", "thigh_l", "calf_r", "thigh_r", "foot_l", "foot_r"]:
+					drawn[[c, b]] = c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone(b)).origin)
+		var thrown := 0
+		for id: String in ["jab", "cross", "hook", "jab", "cross", "hook"]:
+			await _until(func(): return a._free(), 120)
+			var hits: int = a.hits_landed
+			var hp: float = a.dummy_hp
+			a.light()
+			for i in 60:
+				await physics_frame
+				await process_frame
+				if a.hits_landed > hits:
+					break
+			var near := 9.0
+			for h: String in ["hand_l", "hand_r", "middle_01_l", "middle_01_r"]:
+				for part: Array in [["pelvis", "spine_03"], ["spine_03", "Head"], ["calf_l", "thigh_l"], ["calf_r", "thigh_r"], ["calf_l", "foot_l"], ["calf_r", "foot_r"]]:
+					var at: Vector3 = drawn[[a.hero, h]]
+					near = minf(near, at.distance_to(Geometry3D.get_closest_point_to_segment(at, drawn[[a.dummy, part[0]]], drawn[[a.dummy, part[1]]])))
+			var lying: bool = drawn[[a.dummy, "Head"]].y - a.dummy.global_position.y < 1.25 * size
+			thrown += 1 if lying else 0
+			check(a.hits_landed == hits + 1 and a.dummy_hp < hp, "size %.2f: the %s counts" % [size, id])
+			if lying:
+				check(near < 0.35, "size %.2f: the fist is on him when the %s counts (%.2f m from his body, head at %.2f m)" % [size, id, near, drawn[[a.dummy, "Head"]].y - a.dummy.global_position.y])
+		check(thrown >= 2, "size %.2f: some of them met him off his feet (%d)" % [size, thrown])
+		a.queue_free()
+		await process_frame
