@@ -231,6 +231,8 @@ func _spawn_foe(label: String, at: Vector3, tint: Color, hp_value: float) -> voi
 	warning.outline_size = 30
 	warning.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	warning.no_depth_test = true
+	warning.render_priority = 3
+	warning.outline_render_priority = 2
 	warning.modulate = UI.key("bad")
 	warning.position = Vector3(0, 2.2, 0)
 	warning.visible = false

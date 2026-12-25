@@ -182,6 +182,8 @@ func _ready() -> void:
 	_warn.outline_size = 36
 	_warn.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_warn.no_depth_test = true
+	_warn.render_priority = 3                 # over the red bars, which draw through everything too
+	_warn.outline_render_priority = 2
 	_warn.position = Vector3(0, 2.4, 0)
 	_warn.visible = false
 	dummy.add_child(_warn)
