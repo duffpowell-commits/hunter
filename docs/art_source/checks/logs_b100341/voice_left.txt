@@ -1,0 +1,15 @@
+VOICE up at 1.03: Another sinner. Make it quick, I'm mid-homily.
+  0.00 opacity=1.0 left=3.00 warning=false
+  0.23 opacity=1.0 left=2.77 warning=false
+  0.47 opacity=1.0 left=2.53 warning=false
+  0.73 opacity=1.0 left=2.27 warning=false
+  0.97 opacity=1.0 left=2.03 warning=false
+  1.23 opacity=1.0 left=1.77 warning=false
+  1.47 opacity=1.0 left=1.53 warning=false
+  1.73 opacity=1.0 left=1.27 warning=false
+  2.00 opacity=1.0 left=1.00 warning=true
+  2.23 opacity=1.0 left=0.77 warning=true
+  2.50 opacity=1.0 left=0.50 warning=true
+  2.73 opacity=1.0 left=0.27 warning=true
+  3.00 opacity=1.0 left=0.00 warning=true
+VOICE gone after 3.03

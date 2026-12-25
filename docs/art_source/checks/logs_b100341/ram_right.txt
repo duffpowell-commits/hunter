@@ -1,0 +1,391 @@
+W 3.03 ! BATTERING RAM raw=(511.0, -224.0) hits=[] n=91 rect=511,8,213,84
+W 3.07 ! BATTERING RAM raw=(521.0, -225.0) hits=[] n=92 rect=521,8,213,84
+W 3.10 ! BATTERING RAM raw=(531.0, -226.0) hits=[] n=93 rect=531,8,213,84
+W 3.13 ! BATTERING RAM raw=(542.0, -227.0) hits=[] n=94 rect=541,8,213,84
+W 3.17 ! BATTERING RAM raw=(552.0, -228.0) hits=[] n=95 rect=552,8,213,84
+W 3.20 ! BATTERING RAM raw=(563.0, -229.0) hits=[] n=96 rect=563,8,213,84
+W 3.23 ! BATTERING RAM raw=(575.0, -230.0) hits=[] n=97 rect=574,8,213,84
+W 3.27 ! BATTERING RAM raw=(586.0, -230.0) hits=[] n=98 rect=586,8,213,84
+W 3.30 ! BATTERING RAM raw=(598.0, -230.0) hits=[] n=99 rect=597,7,213,84
+W 3.33 ! BATTERING RAM raw=(610.0, -230.0) hits=[] n=100 rect=609,7,213,84
+W 3.37 ! BATTERING RAM raw=(622.0, -230.0) hits=[] n=101 rect=622,7,213,83
+W 3.40 ! BATTERING RAM raw=(635.0, -229.0) hits=[] n=102 rect=634,7,213,84
+W 3.43 ! BATTERING RAM raw=(647.0, -229.0) hits=[] n=103 rect=646,8,213,84
+W 3.47 ! BATTERING RAM raw=(659.0, -227.0) hits=[] n=104 rect=659,8,213,84
+W 3.50 ! BATTERING RAM raw=(672.0, -226.0) hits=[] n=105 rect=671,7,213,83
+W 3.53 ! BATTERING RAM raw=(684.0, -224.0) hits=[] n=106 rect=684,8,213,84
+W 3.57 ! BATTERING RAM raw=(697.0, -222.0) hits=[] n=107 rect=696,8,213,84
+W 3.60 ! BATTERING RAM raw=(707.0, -220.0) hits=[] n=108 rect=706,8,213,84
+W 3.63 ! BATTERING RAM raw=(714.0, -219.0) hits=[] n=109 rect=714,7,213,84
+W 3.67 ! BATTERING RAM raw=(720.0, -217.0) hits=[] n=110 rect=720,8,213,84
+W 3.70 ! BATTERING RAM raw=(724.0, -217.0) hits=[] n=111 rect=723,8,213,84
+W 3.73 ! BATTERING RAM raw=(726.0, -216.0) hits=[] n=112 rect=726,7,213,84
+W 3.77 ! BATTERING RAM raw=(726.0, -216.0) hits=[] n=113 rect=726,8,213,84
+W 3.80 ! BATTERING RAM raw=(725.0, -215.0) hits=[] n=114 rect=725,8,213,84
+W 3.83 ! BATTERING RAM raw=(723.0, -215.0) hits=[] n=115 rect=722,7,213,84
+W 3.87 ! BATTERING RAM raw=(719.0, -215.0) hits=[] n=116 rect=718,7,213,84
+W 3.90 ! BATTERING RAM raw=(713.0, -215.0) hits=[] n=117 rect=713,7,213,84
+W 3.93 ! BATTERING RAM raw=(711.0, -215.0) hits=[] n=118 rect=710,8,213,84
+W 3.97 ! BATTERING RAM raw=(711.0, -214.0) hits=[] n=119 rect=710,8,213,84
+W 4.00 ! BATTERING RAM raw=(713.0, -213.0) hits=[] n=120 rect=713,7,213,84
+W 4.03 ! BATTERING RAM raw=(718.0, -211.0) hits=[] n=121 rect=717,8,213,84
+W 9.10 ▼ QUAKE raw=(-442.0, 1175.0) hits=[] n=273 rect=205,341,154,130
+W 9.13 ▼ QUAKE raw=(-467.0, 1172.0) hits=[] n=274 rect=206,341,154,130
+W 9.17 ▼ QUAKE raw=(-483.0, 1167.0) hits=[] n=275 rect=206,341,154,130
+W 9.20 ▼ QUAKE raw=(-494.0, 1164.0) hits=[] n=276 rect=206,341,154,130
+W 9.23 ▼ QUAKE raw=(-502.0, 1163.0) hits=[] n=277 rect=206,341,154,130
+W 9.27 ▼ QUAKE raw=(-501.0, 1160.0) hits=[] n=278 rect=205,341,154,130
+W 9.30 ▼ QUAKE raw=(-491.0, 1150.0) hits=[] n=279 rect=206,341,154,130
+W 9.33 ▼ QUAKE raw=(-471.0, 1134.0) hits=[] n=280 rect=206,341,154,130
+W 9.37 ▼ QUAKE raw=(-442.0, 1113.0) hits=[] n=281 rect=205,341,154,130
+W 9.40 ▼ QUAKE raw=(-405.0, 1087.0) hits=[] n=282 rect=205,343,154,130
+W 9.43 ▼ QUAKE raw=(-375.0, 1066.0) hits=[] n=283 rect=206,341,154,130
+W 9.47 ▼ QUAKE raw=(-352.0, 1049.0) hits=[] n=284 rect=206,341,154,130
+W 9.50 ▼ QUAKE raw=(-333.0, 1036.0) hits=[] n=285 rect=205,341,154,130
+W 9.53 ▼ QUAKE raw=(-318.0, 1025.0) hits=[] n=286 rect=206,341,154,130
+W 9.57 ▼ QUAKE raw=(-306.0, 1016.0) hits=[] n=287 rect=206,341,154,130
+W 9.60 ▼ QUAKE raw=(-296.0, 1009.0) hits=[] n=288 rect=206,341,154,130
+W 9.63 ▼ QUAKE raw=(-288.0, 1003.0) hits=[] n=289 rect=205,341,154,130
+W 9.67 ▼ QUAKE raw=(-274.0, 983.0) hits=[] n=290 rect=206,341,154,130
+W 9.70 ▼ QUAKE raw=(-278.0, 993.0) hits=[] n=291 rect=206,341,154,130
+W 9.73 ▼ QUAKE raw=(-267.0, 980.0) hits=[] n=292 rect=206,341,154,130
+W 9.77 ▼ QUAKE raw=(-267.0, 1003.0) hits=[] n=293 rect=206,341,154,130
+W 9.80 ▼ QUAKE raw=(-250.0, 1027.0) hits=[] n=294 rect=205,341,154,130
+W 9.83 ▼ QUAKE raw=(-237.0, 1062.0) hits=[] n=295 rect=206,341,154,130
+W 9.87 ▼ QUAKE raw=(-221.0, 1097.0) hits=[] n=296 rect=206,341,154,130
+W 9.90 ▼ QUAKE raw=(-208.0, 1136.0) hits=[] n=297 rect=205,341,154,130
+W 9.93 ▼ QUAKE raw=(-194.0, 1171.0) hits=[] n=298 rect=206,341,154,130
+W 9.97 ▼ QUAKE raw=(-182.0, 1208.0) hits=[] n=299 rect=205,341,154,130
+W 10.00 ▼ QUAKE raw=(-169.0, 1244.0) hits=[] n=300 rect=205,341,154,130
+W 10.03 ▼ QUAKE raw=(-156.0, 1280.0) hits=[] n=301 rect=205,341,154,130
+W 10.07 ▼ QUAKE raw=(-143.0, 1315.0) hits=[] n=302 rect=206,341,154,130
+W 10.10 ▼ QUAKE raw=(-142.0, 1345.0) hits=[] n=303 rect=206,341,154,130
+W 10.13 ▼ QUAKE raw=(-153.0, 1369.0) hits=[] n=304 rect=206,341,154,130
+W 10.17 ▼ QUAKE raw=(-174.0, 1386.0) hits=[] n=305 rect=204,341,154,130
+W 10.20 ▼ QUAKE raw=(-204.0, 1396.0) hits=[] n=306 rect=206,341,154,130
+W 15.77 ! BATTERING RAM raw=(775.0, -66.0) hits=[] n=473 rect=886,24,213,84
+W 15.80 ! BATTERING RAM raw=(789.0, -65.0) hits=[] n=474 rect=899,25,213,84
+W 15.83 ! BATTERING RAM raw=(803.0, -64.0) hits=[] n=475 rect=912,26,213,84
+W 15.87 ! BATTERING RAM raw=(819.0, -64.0) hits=[] n=476 rect=925,26,213,83
+W 15.90 ! BATTERING RAM raw=(835.0, -64.0) hits=[] n=477 rect=940,26,213,84
+W 15.93 ! BATTERING RAM raw=(852.0, -64.0) hits=[] n=478 rect=851,185,213,84
+W 15.97 ! BATTERING RAM raw=(868.0, -64.0) hits=[] n=479 rect=868,185,213,84
+W 16.00 ! BATTERING RAM raw=(885.0, -63.0) hits=[] n=480 rect=885,185,213,84
+W 16.03 ! BATTERING RAM raw=(902.0, -63.0) hits=[] n=481 rect=902,186,213,84
+W 16.07 ! BATTERING RAM raw=(920.0, -62.0) hits=[] n=482 rect=919,187,213,84
+W 16.10 ! BATTERING RAM raw=(937.0, -61.0) hits=[] n=483 rect=937,188,214,84
+W 16.13 ! BATTERING RAM raw=(955.0, -59.0) hits=[] n=484 rect=945,190,214,84
+W 16.17 ! BATTERING RAM raw=(972.0, -58.0) hits=[] n=485 rect=944,192,215,84
+W 16.20 ! BATTERING RAM raw=(990.0, -56.0) hits=[] n=486 rect=717,8,216,85
+W 16.23 ! BATTERING RAM raw=(1008.0, -54.0) hits=[] n=487 rect=943,196,217,85
+W 16.27 ! BATTERING RAM raw=(1027.0, -51.0) hits=[] n=488 rect=742,7,218,85
+W 16.30 ! BATTERING RAM raw=(1046.0, -49.0) hits=[] n=489 rect=754,8,219,86
+W 16.33 ! BATTERING RAM raw=(1065.0, -46.0) hits=[] n=490 rect=766,7,221,86
+W 16.37 ! BATTERING RAM raw=(1084.0, -43.0) hits=[] n=491 rect=779,8,222,87
+W 16.40 ! BATTERING RAM raw=(1104.0, -39.0) hits=[] n=492 rect=900,8,224,88
+W 16.43 ! BATTERING RAM raw=(1124.0, -35.0) hits=[] n=493 rect=917,8,226,89
+W 16.47 ! BATTERING RAM raw=(1144.0, -31.0) hits=[] n=494 rect=931,8,228,89
+W 16.50 ! BATTERING RAM raw=(1165.0, -26.0) hits=[] n=495 rect=929,7,230,90
+W 16.53 ! BATTERING RAM raw=(1186.0, -20.0) hits=[] n=496 rect=927,8,233,91
+W 16.57 ! BATTERING RAM raw=(1208.0, -15.0) hits=[] n=497 rect=924,8,236,92
+W 16.60 ! BATTERING RAM raw=(1230.0, -9.0) hits=[] n=498 rect=921,8,239,94
+W 16.63 ! BATTERING RAM raw=(1252.0, -2.0) hits=[] n=499 rect=918,8,242,95
+W 16.67 ! BATTERING RAM raw=(1275.0, 5.0) hits=[] n=500 rect=914,8,245,96
+W 16.70 ! BATTERING RAM raw=(1299.0, 13.0) hits=[] n=501 rect=910,13,249,98
+W 16.73 ! BATTERING RAM raw=(1322.0, 17.0) hits=[] n=502 rect=906,17,253,99
+W 16.77 ! BATTERING RAM raw=(1346.0, 30.0) hits=[] n=503 rect=902,29,257,101
+W 21.83 ▼ QUAKE raw=(-514.0, 421.0) hits=[] n=655 rect=206,369,154,130
+W 21.87 ▼ QUAKE raw=(-533.0, 415.0) hits=[] n=656 rect=206,344,154,130
+W 21.90 ▼ QUAKE raw=(-554.0, 410.0) hits=[] n=657 rect=206,342,154,130
+W 21.93 ▼ QUAKE raw=(-578.0, 406.0) hits=[] n=658 rect=206,341,154,130
+W 21.97 ▼ QUAKE raw=(-606.0, 402.0) hits=[] n=659 rect=206,341,154,130
+W 22.00 ▼ QUAKE raw=(-634.0, 398.0) hits=[] n=660 rect=206,341,154,130
+W 22.03 ▼ QUAKE raw=(-661.0, 393.0) hits=[] n=661 rect=206,343,154,130
+W 22.07 ▼ QUAKE raw=(-686.0, 387.0) hits=[] n=662 rect=206,341,154,130
+W 22.10 ▼ QUAKE raw=(-709.0, 380.0) hits=[] n=663 rect=206,341,154,130
+W 22.13 ▼ QUAKE raw=(-729.0, 372.0) hits=[] n=664 rect=206,341,154,130
+W 22.17 ▼ QUAKE raw=(-748.0, 363.0) hits=[] n=665 rect=206,341,154,130
+W 22.20 ▼ QUAKE raw=(-765.0, 353.0) hits=[] n=666 rect=206,341,154,130
+W 22.23 ▼ QUAKE raw=(-779.0, 342.0) hits=[] n=667 rect=206,341,154,130
+W 22.27 ▼ QUAKE raw=(-790.0, 330.0) hits=[] n=668 rect=206,329,154,130
+W 22.30 ▼ QUAKE raw=(-799.0, 317.0) hits=[] n=669 rect=206,316,154,130
+W 22.33 ▼ QUAKE raw=(-805.0, 303.0) hits=[] n=670 rect=206,303,154,130
+W 22.37 ▼ QUAKE raw=(-809.0, 289.0) hits=[] n=671 rect=206,288,154,130
+W 22.40 ▼ QUAKE raw=(-810.0, 274.0) hits=[] n=672 rect=180,190,154,130
+W 22.43 ▼ QUAKE raw=(-809.0, 259.0) hits=[] n=673 rect=180,190,154,130
+W 22.47 ▼ QUAKE raw=(-805.0, 243.0) hits=[] n=674 rect=180,190,154,130
+W 22.50 ▼ QUAKE raw=(-799.0, 226.0) hits=[] n=675 rect=180,190,154,130
+W 22.53 ▼ QUAKE raw=(-790.0, 210.0) hits=[] n=676 rect=180,190,154,130
+W 22.57 ▼ QUAKE raw=(-778.0, 193.0) hits=[] n=677 rect=180,192,154,130
+W 22.60 ▼ QUAKE raw=(-765.0, 176.0) hits=[] n=678 rect=180,175,154,130
+W 22.63 ▼ QUAKE raw=(-749.0, 159.0) hits=[] n=679 rect=180,158,154,130
+W 22.67 ▼ QUAKE raw=(-732.0, 142.0) hits=[] n=680 rect=180,141,154,130
+W 22.70 ▼ QUAKE raw=(-713.0, 125.0) hits=[] n=681 rect=180,125,154,130
+W 22.73 ▼ QUAKE raw=(-692.0, 109.0) hits=[] n=682 rect=180,108,154,130
+W 22.77 ▼ QUAKE raw=(-669.0, 92.0) hits=[] n=683 rect=180,105,154,130
+W 22.80 ▼ QUAKE raw=(-646.0, 77.0) hits=[] n=684 rect=180,100,154,130
+W 22.83 ▼ QUAKE raw=(-621.0, 62.0) hits=[] n=685 rect=179,105,153,129
+W 22.87 ▼ QUAKE raw=(-594.0, 49.0) hits=[] n=686 rect=180,105,150,126
+W 22.90 ▼ QUAKE raw=(-566.0, 36.0) hits=[] n=687 rect=180,105,146,123
+W 22.93 ▼ QUAKE raw=(-538.0, 24.0) hits=[] n=688 rect=180,105,143,120
+W 28.50 ! BATTERING RAM raw=(1054.0, 430.0) hits=[] n=855 rect=829,190,330,130
+W 28.53 ! BATTERING RAM raw=(1035.0, 416.0) hits=[] n=856 rect=829,190,330,129
+W 28.57 ! BATTERING RAM raw=(1016.0, 401.0) hits=[] n=857 rect=829,190,330,130
+W 28.60 ! BATTERING RAM raw=(998.0, 384.0) hits=[] n=858 rect=829,190,330,130
+W 28.63 ! BATTERING RAM raw=(989.0, 378.0) hits=[] n=859 rect=829,190,330,130
+W 28.67 ! BATTERING RAM raw=(986.0, 381.0) hits=[] n=860 rect=829,190,330,130
+W 28.70 ! BATTERING RAM raw=(987.0, 390.0) hits=[] n=861 rect=829,190,330,130
+W 28.73 ! BATTERING RAM raw=(991.0, 405.0) hits=[] n=862 rect=798,190,330,130
+W 28.77 ! BATTERING RAM raw=(999.0, 427.0) hits=[] n=863 rect=829,190,330,130
+W 28.80 ! BATTERING RAM raw=(1011.0, 456.0) hits=[] n=864 rect=829,190,330,130
+W 28.83 ! BATTERING RAM raw=(1027.0, 492.0) hits=[] n=865 rect=829,190,330,130
+W 28.87 ! BATTERING RAM raw=(1047.0, 537.0) hits=[] n=866 rect=829,190,330,130
+W 28.90 ! BATTERING RAM raw=(1072.0, 592.0) hits=[] n=867 rect=798,190,330,130
+W 28.93 ! BATTERING RAM raw=(1102.0, 658.0) hits=[] n=868 rect=798,190,330,130
+W 28.97 ! BATTERING RAM raw=(1086.0, 626.0) hits=[] n=869 rect=798,190,330,130
+W 29.00 ! BATTERING RAM raw=(1074.0, 601.0) hits=[] n=870 rect=829,190,330,130
+W 29.03 ! BATTERING RAM raw=(1064.0, 581.0) hits=[] n=871 rect=829,190,330,130
+W 29.07 ! BATTERING RAM raw=(1056.0, 565.0) hits=[] n=872 rect=829,190,330,130
+W 29.10 ! BATTERING RAM raw=(1050.0, 553.0) hits=[] n=873 rect=829,190,330,130
+W 29.13 ! BATTERING RAM raw=(1045.0, 543.0) hits=[] n=874 rect=829,190,330,130
+W 29.17 ! BATTERING RAM raw=(1041.0, 534.0) hits=[] n=875 rect=829,190,330,130
+W 29.20 ! BATTERING RAM raw=(1038.0, 528.0) hits=[] n=876 rect=829,190,330,129
+W 29.23 ! BATTERING RAM raw=(1035.0, 523.0) hits=[] n=877 rect=829,190,330,130
+W 29.27 ! BATTERING RAM raw=(1033.0, 518.0) hits=[] n=878 rect=829,190,330,130
+W 29.30 ! BATTERING RAM raw=(1031.0, 515.0) hits=[] n=879 rect=798,190,330,130
+W 29.33 ! BATTERING RAM raw=(1030.0, 512.0) hits=[] n=880 rect=829,190,330,129
+W 29.37 ! BATTERING RAM raw=(1029.0, 509.0) hits=[] n=881 rect=829,190,330,130
+W 29.40 ! BATTERING RAM raw=(1028.0, 508.0) hits=[] n=882 rect=798,190,330,130
+W 29.43 ! BATTERING RAM raw=(1027.0, 506.0) hits=[] n=883 rect=829,190,330,130
+W 29.47 ! BATTERING RAM raw=(1026.0, 505.0) hits=[] n=884 rect=829,190,330,129
+W 29.50 ! BATTERING RAM raw=(1026.0, 504.0) hits=[] n=885 rect=829,190,330,130
+W 34.57 ▼ QUAKE raw=(-161.0, -48.0) hits=[] n=1037 rect=114,101,124,104
+W 34.60 ▼ QUAKE raw=(-157.0, -47.0) hits=[] n=1038 rect=117,101,124,104
+W 34.63 ▼ QUAKE raw=(-154.0, -46.0) hits=[] n=1039 rect=120,101,124,104
+W 34.67 ▼ QUAKE raw=(-152.0, -45.0) hits=[] n=1040 rect=121,101,124,104
+W 34.70 ▼ QUAKE raw=(-152.0, -45.0) hits=[] n=1041 rect=122,101,124,104
+W 34.73 ▼ QUAKE raw=(-152.0, -45.0) hits=[] n=1042 rect=122,101,124,104
+W 34.77 ▼ QUAKE raw=(-152.0, -45.0) hits=[] n=1043 rect=121,101,124,104
+W 34.80 ▼ QUAKE raw=(-152.0, -45.0) hits=[] n=1044 rect=121,101,124,104
+W 34.83 ▼ QUAKE raw=(-152.0, -45.0) hits=[] n=1045 rect=121,101,124,104
+W 34.87 ▼ QUAKE raw=(-152.0, -45.0) hits=[] n=1046 rect=121,101,125,104
+W 34.90 ▼ QUAKE raw=(-152.0, -45.0) hits=[] n=1047 rect=121,101,125,104
+W 34.93 ▼ QUAKE raw=(-152.0, -44.0) hits=[] n=1048 rect=121,101,125,104
+W 34.97 ▼ QUAKE raw=(-152.0, -44.0) hits=[] n=1049 rect=121,101,125,104
+W 35.00 ▼ QUAKE raw=(-152.0, -44.0) hits=[] n=1050 rect=121,101,125,104
+W 35.03 ▼ QUAKE raw=(-152.0, -44.0) hits=[] n=1051 rect=121,100,125,105
+W 35.07 ▼ QUAKE raw=(-149.0, -46.0) hits=[] n=1052 rect=123,101,124,104
+W 35.10 ▼ QUAKE raw=(-144.0, -49.0) hits=[] n=1053 rect=126,100,123,103
+W 35.13 ▼ QUAKE raw=(-135.0, -53.0) hits=[] n=1054 rect=130,102,122,103
+W 35.17 ▼ QUAKE raw=(-125.0, -58.0) hits=[] n=1055 rect=136,104,121,101
+W 35.20 ▼ QUAKE raw=(-113.0, -64.0) hits=[] n=1056 rect=143,105,119,100
+W 35.23 ▼ QUAKE raw=(-99.0, -71.0) hits=[] n=1057 rect=150,105,117,98
+W 35.27 ▼ QUAKE raw=(-84.0, -79.0) hits=[] n=1058 rect=159,105,115,97
+W 35.30 ▼ QUAKE raw=(-648.0, -397.0) hits=[] n=1059 rect=180,105,154,130
+W 35.33 ▼ QUAKE raw=(-780.0, -511.0) hits=[] n=1060 rect=180,105,154,130
+W 35.37 ▼ QUAKE raw=(-85.0, -143.0) hits=[] n=1061 rect=8,105,118,99
+W 35.40 ▼ QUAKE raw=(-87.0, -136.0) hits=[] n=1062 rect=173,105,118,99
+W 35.43 ▼ QUAKE raw=(-88.0, -130.0) hits=[] n=1063 rect=172,105,118,99
+W 35.47 ▼ QUAKE raw=(-898.0, -584.0) hits=[] n=1064 rect=180,105,154,130
+W 35.50 ▼ QUAKE raw=(-1064.0, -656.0) hits=[] n=1065 rect=180,105,154,130
+W 35.53 ▼ QUAKE raw=(-1155.0, -691.0) hits=[] n=1066 rect=180,105,154,130
+W 35.57 ▼ QUAKE raw=(-192.0, -167.0) hits=[] n=1067 rect=8,89,138,116
+W 35.60 ▼ QUAKE raw=(-188.0, -164.0) hits=[] n=1068 rect=8,89,138,116
+W 35.63 ▼ QUAKE raw=(-181.0, -161.0) hits=[] n=1069 rect=8,87,138,115
+W 35.67 ▼ QUAKE raw=(-175.0, -159.0) hits=[] n=1070 rect=8,89,137,115
+W 41.23 ! BATTERING RAM raw=(666.0, 265.0) hits=[] n=1237 rect=665,190,330,130
+W 41.27 ! BATTERING RAM raw=(658.0, 256.0) hits=[] n=1238 rect=657,190,330,130
+W 41.30 ! BATTERING RAM raw=(651.0, 249.0) hits=[] n=1239 rect=651,190,330,129
+W 41.33 ! BATTERING RAM raw=(647.0, 244.0) hits=[] n=1240 rect=647,190,330,130
+W 41.37 ! BATTERING RAM raw=(646.0, 241.0) hits=[] n=1241 rect=645,190,330,130
+W 41.40 ! BATTERING RAM raw=(644.0, 240.0) hits=[] n=1242 rect=643,190,330,130
+W 41.43 ! BATTERING RAM raw=(641.0, 238.0) hits=[] n=1243 rect=640,190,330,130
+W 41.47 ! BATTERING RAM raw=(637.0, 237.0) hits=[] n=1244 rect=636,196,330,130
+W 41.50 ! BATTERING RAM raw=(632.0, 237.0) hits=[] n=1245 rect=631,195,330,129
+W 41.53 ! BATTERING RAM raw=(626.0, 236.0) hits=[] n=1246 rect=626,194,330,129
+W 41.57 ! BATTERING RAM raw=(620.0, 235.0) hits=[] n=1247 rect=619,194,330,129
+W 41.60 ! BATTERING RAM raw=(613.0, 235.0) hits=[] n=1248 rect=612,193,330,130
+W 41.63 ! BATTERING RAM raw=(606.0, 235.0) hits=[] n=1249 rect=605,193,330,129
+W 41.67 ! BATTERING RAM raw=(598.0, 234.0) hits=[] n=1250 rect=609,192,330,129
+W 41.70 ! BATTERING RAM raw=(590.0, 234.0) hits=[] n=1251 rect=607,192,330,130
+W 41.73 ! BATTERING RAM raw=(581.0, 234.0) hits=[] n=1252 rect=606,192,330,129
+W 41.77 ! BATTERING RAM raw=(572.0, 234.0) hits=[] n=1253 rect=605,192,330,130
+W 41.80 ! BATTERING RAM raw=(563.0, 234.0) hits=[] n=1254 rect=603,192,330,129
+W 41.83 ! BATTERING RAM raw=(554.0, 234.0) hits=[] n=1255 rect=602,192,330,130
+W 41.87 ! BATTERING RAM raw=(545.0, 233.0) hits=[] n=1256 rect=601,192,330,129
+W 41.90 ! BATTERING RAM raw=(535.0, 233.0) hits=[] n=1257 rect=600,192,330,129
+W 41.93 ! BATTERING RAM raw=(525.0, 233.0) hits=[] n=1258 rect=598,191,330,130
+W 41.97 ! BATTERING RAM raw=(515.0, 233.0) hits=[] n=1259 rect=597,191,330,130
+W 42.00 ! BATTERING RAM raw=(505.0, 233.0) hits=[] n=1260 rect=596,191,330,129
+W 42.03 ! BATTERING RAM raw=(495.0, 233.0) hits=[] n=1261 rect=595,191,330,130
+W 42.07 ! BATTERING RAM raw=(485.0, 233.0) hits=[] n=1262 rect=594,191,330,130
+W 42.10 ! BATTERING RAM raw=(474.0, 233.0) hits=[] n=1263 rect=594,191,330,130
+W 42.13 ! BATTERING RAM raw=(464.0, 233.0) hits=[] n=1264 rect=593,191,330,130
+W 42.17 ! BATTERING RAM raw=(453.0, 233.0) hits=[] n=1265 rect=592,191,330,130
+W 42.20 ! BATTERING RAM raw=(442.0, 233.0) hits=[] n=1266 rect=451,78,330,130
+W 42.23 ! BATTERING RAM raw=(432.0, 233.0) hits=[] n=1267 rect=451,78,330,130
+W 47.30 ▼ QUAKE raw=(-21.0, -136.0) hits=[] n=1419 rect=180,116,118,99
+W 47.33 ▼ QUAKE raw=(-10.0, -134.0) hits=[] n=1420 rect=180,117,118,99
+W 47.37 ▼ QUAKE raw=(-1.0, -132.0) hits=[] n=1421 rect=180,117,118,99
+W 47.40 ▼ QUAKE raw=(8.0, -130.0) hits=[] n=1422 rect=180,117,118,99
+W 47.43 ▼ QUAKE raw=(15.0, -129.0) hits=[] n=1423 rect=180,124,118,99
+W 47.47 ▼ QUAKE raw=(22.0, -128.0) hits=[] n=1424 rect=180,124,117,98
+W 47.50 ▼ QUAKE raw=(28.0, -127.0) hits=[] n=1425 rect=180,125,117,98
+W 47.53 ▼ QUAKE raw=(35.0, -127.0) hits=[] n=1426 rect=175,126,117,98
+W 47.57 ▼ QUAKE raw=(42.0, -126.0) hits=[] n=1427 rect=180,127,117,98
+W 47.60 ▼ QUAKE raw=(48.0, -125.0) hits=[] n=1428 rect=180,127,116,98
+W 47.63 ▼ QUAKE raw=(55.0, -124.0) hits=[] n=1429 rect=12,92,116,98
+W 47.67 ▼ QUAKE raw=(62.0, -124.0) hits=[] n=1430 rect=18,92,116,97
+W 47.70 ▼ QUAKE raw=(68.0, -123.0) hits=[] n=1431 rect=24,91,116,97
+W 47.73 ▼ QUAKE raw=(75.0, -123.0) hits=[] n=1432 rect=30,92,116,97
+W 47.77 ▼ QUAKE raw=(81.0, -122.0) hits=[] n=1433 rect=35,92,116,97
+W 47.80 ▼ QUAKE raw=(89.0, -121.0) hits=[] n=1434 rect=42,92,115,97
+W 47.83 ▼ QUAKE raw=(96.0, -119.0) hits=[] n=1435 rect=49,91,115,96
+W 47.87 ▼ QUAKE raw=(104.0, -118.0) hits=[] n=1436 rect=55,92,115,96
+W 47.90 ▼ QUAKE raw=(111.0, -117.0) hits=[] n=1437 rect=67,91,114,96
+W 47.93 ▼ QUAKE raw=(118.0, -116.0) hits=[] n=1438 rect=68,91,114,96
+W 47.97 ▼ QUAKE raw=(125.0, -115.0) hits=[] n=1439 rect=67,92,114,95
+W 48.00 ▼ QUAKE raw=(133.0, -114.0) hits=[] n=1440 rect=68,92,113,95
+W 48.03 ▼ QUAKE raw=(142.0, -116.0) hits=[] n=1441 rect=90,105,113,94
+W 48.07 ▼ QUAKE raw=(152.0, -118.0) hits=[] n=1442 rect=99,105,112,94
+W 48.10 ▼ QUAKE raw=(163.0, -121.0) hits=[] n=1443 rect=109,105,110,93
+W 48.13 ▼ QUAKE raw=(174.0, -125.0) hits=[] n=1444 rect=119,104,109,91
+W 48.17 ▼ QUAKE raw=(186.0, -130.0) hits=[] n=1445 rect=131,100,107,90
+W 48.20 ▼ QUAKE raw=(199.0, -136.0) hits=[] n=1446 rect=199,105,106,89
+W 48.23 ▼ QUAKE raw=(212.0, -142.0) hits=[] n=1447 rect=212,102,104,87
+W 48.27 ▼ QUAKE raw=(226.0, -149.0) hits=[] n=1448 rect=226,105,102,85
+W 48.30 ▼ QUAKE raw=(240.0, -155.0) hits=[] n=1449 rect=240,105,100,84
+W 48.33 ▼ QUAKE raw=(253.0, -161.0) hits=[] n=1450 rect=252,104,100,83
+W 48.37 ▼ QUAKE raw=(265.0, -167.0) hits=[] n=1451 rect=264,105,100,83
+W 48.40 ▼ QUAKE raw=(276.0, -172.0) hits=[] n=1452 rect=276,105,100,84
+W 53.97 ! BATTERING RAM raw=(305.0, 288.0) hits=[] n=1619 rect=305,124,330,130
+W 54.00 ! BATTERING RAM raw=(285.0, 318.0) hits=[] n=1620 rect=284,129,330,130
+W 54.03 ! BATTERING RAM raw=(263.0, 349.0) hits=[] n=1621 rect=263,133,330,130
+W 54.07 ! BATTERING RAM raw=(240.0, 380.0) hits=[] n=1622 rect=239,136,330,130
+W 54.10 ! BATTERING RAM raw=(220.0, 406.0) hits=[] n=1623 rect=219,341,330,130
+W 54.13 ! BATTERING RAM raw=(203.0, 428.0) hits=[] n=1624 rect=203,341,330,130
+W 54.17 ! BATTERING RAM raw=(191.0, 444.0) hits=[] n=1625 rect=206,341,330,130
+W 54.20 ! BATTERING RAM raw=(182.0, 456.0) hits=[] n=1626 rect=180,190,330,130
+W 54.23 ! BATTERING RAM raw=(177.0, 463.0) hits=[] n=1627 rect=177,190,330,130
+W 54.27 ! BATTERING RAM raw=(176.0, 465.0) hits=[] n=1628 rect=175,190,330,130
+W 54.30 ! BATTERING RAM raw=(178.0, 463.0) hits=[] n=1629 rect=177,190,330,130
+W 54.33 ! BATTERING RAM raw=(183.0, 457.0) hits=[] n=1630 rect=183,190,330,130
+W 54.37 ! BATTERING RAM raw=(191.0, 447.0) hits=[] n=1631 rect=191,190,330,130
+W 54.40 ! BATTERING RAM raw=(202.0, 433.0) hits=[] n=1632 rect=202,341,330,130
+W 54.43 ! BATTERING RAM raw=(211.0, 423.0) hits=[] n=1633 rect=210,346,330,130
+W 54.47 ! BATTERING RAM raw=(218.0, 414.0) hits=[] n=1634 rect=217,342,330,130
+W 54.50 ! BATTERING RAM raw=(223.0, 407.0) hits=[] n=1635 rect=223,341,330,130
+W 54.53 ! BATTERING RAM raw=(228.0, 401.0) hits=[] n=1636 rect=227,341,330,130
+W 54.57 ! BATTERING RAM raw=(232.0, 397.0) hits=[] n=1637 rect=231,341,330,130
+W 54.60 ! BATTERING RAM raw=(235.0, 393.0) hits=[] n=1638 rect=234,343,330,130
+W 54.63 ! BATTERING RAM raw=(237.0, 390.0) hits=[] n=1639 rect=237,341,330,130
+W 54.67 ! BATTERING RAM raw=(239.0, 388.0) hits=[] n=1640 rect=239,341,330,130
+W 54.70 ! BATTERING RAM raw=(241.0, 386.0) hits=[] n=1641 rect=240,341,330,129
+W 54.73 ! BATTERING RAM raw=(242.0, 384.0) hits=[] n=1642 rect=241,341,330,130
+W 54.77 ! BATTERING RAM raw=(243.0, 383.0) hits=[] n=1643 rect=243,333,330,130
+W 54.80 ! BATTERING RAM raw=(244.0, 382.0) hits=[] n=1644 rect=243,332,330,130
+W 54.83 ! BATTERING RAM raw=(245.0, 381.0) hits=[] n=1645 rect=244,332,330,130
+W 54.87 ! BATTERING RAM raw=(245.0, 380.0) hits=[] n=1646 rect=245,331,330,130
+W 54.90 ! BATTERING RAM raw=(246.0, 380.0) hits=[] n=1647 rect=245,330,330,130
+W 54.93 ! BATTERING RAM raw=(246.0, 379.0) hits=[] n=1648 rect=246,330,330,129
+W 54.97 ! BATTERING RAM raw=(246.0, 379.0) hits=[] n=1649 rect=246,329,330,130
+W 60.03 ▼ QUAKE raw=(431.0, -204.0) hits=[] n=1801 rect=448,23,100,84
+W 60.07 ▼ QUAKE raw=(431.0, -203.0) hits=[] n=1802 rect=448,25,100,84
+W 60.10 ▼ QUAKE raw=(434.0, -202.0) hits=[] n=1803 rect=450,26,100,83
+W 60.13 ▼ QUAKE raw=(438.0, -202.0) hits=[] n=1804 rect=451,26,100,84
+W 60.17 ▼ QUAKE raw=(445.0, -202.0) hits=[] n=1805 rect=451,25,100,84
+W 60.20 ▼ QUAKE raw=(453.0, -203.0) hits=[] n=1806 rect=453,8,100,84
+W 60.23 ▼ QUAKE raw=(463.0, -203.0) hits=[] n=1807 rect=462,8,100,84
+W 60.27 ▼ QUAKE raw=(474.0, -204.0) hits=[] n=1808 rect=474,8,100,83
+W 60.30 ▼ QUAKE raw=(487.0, -205.0) hits=[] n=1809 rect=487,8,100,84
+W 60.33 ▼ QUAKE raw=(501.0, -206.0) hits=[] n=1810 rect=501,8,100,84
+W 60.37 ▼ QUAKE raw=(517.0, -207.0) hits=[] n=1811 rect=516,8,100,84
+W 60.40 ▼ QUAKE raw=(533.0, -207.0) hits=[] n=1812 rect=533,8,100,83
+W 60.43 ▼ QUAKE raw=(549.0, -208.0) hits=[] n=1813 rect=549,8,100,83
+W 60.47 ▼ QUAKE raw=(564.0, -208.0) hits=[] n=1814 rect=564,8,100,84
+W 60.50 ▼ QUAKE raw=(579.0, -209.0) hits=[] n=1815 rect=578,7,100,84
+W 60.53 ▼ QUAKE raw=(592.0, -209.0) hits=[] n=1816 rect=592,8,100,84
+W 60.57 ▼ QUAKE raw=(606.0, -209.0) hits=[] n=1817 rect=605,8,100,84
+W 60.60 ▼ QUAKE raw=(619.0, -209.0) hits=[] n=1818 rect=618,8,100,83
+W 60.63 ▼ QUAKE raw=(631.0, -209.0) hits=[] n=1819 rect=631,8,100,84
+W 60.67 ▼ QUAKE raw=(644.0, -209.0) hits=[] n=1820 rect=643,8,100,83
+W 60.70 ▼ QUAKE raw=(656.0, -209.0) hits=[] n=1821 rect=656,8,100,83
+W 60.73 ▼ QUAKE raw=(668.0, -209.0) hits=[] n=1822 rect=668,8,100,84
+W 60.77 ▼ QUAKE raw=(680.0, -208.0) hits=[] n=1823 rect=680,7,100,84
+W 60.80 ▼ QUAKE raw=(692.0, -208.0) hits=[] n=1824 rect=692,8,100,83
+W 60.83 ▼ QUAKE raw=(704.0, -208.0) hits=[] n=1825 rect=704,8,100,84
+W 60.87 ▼ QUAKE raw=(716.0, -207.0) hits=[] n=1826 rect=716,8,100,84
+W 60.90 ▼ QUAKE raw=(728.0, -206.0) hits=[] n=1827 rect=728,8,100,83
+W 60.93 ▼ QUAKE raw=(740.0, -206.0) hits=[] n=1828 rect=740,8,100,83
+W 60.97 ▼ QUAKE raw=(752.0, -205.0) hits=[] n=1829 rect=752,8,100,83
+W 61.00 ▼ QUAKE raw=(764.0, -204.0) hits=[] n=1830 rect=764,8,100,84
+W 61.03 ▼ QUAKE raw=(776.0, -203.0) hits=[] n=1831 rect=776,8,100,84
+W 61.07 ▼ QUAKE raw=(788.0, -201.0) hits=[] n=1832 rect=788,8,100,84
+W 61.10 ▼ QUAKE raw=(800.0, -200.0) hits=[] n=1833 rect=800,7,100,84
+W 61.13 ▼ QUAKE raw=(813.0, -199.0) hits=[] n=1834 rect=812,8,100,84
+W 66.70 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2001 rect=505,47,279,109
+W 66.73 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2002 rect=506,47,279,109
+W 66.77 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2003 rect=506,47,279,109
+W 66.80 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2004 rect=506,47,279,109
+W 66.83 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2005 rect=506,47,279,109
+W 66.87 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2006 rect=506,47,279,109
+W 66.90 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2007 rect=506,47,279,109
+W 66.93 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2008 rect=506,47,279,109
+W 66.97 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2009 rect=506,47,279,109
+W 67.00 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2010 rect=506,47,279,109
+W 67.03 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2011 rect=506,47,279,109
+W 67.07 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2012 rect=506,47,279,109
+W 67.10 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2013 rect=506,47,279,109
+W 67.13 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2014 rect=506,47,279,109
+W 67.17 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2015 rect=506,47,279,109
+W 67.20 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2016 rect=506,47,279,109
+W 67.23 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2017 rect=506,47,279,109
+W 67.27 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2018 rect=506,47,279,109
+W 67.30 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2019 rect=506,47,279,109
+W 67.33 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2020 rect=506,47,279,109
+W 67.37 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2021 rect=506,47,279,109
+W 67.40 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2022 rect=506,47,279,109
+W 67.43 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2023 rect=506,47,279,109
+W 67.47 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2024 rect=506,47,279,109
+W 67.50 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2025 rect=506,47,279,109
+W 67.53 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2026 rect=506,47,279,109
+W 67.57 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2027 rect=506,47,279,109
+W 67.60 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2028 rect=506,47,279,109
+W 67.63 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2029 rect=506,47,278,109
+W 67.67 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2030 rect=506,47,278,109
+W 67.70 ! BATTERING RAM raw=(506.0, 74.0) hits=[] n=2031 rect=506,47,278,109
+W 72.77 ▼ QUAKE raw=(714.0, -77.0) hits=[] n=2183 rect=788,19,116,97
+W 72.80 ▼ QUAKE raw=(723.0, -71.0) hits=[] n=2184 rect=797,26,117,98
+W 72.83 ▼ QUAKE raw=(736.0, -65.0) hits=[] n=2185 rect=808,34,119,100
+W 72.87 ▼ QUAKE raw=(751.0, -58.0) hits=[] n=2186 rect=823,42,121,101
+W 72.90 ▼ QUAKE raw=(770.0, -51.0) hits=[] n=2187 rect=840,50,123,103
+W 72.93 ▼ QUAKE raw=(791.0, -44.0) hits=[] n=2188 rect=859,54,125,105
+W 72.97 ▼ QUAKE raw=(810.0, -40.0) hits=[] n=2189 rect=877,64,127,107
+W 73.00 ▼ QUAKE raw=(832.0, -29.0) hits=[] n=2190 rect=897,76,129,108
+W 73.03 ▼ QUAKE raw=(852.0, -19.0) hits=[] n=2191 rect=915,87,131,110
+W 73.07 ▼ QUAKE raw=(869.0, -13.0) hits=[] n=2192 rect=931,92,133,112
+W 73.10 ▼ QUAKE raw=(887.0, -6.0) hits=[] n=2193 rect=947,102,135,114
+W 73.13 ▼ QUAKE raw=(906.0, 3.0) hits=[] n=2194 rect=1020,8,138,116
+W 73.17 ▼ QUAKE raw=(921.0, 11.0) hits=[] n=2195 rect=977,121,140,117
+W 73.20 ▼ QUAKE raw=(933.0, 16.0) hits=[] n=2196 rect=988,127,141,118
+W 73.23 ▼ QUAKE raw=(941.0, 20.0) hits=[] n=2197 rect=996,132,142,119
+W 73.27 ▼ QUAKE raw=(947.0, 23.0) hits=[] n=2198 rect=1001,134,143,120
+W 73.30 ▼ QUAKE raw=(950.0, 25.0) hits=[] n=2199 rect=1004,137,143,120
+W 73.33 ▼ QUAKE raw=(951.0, 26.0) hits=[] n=2200 rect=1004,137,144,120
+W 73.37 ▼ QUAKE raw=(949.0, 25.0) hits=[] n=2201 rect=784,24,143,120
+W 73.40 ▼ QUAKE raw=(945.0, 23.0) hits=[] n=2202 rect=780,23,143,120
+W 73.43 ▼ QUAKE raw=(938.0, 21.0) hits=[] n=2203 rect=774,20,142,119
+W 73.47 ▼ QUAKE raw=(929.0, 17.0) hits=[] n=2204 rect=767,17,141,118
+W 73.50 ▼ QUAKE raw=(925.0, 16.0) hits=[] n=2205 rect=763,16,141,118
+W 73.53 ▼ QUAKE raw=(924.0, 17.0) hits=[] n=2206 rect=762,17,141,119
+W 73.57 ▼ QUAKE raw=(926.0, 21.0) hits=[] n=2207 rect=763,20,142,119
+W 73.60 ▼ QUAKE raw=(931.0, 26.0) hits=[] n=2208 rect=766,26,144,121
+W 73.63 ▼ QUAKE raw=(939.0, 33.0) hits=[] n=2209 rect=772,33,146,122
+W 73.67 ▼ QUAKE raw=(950.0, 42.0) hits=[] n=2210 rect=779,42,148,124
+W 73.70 ▼ QUAKE raw=(964.0, 53.0) hits=[] n=2211 rect=963,17,151,127
+W 73.73 ▼ QUAKE raw=(981.0, 66.0) hits=[] n=2212 rect=980,28,154,130
+W 73.77 ▼ QUAKE raw=(1002.0, 83.0) hits=[] n=2213 rect=1002,45,154,130
+W 73.80 ▼ QUAKE raw=(1028.0, 103.0) hits=[] n=2214 rect=1005,64,154,130
+W 73.83 ▼ QUAKE raw=(1053.0, 123.0) hits=[] n=2215 rect=1005,84,154,129
+W 73.87 ▼ QUAKE raw=(1077.0, 143.0) hits=[] n=2216 rect=1005,84,154,130
+RAM frames=390 bad=0
