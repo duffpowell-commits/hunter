@@ -5786,7 +5786,8 @@ func test_hero_starts_on_his_feet() -> void:
 ## Torque, Dec 24: "damage from empty air". After the hook throws him back, the next punches went where he had been
 ## (0.81 m off Rook on film, and the damage counted). Six quick strikes, the way a player taps them, at a boss
 ## smaller, as big and bigger than Cain (Rook): on the frame a hit counts while he's off his feet, or still getting up,
-## the fist is on his body as drawn. (0.85 to 1.11 m off without the low strikes. 0.35 from the middle of him is his front.)
+## the fist is on his body as drawn. (0.85 to 1.11 m off without the low strikes. 0.35 from the middle of him is his
+## front, more on a bigger man.)
 func test_a_punch_after_the_hook_finds_him() -> void:
 	for size: float in [0.85, 1.0, 1.28]:
 		var a := Arena.new()
@@ -5825,7 +5826,7 @@ func test_a_punch_after_the_hook_finds_him() -> void:
 			thrown += 1 if lying else 0
 			check(a.hits_landed == hits + 1 and a.dummy_hp < hp, "size %.2f: the %s counts" % [size, id])
 			if lying:
-				check(near < 0.35, "size %.2f: the fist is on him when the %s counts (%.2f m from his body, head at %.2f m)" % [size, id, near, drawn[[a.dummy, "Head"]].y - a.dummy.global_position.y])
+				check(near < 0.35 * maxf(1.0, size), "size %.2f: the fist is on him when the %s counts (%.2f m from his body, head at %.2f m)" % [size, id, near, drawn[[a.dummy, "Head"]].y - a.dummy.global_position.y])
 		check(thrown >= 2, "size %.2f: some of them met him off his feet (%d)" % [size, thrown])
 		a.queue_free()
 		await process_frame
