@@ -7,7 +7,10 @@ extends Node
 ## The two of a sort take turns.
 ##
 ## Looks only: the arena books the finisher's rewards before this starts, so a skipped scene, a pause or a closed
-## tab costs nothing. Both bodies play a matched pair of clips (tools/bake_cain_kills.gd, library `kills/`) on one
+## tab costs nothing. The arena is switched off while it plays, like under the pause menu, so no clock, queued strike
+## or slot effect moves on, and only the drawn models go on stage: the bodies the rules know (and the save writes
+## down) stay where they are. (GPT's review of caed868: it moved Cain for real, and watching cost game time.)
+## Both bodies play a matched pair of clips (tools/bake_cain_kills.gd, library `kills/`) on one
 ## stage, off this node's own clock. A tap skips it. Bodies of other sizes are handled by _hold().
 ##   var k := KillScene.play(arena, "CLEAN"); await k.over
 
@@ -78,6 +81,10 @@ var _grip: Grip
 var _boss_at := Vector3.ZERO           # where his model sits on his feet
 var _ui: CanvasLayer
 var _hid := []
+var _hero_was := []                    # where his model sits on the body the rules move
+var _lamp_was := Vector3.ZERO
+var _mode_was := Node.PROCESS_MODE_INHERIT
+var _trauma := 0.0                     # the scene's own shake: the game's camera is switched off with the arena
 var _elbow := Vector3.ZERO
 var _wrist := Vector3.ZERO             # his right palm, on his skeleton, as drawn
 var _things: Array[AABB] = []          # everything in the room that could stand in front of the camera
@@ -104,13 +111,24 @@ static func play(arena_: Node3D, method_: String, kind_ := "") -> Node:
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_hero = arena.hero
 	_boss = arena.dummy
 	_size = _boss.model.scale.y
-	_boss_at = _boss.model.position
-	_set_stage()
+	_hero_was = [_hero.model.position, _hero.model.rotation.y]
+	for n: Node3D in _bystanders():
+		n.visible = false
+		_hid.append(n)
+	_set_stage()                             # asks the room's solids, so before the arena goes off
+	_mode_was = arena.process_mode
+	arena.process_mode = Node.PROCESS_MODE_DISABLED
 	_seat(_hero, _stage)
 	_seat(_boss, _stage * Transform3D(Basis(Vector3.UP, PI if kind in FACING else 0.0), BOSS_AT[kind]))
+	_boss_at = _boss.model.position
+	var lamp: Node3D = _hero.get_node_or_null("HeroLight")
+	if lamp != null:                         # his own light goes on stage with him
+		_lamp_was = lamp.position
+		lamp.global_position += _hero.model.global_position - _hero.global_position
 	_boss.skeleton.skeleton_updated.connect(_see_boss)
 	_hero.skeleton.skeleton_updated.connect(_see_hand)
 	_grip = Grip.new()
@@ -118,26 +136,23 @@ func _ready() -> void:
 	_hero.skeleton.add_child(_grip)          # last in line, so after the painted body
 	if arena.get("hero_body") != null:
 		arena.hero_body.clip_hands = true
-	for n: Node3D in _bystanders():
-		n.visible = false
-		_hid.append(n)
 	_labels(false)
 	cam = Camera3D.new()
 	cam.fov = FOV
 	add_child(cam)
 	cam.make_current()
+	_fox_waits(true)
 	if method == "BRUTAL":
 		blood = Blood.new()
+		blood.process_mode = Node.PROCESS_MODE_ALWAYS
 		arena.add_child(blood)
 	_curtain()
 	_pose(0.0)
 	_frame(0.0)
 
 
-## Out of the game's hands: no tree, no solvers, no physics. This node moves the clip.
+## The drawn half of him goes on stage: no tree, no solvers. This node moves the clip.
 func _seat(c: CharacterBody3D, at: Transform3D) -> void:
-	c.set_physics_process(false)
-	c.velocity = Vector3.ZERO
 	if c.ragdoll != null:
 		c.ragdoll.physical_bones_stop_simulation()
 		c.ragdoll.active = false
@@ -145,9 +160,8 @@ func _seat(c: CharacterBody3D, at: Transform3D) -> void:
 		if m != null:
 			m.active = false
 	c.tree.active = false
-	c.global_position = at.origin
-	c.heading = at.basis.get_euler().y
-	c.model.rotation.y = c.heading
+	c.model.global_position = at.origin + (c.model.global_position - c.global_position)
+	c.model.rotation.y = at.basis.get_euler().y
 	if not c.anim.has_animation_library("kills"):
 		c.anim.add_animation_library("kills", load(LIB))
 	c.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -161,12 +175,17 @@ func _process(dt: float) -> void:
 	_real += dt
 	var slow: Array = SLOW[kind]
 	t += dt * (float(slow[2]) if t >= slow[0] and t < slow[0] + slow[1] else 1.0)
-	_pose(minf(t, LENGTH[kind]))
 	for i in range(beats_hit, BEATS[kind].size()):
 		var b: Array = BEATS[kind][i]
 		if t >= b[0]:
 			beats_hit += 1
+			_pose(b[0])                    # the pose of the blow itself, however late the frame: blood lands where it should
 			_beat(b)
+	_pose(minf(t, LENGTH[kind]))
+	_trauma = maxf(0.0, _trauma - dt * 1.6)
+	var room := arena.get_node_or_null("PaintedRoom")
+	if room != null and room.has_method("see"):
+		room.see([_hero.model, _boss.model])      # painted walls open in front of them, not of where they stood
 	_frame(dt)
 	if t >= LENGTH[kind]:
 		finish()
@@ -183,12 +202,13 @@ func finish() -> void:
 	done = true
 	if blood != null:                      # skipped or not, he lies in it
 		for i in range(beats_hit, BEATS[kind].size()):
+			_pose(BEATS[kind][i][0])
 			_bleed(BEATS[kind][i][0], false)
 		blood.settle()
+		blood.process_mode = Node.PROCESS_MODE_INHERIT
 		Blood.wash(_hero)
 	if _heart != null:
 		_heart.queue_free()
-	beats_hit = BEATS[kind].size()
 	_pose(LENGTH[kind])
 	_boss.skeleton.skeleton_updated.disconnect(_see_boss)
 	_hero.skeleton.skeleton_updated.disconnect(_see_hand)
@@ -201,13 +221,20 @@ func finish() -> void:
 	for m in [_hero.foot_ik, _hero.twist, _hero.pose_blend, _hero.low_reach, _hero.look]:
 		if m != null:
 			m.active = true
+	_hero.model.position = _hero_was[0]      # behind the cut back to the game's camera
+	_hero.model.rotation.y = _hero_was[1]
+	var lamp: Node3D = _hero.get_node_or_null("HeroLight")
+	if lamp != null:
+		lamp.position = _lamp_was
+	_boss.set_physics_process(false)         # he lies where he was put
 	_hero.pose_blend.reset()
 	_hero.tree.active = true
-	_hero.set_physics_process(true)
 	for n in _hid:
 		if is_instance_valid(n):
 			n.visible = true
 	_labels(true)
+	_fox_waits(false)
+	arena.process_mode = _mode_was
 	arena.rig.cam.make_current()
 	arena.rig.snap()
 	over.emit()
@@ -246,6 +273,8 @@ func _hold(at: float) -> void:
 			on = {"l": ["Head", arm], "r": ["Head", arm]}
 			if at > LIMP + 0.35:
 				on = {"r": ["spine_03", down_with]}
+			# A bigger man kneels lower, or Cain's behind a wall of jacket and can't reach his mouth.
+			shift.y = -0.9 * (_size - 1.0) * (1.0 - smoothstep(LIMP + 0.3, LAID, at))
 		"slam":
 			var up := smoothstep(GRAB, HELD, at) * (1.0 - smoothstep(SLAM - 0.1, SLAM, at))
 			var down := smoothstep(SLAM - 0.24, SLAM, at)
@@ -274,7 +303,7 @@ func _set_grip(on: Dictionary, shift: Vector3) -> void:
 ## Where the clip alone puts a bone, on a man of normal size: before any modifier, before any scale.
 func _clip(c: CharacterBody3D, bone: String) -> Vector3:
 	var sk: Skeleton3D = c.skeleton
-	var foot: Vector3 = c.global_position + c.model.position
+	var foot: Vector3 = c.model.global_position
 	return foot + (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin - foot) / c.model.scale.y
 
 
@@ -321,7 +350,18 @@ func _floor_free(at: Transform3D) -> bool:
 	q.shape = box
 	q.transform = at * Transform3D(Basis(), Vector3(0, 0.75, float(ROOM[kind]) / 2.0 - 0.1))
 	q.collision_mask = 1
+	q.exclude = _people()
 	return arena.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Whoever is on stage or hidden for it. None of them is in the way. (Cain's own capsule used to be, always: no spot
+## on open floor ever passed, and the kill went somewhere else.)
+func _people() -> Array[RID]:
+	var out: Array[RID] = [_hero.get_rid(), _boss.get_rid()]
+	for n in _hid:
+		if n is CollisionObject3D:
+			out.append(n.get_rid())
+	return out
 
 
 ## The first camera with nothing between it and either of them. Even = as listed, odd = its mirror image.
@@ -355,8 +395,19 @@ func _hidden(from: Vector3, to: Vector3) -> bool:
 
 
 func _cam_spot(i: int) -> Vector3:
-	var c: Vector3 = CAMS[kind][i / 2]
+	var c: Vector3 = CAMS[kind][i / 2] * (1.0 + 0.6 * maxf(0.0, _size - 1.0))      # a step back for a bigger man
 	return c * Vector3(-1, 1, 1) if i % 2 == 1 else c
+
+
+## The fox stands and looks round while his legs are switched off with the arena, instead of freezing mid-step.
+func _fox_waits(on: bool) -> void:
+	var fox: Variant = arena.get("fox")
+	if fox == null or not is_instance_valid(fox) or fox.get("anim") == null:
+		return
+	if on:
+		fox.anim.speed_scale = 1.0
+		fox._play("Survey")
+	fox.anim.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
 
 
 ## Nobody else is in the picture. The fox may stay.
@@ -387,8 +438,7 @@ func _frame(dt: float) -> void:
 	else:
 		look += Vector3(0, -0.2, 0.25) * smoothstep(BLOW[kind] + 0.3, BLOW[kind] + 1.1, t)
 	var eye := _eye(_cam_at, look, t)
-	var rig: Node3D = arena.rig
-	var s: float = rig.trauma * rig.trauma * 0.22
+	var s: float = _trauma * _trauma * 0.22
 	cam.global_position = _stage * eye + Vector3(sin(_real * 71.0), sin(_real * 83.0 + 1.0), 0) * s
 	cam.look_at(_stage * look, Vector3.UP)
 	cam.rotate_object_local(Vector3.BACK, sin(_real * 67.0) * s * 0.15)
@@ -407,7 +457,7 @@ func _eye(from: Vector3, look: Vector3, at: float) -> Vector3:
 func _beat(b: Array) -> void:
 	var feel: Node = get_node("/root/Feel")
 	get_node("/root/Audio").sfx("hit_heavy" if b[1] >= 0.5 else "hit", 1.5 if method == "CLEAN" and b[1] >= 0.5 else 0.7 if b[0] == RIP or b[0] == CRUSH else 0.85)
-	arena.rig.add_trauma((0.2 + b[1] * 0.45) * feel.shake_scale)
+	_trauma = clampf(_trauma + (0.2 + b[1] * 0.45) * feel.shake_scale, 0.0, 1.0)
 	feel.buzz(int((18 + 30 * b[1]) * feel.buzz_scale))
 	if blood != null:
 		_bleed(b[0], true)
@@ -521,6 +571,7 @@ func _show_heart() -> void:
 func _embers(at: Vector3) -> void:
 	for slow in [false, true]:
 		var p: CPUParticles3D = get_node("/root/Feel").burst(at, 1.0, arena)
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
 		p.scale_amount_min = 0.12              # the camera is close: hand-sized sparks would be the size of his head
 		p.scale_amount_max = 0.42
 		if slow:

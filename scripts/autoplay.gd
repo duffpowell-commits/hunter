@@ -11,6 +11,7 @@ extends Node
 var shots := ""
 var clip := ""                          # --clip=DIR: save a gameplay clip's frames there
 const KillBlood = preload("res://scripts/blood.gd")
+const KillScene = preload("res://scripts/kill_scene.gd")
 const EndingRules = preload("res://scripts/ending_rules.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const UI_ = preload("res://scripts/ui.gd")
@@ -2608,6 +2609,8 @@ func _realm_checks() -> void:
 		await _click_node(game.pick_btn)                 # FINISH
 		await _frames(8)
 		await _shot(id + "_finish")
+		if id == "quarry":
+			KillScene._last["CLEAN"] = 0             # the other clean one: Vesper got the first
 		await _click("CLEAN")
 		if id == "quarry":
 			await _watch_kill(game, "CLEAN")     # Rook is a quarter bigger than the clips were made for

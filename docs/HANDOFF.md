@@ -231,6 +231,10 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-28 Claude (GPT's review of caed868): a kill changes nothing but the picture. The arena is off while it plays and only
+  the models move; Cain's own capsule no longer blocks his stage; a skipped kill's blood lands where a watched one's does; on a
+  bigger boss `hush` kneels him lower and the camera steps back. Tests: `test_kill_scene_changes_nothing_but_the_picture`,
+  `test_kill_scene_finds_room`. Anything that must move during a kill needs PROCESS_MODE_ALWAYS.
 - 2026-12-24 Claude (Duff's note through Torque, Dec 23): Cain's four boss kills. Picking CLEAN or BRUTAL now plays one of its two, in turn (brutal ones bleed: `scripts/blood.gd`)
   (`scripts/kill_scene.gd`; clips `assets/anim/cain_kills.res`, baked by `tools/bake_cain_kills.gd`), then EAT. Looks only:
   the rewards are booked first, a tap or a pause ends it. It picks its own spot and camera from what's drawn in the room.

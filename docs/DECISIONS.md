@@ -13,7 +13,10 @@ His yes on the new film comes before any merge. Claude's calls, all easy to chan
    Blood is `scripts/blood.gd`: spray, a wound, a soak down his front, Cain's arm and coat, a pool that stays. Cain's own
    comes off when the scene ends. There's no setting to turn it off yet.
 2. *Every boss with a FINISH* gets the same four. Price has no FINISH (his end is COLLECT), so he has none.
-3. *Looks only.* Rewards are booked before it starts. A tap skips it, a pause or a call ends it, and a closed tab
+3. *Looks only, and since Dec 28 really so* (GPT's review of caed868 found two leaks). The arena is switched off while a
+   kill plays, like under PAUSE, and only the drawn models go on stage. Before, Cain's real body went with them (2.6 m in
+   the test, and the autosave kept it), and watching used up slot effects and cooldowns that skipping kept.
+   Rewards are booked before it starts. A tap skips it, a pause or a call ends it, and a closed tab
    loses nothing. The HUD steps aside and EAT waits for it (3.1 to 4.3 s).
 4. *Both bodies play one matched pair of clips* on a shared stage, off one clock, with the ragdoll and every solver
    off. The scene looks for clear floor and a camera nothing drawn stands in front of; a boxed-in kill plays from high up.

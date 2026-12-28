@@ -1194,9 +1194,12 @@ func test_kill_scene_hands_meet_him() -> void:
 			await process_frame
 			a.process_mode = Node.PROCESS_MODE_DISABLED
 			a.dummy.model.scale = Vector3.ONE * size
+			prof.reset()
 			a.debug_defeat()
 			var got: Dictionary = a.choose_finisher(method)
-			check(not got.is_empty() and prof.data.trophies.has("vesper") == (method == "CLEAN" or prof.data.trophies.has("vesper")), "paid out first")
+			var pay: Dictionary = a.rules.config.finishers[method.to_lower()] if a.rules.config.has("finishers") else got
+			check(prof.data.trophies.has("vesper") == (method == "CLEAN") and int(prof.data.parts) == int(pay.parts) and int(prof.data.corruption) == int(pay.corruption)
+				and int(prof.data.voice_levels.get("vesper", 0)) == (1 if method == "BRUTAL" else 0), "%s: paid out before it starts %s" % [kind, got])
 			# As drawn: read once every modifier has run, the painted body's own shape included.
 			var drawn := {}
 			for c: Character3D in [a.hero, a.dummy]:
@@ -1263,6 +1266,147 @@ func test_kill_scene_takes_turns() -> void:
 		check(got[0] != got[1] and got[1] != got[2] and got[2] != got[3] and got[0] in Kill.SORTS[method] and got[1] in Kill.SORTS[method], "%s takes turns %s" % [method, got])
 
 
+## Everything the rules own while a kill plays, as plain data: where everyone is, what's saved, every clock and what's
+## waiting to happen, and the profile. (GPT's review of caed868: watching and skipping left different fights behind.)
+func _fight_state(a: Node) -> Dictionary:
+	var out := {"hero": a.hero.global_position, "heading": a.hero.heading, "boss": a.dummy.global_position, "saved": var_to_str(a.save_state()),
+		"profile": var_to_str(root.get_node("Profile").data), "acting": var_to_str(a.hero._acting), "combat": {}}
+	for k in ["_dodge_cd", "_iframes", "_counter_lock", "_move_age", "_landed", "hp", "dummy_hp", "hits_landed", "_effect", "_effect_time", "_shield"]:
+		if k in a:
+			out[k] = a.get(k)
+	for k in ["_move", "_queued", "_lunge"]:
+		out[k] = var_to_str(a.get(k))
+	for k in ["combo", "cooldowns", "_combo_t", "_string_i", "_string_t", "_since_hit"]:
+		out.combat[k] = var_to_str(a.combat.get(k))
+	return out
+
+
+func _state_diff(one: Dictionary, two: Dictionary) -> String:
+	var out := []
+	for k in one:
+		if var_to_str(one[k]) != var_to_str(two[k]):
+			out.append("%s: %s -> %s" % [k, str(one[k]).left(90), str(two[k]).left(90)])
+	return "; ".join(out).replace("\n", " ")
+
+
+## A kill is a picture. Played to its last frame on its own clock or skipped early, for all four, with things going on:
+## a slot effect with two seconds left, a strike waiting, a special cooling down. The fight is the same before, during
+## and after, and so is the save; every blow is really played; and the blood ends up in the same place either way.
+func test_kill_scene_changes_nothing_but_the_picture() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	for kind: String in Kill.LENGTH:
+		var method: String = Kill.SORTS.find_key(Kill.SORTS.values().filter(func(two): return kind in two)[0])
+		var after := {}
+		var pools := {}
+		var ways := ["watched", "skipped"] if method == "CLEAN" else ["watched", "skipped", "skipped at the end"]
+		for how: String in ways:
+			var what := "%s, %s" % [kind, how]
+			var prof := _fresh_profile("test_kill_same_profile")
+			var a: Node = preload("res://scripts/casino_arena.gd").new()
+			root.add_child(a)
+			await process_frame
+			_hurry(true)
+			a.enemy_attack_every = 999.0
+			await _ticks(10)
+			a.debug_defeat()
+			await _ticks(8)
+			a.hero.global_position = a.dummy.global_position + Vector3(2.4, 0.0, 1.0)      # not where the boss fell
+			await _ticks(8)
+			var parts := int(prof.data.parts)
+			var got: Dictionary = a.choose_finisher(method)
+			check(not got.is_empty() and int(prof.data.parts) == parts + int(got.parts) and prof.data.trophies.has("gus") == (method == "CLEAN"), what + ": paid out before it starts")
+			a._effect = "Lucky Break"
+			a._effect_time = 2.0
+			a._shield = 1
+			a.combat.cooldowns["test"] = 9.0
+			a._move = a.moves.light[0].merged({"kind": "light"})
+			a._queued = a.moves.light[1].merged({"kind": "light"})
+			var before := _fight_state(a)
+			var k: Node = a.play_kill(method, kind)
+			var seen := {"beats": -1}
+			k.over.connect(func():
+				seen.beats = k.beats_hit
+				after[how] = _fight_state(a))
+			var stop_at: float = {"watched": 99.0, "skipped": 0.5, "skipped at the end": float(Kill.LENGTH[kind]) - 0.2}[how]
+			var during := ""
+			Engine.time_scale = 16.0                 # its own clock, only faster
+			for i in 4000:
+				if not is_instance_valid(k) or k.done:
+					break
+				if during == "":
+					during = _state_diff(before, _fight_state(a))
+				if k.t >= stop_at:
+					k.skip()
+					break
+				await process_frame
+			_hurry(false)
+			check(during == "", "%s: the fight stands still while it plays (%s)" % [what, during])
+			check(after.has(how) and _state_diff(before, after[how]) == "", "%s: and is as it was when it ends (%s)" % [what, _state_diff(before, after.get(how, before))])
+			if how == "watched":
+				check(seen.beats == Kill.BEATS[kind].size(), "%s: every blow was played (%d of %d)" % [what, seen.beats, Kill.BEATS[kind].size()])
+			elif how == "skipped":
+				check(seen.beats < Kill.BEATS[kind].size(), "%s: and not counted as played when it wasn't (%d)" % [what, seen.beats])
+			check(a.choose_finisher(method).is_empty(), what + ": paid out once")
+			pools[how] = []
+			for b in a.get_children().filter(func(n): return n is Kill.Blood):
+				for m in b.get_children().filter(func(n): return n is MeshInstance3D):
+					pools[how].append(m.global_position)
+			check(a.hero.global_position.distance_to(before.hero) < 0.02 and absf(angle_difference(a.hero.model.rotation.y, a.hero.heading)) < 0.05 and a.hero.model.position.length() < 0.02, what + ": Cain is drawn where he stands")
+			await _ticks(3)
+			check(a.can_process() and a.hero.is_on_floor(), what + ": and the fight runs again")
+			a.queue_free()
+			await process_frame
+			_restore_profile(prof)
+		for how: String in ways.slice(1):
+			var off := 0.0
+			for i in mini(pools[how].size(), pools.watched.size()):
+				off = maxf(off, pools[how][i].distance_to(pools.watched[i]))
+			check(pools[how].size() == pools.watched.size() and off < 0.03, "%s, %s: the blood is where it would have been (%d and %d, %.2f m)" % [kind, how, pools[how].size(), pools.watched.size(), off])
+
+
+## Cain's own body isn't in his way. With floor all round, it plays where he stands, facing the boss; with walls
+## close by it turns to where there's room, and nothing solid is ever on the stage.
+func test_kill_scene_finds_room() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	for kind: String in Kill.LENGTH:
+		for walls: int in [0, 1, 3]:
+			var a := Arena.new()
+			root.add_child(a)
+			await process_frame
+			for c in a.find_children("*", "StaticBody3D", true, false):
+				if c.name != "Floor" and not c.find_children("*", "CollisionShape3D", true, false).any(func(s): return s.shape is WorldBoundaryShape3D):
+					c.collision_layer = 0
+			a.hero.global_position = Vector3(0, a.hero.global_position.y, 0)
+			a.dummy.global_position = a.hero.global_position + Vector3(0, 0, 1.0)
+			for i in walls:                          # ahead of him, then left and right too
+				var w := StaticBody3D.new()
+				var s := CollisionShape3D.new()
+				s.shape = BoxShape3D.new()
+				s.shape.size = Vector3(4.0, 3.0, 0.3)
+				w.add_child(s)
+				a.add_child(w)
+				w.rotation.y = [0.0, PI / 2.0, -PI / 2.0][i]
+				w.position = Vector3(0, 1.5, 1.8).rotated(Vector3.UP, w.rotation.y)
+			await _ticks(3)
+			var stood: Vector3 = a.hero.global_position
+			a.dummy.dead = true
+			var k: Node = Kill.play(a, "CLEAN" if kind in Kill.SORTS.CLEAN else "BRUTAL", kind)
+			var ahead: Vector3 = k._stage.basis.z
+			var what := "%s, %d walls" % [kind, walls]
+			check(k._stage.origin.distance_to(stood) < 0.01, "%s: it plays where he stands (%.2f m off)" % [what, k._stage.origin.distance_to(stood)])
+			check((ahead.dot(Vector3(0, 0, 1)) > 0.8) == (walls == 0), "%s: towards the boss when there's room, turned away when there isn't %s" % [what, ahead])
+			k.skip()
+			check(a.hero.global_position.distance_to(stood) < 0.01, "%s: and he hasn't moved" % what)
+			await _ticks(3)                          # the room's solids are back
+			for d in [0.6, float(Kill.ROOM[kind]) - 0.1]:
+				var q := PhysicsPointQueryParameters3D.new()
+				q.position = stood + Vector3(0, 1.0, 0) + ahead * d
+				q.exclude = [a.hero.get_rid(), a.dummy.get_rid()]
+				check(a.get_world_3d().direct_space_state.intersect_point(q).is_empty(), "%s: nothing solid %.1f m ahead" % [what, d])
+			a.queue_free()
+			await process_frame
+
+
 ## A pause (a call, the back button) in the middle of it: the menu has the screen, and the run goes on after.
 func test_kill_scene_gives_way_to_pause() -> void:
 	var save: Node = root.get_node("Save")
@@ -1273,6 +1417,9 @@ func test_kill_scene_gives_way_to_pause() -> void:
 	root.add_child(g)
 	await process_frame
 	g.arena.debug_defeat()
+	g.arena.hero.global_position += Vector3(2.0, 0, 1.5)      # not beside the boss
+	g.checkpoint()
+	var stood: Array = save.read().realm.hero_at
 	g._on_finish_requested()
 	for b: Button in g.find_children("*", "Button", true, false):
 		if b.text == "BRUTAL":
@@ -1280,7 +1427,10 @@ func test_kill_scene_gives_way_to_pause() -> void:
 			break
 	check(g.arena.in_kill_scene() and g.modulate.a == 0.0, "BRUTAL plays it and the HUD steps aside")
 	await process_frame
+	g.checkpoint()
+	check(save.read().realm.hero_at == stood, "a save in the middle of it has Cain where he stood %s %s" % [save.read().realm.hero_at, stood])
 	g.pause()
+	check(save.read().realm.hero_at == stood, "and so has the one PAUSE makes")
 	check(not g.arena.in_kill_scene() and g.modulate.a == 1.0 and g.paused, "PAUSE ends it and the menu can be seen")
 	g.resume()
 	check(g.arena.context_label() == "EAT" and int(prof.data.voice_levels.get("vesper", 0)) == 1, "then EAT, with BRUTAL's reward")
