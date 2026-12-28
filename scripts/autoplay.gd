@@ -658,9 +658,15 @@ func _lair_checks() -> void:
 		"VOICE LINE PASS (Vesper speaks in the dialogue box on a lair visit)")
 	game.get_node("VoiceBox")._left = 60.0     # hold it for the picture and the tap
 	await _shot("lair_voice_box")
+	# Which line he says is random. One that fills two rows would cover Cain, so it goes to the lowered spot, and down
+	# there taps pass through to the stick and STRIKE on purpose (#58). Both are right; this used to fail on a long line.
+	var lowered: bool = game.get_node("VoiceBox").low != Vector3.ZERO
 	await _click_node(game.get_node("VoiceBox"))
 	await _frames(3)
-	_check(game.get_node_or_null("VoiceBox") == null, "VOICE BOX TAP PASS (a tap dismisses the line)")
+	var gone: bool = game.get_node_or_null("VoiceBox") == null
+	_check(gone != lowered, "VOICE BOX TAP PASS (%s)" % ("lowered, it lets the tap through" if lowered else "a tap dismisses the line"))
+	if not gone:
+		game.get_node("VoiceBox").queue_free()
 	# The fox waits at the lair door and runs to greet Cain (Nov 26).
 	for i in 240:
 		if arena.fox.greeted:
