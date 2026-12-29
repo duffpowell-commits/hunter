@@ -934,6 +934,10 @@ func _choose_finish(sh: VBoxContainer, method: String) -> void:
 			stick.let_go()
 			arena.stick = Vector2.ZERO
 			_search_cancel()
+			for b: Button in find_children("*", "Button", true, false):
+				if not b.disabled:             # drops a press that's under way
+					b.disabled = true
+					b.disabled = false
 			arena.call("play_kill", method).over.connect(func(): modulate.a = 1.0)
 	_refresh_hud()
 

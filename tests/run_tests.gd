@@ -1418,6 +1418,7 @@ func test_kill_scene_lets_go_of_the_buttons() -> void:
 		e.position = at
 		e.pressed = down
 		root.push_input(e, true)
+	var n := 0
 	# [the kill, how it ends, what lifting the finger would have been, lifted during or after]
 	for row: Array in [["snap", "watched", "light", "during"], ["hush", "skipped", "heavy", "during"], ["slam", "paused", "swipe", "during"],
 			["heart", "watched", "swipe", "after"], ["snap", "paused", "light", "after"], ["slam", "skipped", "heavy", "after"]]:
@@ -1441,6 +1442,20 @@ func test_kill_scene_lets_go_of_the_buttons() -> void:
 		g.pad.gesture.connect(func(k: String, _v: Vector2): heard.append(k))
 		var strike: Vector2 = g.pad.get_global_transform_with_canvas() * g.pad.home()
 		var walk: Vector2 = g.stick.get_global_transform_with_canvas() * g.stick.home()
+		# And a finger on a button, a real press as well: HEAL or SIGHT, lifted once it's over.
+		g._refresh_hud()
+		await process_frame
+		var held: Button = [g.heal_btn, g.sight_btn][n % 2]
+		n += 1
+		var hold := func(down: bool) -> void:
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = down
+			e.position = held.get_global_transform_with_canvas() * (held.size / 2.0)
+			e.global_position = e.position
+			root.push_input(e, true)
+		hold.call(true)
+		check(held.button_pressed or held.is_pressed(), "%s: %s is held down" % [what, held.text])
 		touch.call(1, strike, true)
 		touch.call(2, walk, true)
 		check(g.pad._finger == 1 and g.stick.held(), what + ": both thumbs are down")
@@ -1492,9 +1507,12 @@ func test_kill_scene_lets_go_of_the_buttons() -> void:
 		check(not after.is_empty() and _state_diff(before, after) == "", "%s: and the fight is as it was (%s)" % [what, _state_diff(before, after)])
 		if row[1] == "paused":
 			g.resume()
+		await process_frame                          # the dark is gone, and the held button is back under its finger
+		var over := _fight_state(a)
+		hold.call(false)
+		check(_state_diff(over, _fight_state(a)) == "", "%s: letting go of %s after it does nothing (%s)" % [what, held.text, _state_diff(over, _fight_state(a))])
 		lift.call()                                  # a second lift of a finger that's gone does nothing
 		check(heard.is_empty() and var_to_str(a._queued) == before._queued, "%s: no late punch when it's over %s" % [what, heard])
-		await process_frame                          # the dark is gone
 		touch.call(1, strike, true)
 		touch.call(1, strike, false)
 		check(heard == ["light"], "%s: a fresh tap is a punch again %s" % [what, heard])
