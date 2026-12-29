@@ -1271,7 +1271,7 @@ func test_kill_scene_takes_turns() -> void:
 func _fight_state(a: Node) -> Dictionary:
 	var out := {"hero": a.hero.global_position, "heading": a.hero.heading, "boss": a.dummy.global_position, "saved": var_to_str(a.save_state()),
 		"profile": var_to_str(root.get_node("Profile").data), "acting": var_to_str(a.hero._acting), "combat": {}}
-	for k in ["_dodge_cd", "_iframes", "_counter_lock", "_move_age", "_landed", "hp", "dummy_hp", "hits_landed", "_effect", "_effect_time", "_shield"]:
+	for k in ["_dodge_cd", "_iframes", "_counter_lock", "_move_age", "_landed", "hp", "dummy_hp", "hits_landed", "_effect", "_effect_time", "_shield", "sneak", "demon_sight"]:
 		if k in a:
 			out[k] = a.get(k)
 	for k in ["_move", "_queued", "_lunge"]:
@@ -1405,6 +1405,93 @@ func test_kill_scene_finds_room() -> void:
 				check(a.get_world_3d().direct_space_state.intersect_point(q).is_empty(), "%s: nothing solid %.1f m ahead" % [what, d])
 			a.queue_free()
 			await process_frame
+
+
+## Fingers that were already down when a kill starts (Codex's review of 4b23847): one holding STRIKE, one on the stick.
+## The dark over the picture only stops new touches, so lifting the old ones used to throw a punch into a fight that's
+## standing still. Real touches through the real screen; a tap, a hold and a swipe; and every way a kill can end.
+func test_kill_scene_lets_go_of_the_buttons() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	var touch := func(finger: int, at: Vector2, down: bool) -> void:
+		var e := InputEventScreenTouch.new()
+		e.index = finger
+		e.position = at
+		e.pressed = down
+		root.push_input(e, true)
+	# [the kill, how it ends, what lifting the finger would have been, lifted during or after]
+	for row: Array in [["snap", "watched", "light", "during"], ["hush", "skipped", "heavy", "during"], ["slam", "paused", "swipe", "during"],
+			["heart", "watched", "swipe", "after"], ["snap", "paused", "light", "after"], ["slam", "skipped", "heavy", "after"]]:
+		var kind: String = row[0]
+		var method: String = Kill.SORTS.find_key(Kill.SORTS.values().filter(func(two): return kind in two)[0])
+		var what := "%s %s, a %s let go %s" % row.slice(0, 4)
+		var save: Node = root.get_node("Save")
+		save.path = "user://test_kill.json"
+		save.clear()
+		var prof := _fresh_profile("test_kill_touch_profile")
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		root.add_child(g)
+		await process_frame
+		await process_frame
+		var a: Node = g.arena
+		a.debug_defeat()
+		a.combat.cooldowns["test"] = 9.0
+		var heard := []
+		g.pad.gesture.connect(func(k: String, _v: Vector2): heard.append(k))
+		var strike: Vector2 = g.pad.get_global_transform_with_canvas() * g.pad.home()
+		var walk: Vector2 = g.stick.get_global_transform_with_canvas() * g.stick.home()
+		touch.call(1, strike, true)
+		touch.call(2, walk, true)
+		check(g.pad._finger == 1 and g.stick.held(), what + ": both thumbs are down")
+		if row[2] == "heavy":
+			g.pad._t0 -= 1000                       # held for a second already
+		var before := {}
+		Kill._last[method] = 1 - (Kill.SORTS[method] as Array).find(kind)
+		g._on_finish_requested()
+		for b: Button in g.find_children("*", "Button", true, false):
+			if b.text == method:
+				b.pressed.emit()
+				break
+		check(a.in_kill_scene() and a.kill_scene.kind == kind, what + ": it plays")
+		before = _fight_state(a)
+		await process_frame
+		var lift := func() -> void:
+			touch.call(1, strike + (Vector2(0, -120) if row[2] == "swipe" else Vector2.ZERO), false)
+			touch.call(2, walk, false)
+		if row[3] == "during":
+			lift.call()
+			check(_state_diff(before, _fight_state(a)) == "", "%s: lifting them does nothing to the fight (%s)" % [what, _state_diff(before, _fight_state(a))])
+		# Nothing else gets through either: a button that was held, a key on its way.
+		for act: Callable in [g._dodge, g._counter, g._sneak, g._sight, g._on_gesture.bind("light", Vector2.ZERO), g._on_gesture.bind("swipe", Vector2(0, -120))]:
+			act.call()
+		await process_frame
+		check(a.in_kill_scene() and _state_diff(before, _fight_state(a)) == "", "%s: nothing reaches the fight (%s)" % [what, _state_diff(before, _fight_state(a))])
+		check(a.stick == Vector2.ZERO, what + ": and he isn't told to walk")
+		var after := {}
+		a.kill_scene.over.connect(func(): after.merge(_fight_state(a)))
+		match row[1]:
+			"skipped": a.kill_scene.skip()
+			"paused": g.pause()
+			"watched":
+				Engine.time_scale = 16.0
+				for i in 4000:
+					if not a.in_kill_scene():
+						break
+					await process_frame
+				Engine.time_scale = 1.0
+		check(not after.is_empty() and _state_diff(before, after) == "", "%s: and the fight is as it was (%s)" % [what, _state_diff(before, after)])
+		if row[1] == "paused":
+			g.resume()
+		lift.call()                                  # a second lift of a finger that's gone does nothing
+		check(heard.is_empty() and var_to_str(a._queued) == before._queued, "%s: no late punch when it's over %s" % [what, heard])
+		await process_frame                          # the dark is gone
+		touch.call(1, strike, true)
+		touch.call(1, strike, false)
+		check(heard == ["light"], "%s: a fresh tap is a punch again %s" % [what, heard])
+		g.queue_free()
+		await process_frame
+		_restore_profile(prof)
+		save.clear()
+		save.path = "user://run.json"
 
 
 ## A pause (a call, the back button) in the middle of it: the menu has the screen, and the run goes on after.
