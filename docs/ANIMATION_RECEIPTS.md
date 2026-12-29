@@ -87,7 +87,7 @@ only the combat-set checklist and the proof that each clip plays.
 ## Set 4: Cain's own moves, baked from the sets above (Dec 22, 2026)
 | | |
 |---|---|
-| Output | `assets/anim/cain_moves.res` (library `cain/`, 9 clips, 60 keys/s), sha256 `4b4ed3e007e9f5fb6386f3483b2c900cd4b5427c96d094e7f0054973cfc755bf`. Re-running the bake gives the same file. |
+| Output | `assets/anim/cain_moves.res` (library `cain/`, 12 clips, 60 keys/s), sha256 `0d94f621d2fbd0e282e6c4994c1a7bd1761cb4b0cfa11b2af29d75522463553f`. Re-running the bake gives the same file. |
 | Made by | `godot --headless --path . --script tools/bake_cain_moves.gd` |
 | Sources | Sets 1-3 only (all CC0). Nothing new downloaded, no money spent. |
 
@@ -100,3 +100,4 @@ only the combat-set checklist and the proof that each clip plays.
 | Dash | Sprint, flight phase | the lunge as one leap, both feet off the floor |
 | Block, BlockHold, BlockHit | guard pose | forearms in front of the face, rocked back by a blow. Not wired to a button |
 | Kick | kaykit/Melee_Unarmed_Attack_Kick (legs) | guard arms and fists, planted foot, belt height. Not wired to a button |
+| LowJab, LowCross, LowHook | guard pose | down on the front knee, feet pinned, the fist driven into someone on the floor. Dec 23 |

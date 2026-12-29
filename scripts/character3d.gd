@@ -31,6 +31,7 @@ const FootIK = preload("res://scripts/foot_ik.gd")
 const AimTwist = preload("res://scripts/aim_twist.gd")
 const Ragdoll = preload("res://scripts/ragdoll.gd")
 const PoseBlend = preload("res://scripts/pose_blend.gd")
+const LowReach = preload("res://scripts/low_reach.gd")
 
 ## Locomotion by ground speed (m/s). Same names in every UAL model.
 const LOCO := [["Idle", 0.0], ["Walk", 1.6], ["Jog_Fwd", 3.6], ["Sprint", 6.0]]
@@ -56,8 +57,13 @@ const CONTACT := {
 	"Punch_Jab": 0.2, "Punch_Cross": 0.3, "cain/Hook": 0.31, "Sword_Attack": 0.46, "cain/Kick": 0.43,
 	"ual2/Shield_Dash": 0.17, "ual2/Sword_Regular_Combo": 0.25, "ual2/OverhandThrow": 0.4,
 	"ual2/Sword_Regular_A": 0.25, "ual2/Sword_Regular_B": 0.25, "ual2/Sword_Regular_C": 0.25,
-	"ual2/Zombie_Scratch": 0.62,
+	"ual2/Zombie_Scratch": 0.62, "cain/LowJab": 0.2, "cain/LowCross": 0.2, "cain/LowHook": 0.3,
 }
+## The same strike at someone on the floor: [clip, hand]. Same action, same clock, same hit; it only looks
+## different. Before, his fist went over a floored enemy at head height (Vig's play of build 146).
+const LOW := {"Punch_Jab": ["cain/LowJab", "l"], "Punch_Cross": ["cain/LowCross", "r"], "cain/Hook": ["cain/LowHook", "r"]}
+const CONTACT_NOW := 0.0001             # a wind-up this short is a clip that starts at its contact pose (s)
+const FLOORED := [0.17, 1.25]           # seconds into a knockback between which he's down (get-up included)
 const WIND_UP := [0.6, 1.9]             # slowest and fastest a wind-up may play
 const LEAD := 0.4                       # an enemy's swing starts this long before its hit (s)
 const ROLL_SHOWN := 0.95                # the roll clip hands over to running once he's on his feet (s)
@@ -139,6 +145,10 @@ var dash_velocity := Vector3.ZERO       # a short scripted dash (Hunter's free-f
 var dash_t := 0.0                       # seconds of dash left; it wins over the stick and root motion
 var guard := false                      # true = fists up when standing still (the arena sets it in a fight)
 var pose_blend: PoseBlend
+var low_reach: LowReach
+var _low := ""                          # the action playing as its kneeling twin ("" = none)
+var _swapped := false                   # this swing changed between high and low on the way (re_aim)
+var _down_t := -1.0                    # seconds since he was thrown off his feet; -1 = standing
 var _acting := {}                       # action -> seconds it still counts (RULE_TIME or its clip's length)
 var _swing := {}                        # {"what", "t", "contact"} while a timed wind-up plays
 var _led := ""                          # an enemy swing already started by lead_in()
@@ -387,6 +397,9 @@ func _build_modifiers() -> void:
 		look.duration = 0.25
 		look.influence = 0.0
 		skeleton.add_child(look)
+	low_reach = LowReach.new()
+	low_reach.name = "LowReach"
+	skeleton.add_child(low_reach)
 	foot_ik = FootIK.new()
 	foot_ik.name = "FootIK"
 	foot_ik.exclude = [get_rid()]
@@ -416,6 +429,7 @@ func _physics_process(dt: float) -> void:
 	_tick_actions(sdt)
 	tree.advance(sdt)
 	pose_blend.step(sdt)
+	low_reach.step(sdt)
 	if _blend_req > 0.0:                   # after the tick that shows the new move's first pose
 		pose_blend.start(_blend_req)
 		_blend_req = 0.0
@@ -688,8 +702,9 @@ func _do_swim(dt: float) -> void:
 # ---------------------------------------------------------------- actions, hits, death
 
 ## Start an action. `hit_in` = seconds until the rules land its hit (a move's hit_at): the clip is
-## timed so the blow is fully out right then. Leave it out for actions that don't hit.
-func act(what: String, hit_in := -1.0) -> void:
+## timed so the blow is fully out right then. Leave it out for actions that don't hit. `at` = who it's
+## aimed at: if he'll be on the floor by then, a punch goes down to him (LOW).
+func act(what: String, hit_in := -1.0, at: CharacterBody3D = null) -> void:
 	if dead or not actions.has(what):
 		return
 	if what == _led:                           # lead_in() started this swing already
@@ -700,7 +715,7 @@ func act(what: String, hit_in := -1.0) -> void:
 		return
 	if what == "dodge" and crouching:
 		set_crouch(false)
-	_fire(what, hit_in)
+	_fire(what, hit_in, at if at != null and at.floored_in(hit_in) else null)
 
 
 ## An enemy about to swing calls this every tick with the seconds left before its hit counts. The
@@ -732,6 +747,9 @@ func _drop_shot(what: String, ease_out := -1.0) -> void:
 		return
 	if _swing.get("what", "") == what:
 		_swing = {}
+	if _low == what:                           # a called-off punch lets go of him
+		_low = ""
+		low_reach.let_go()
 	var showing := _shot_on(what)
 	tree.set("parameters/shot_%s/request" % what, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 	if showing:
@@ -743,6 +761,9 @@ func _clear_actions() -> void:
 	_led = ""
 	_acting.clear()
 	_buffer.clear()
+	low_reach.stop()                           # nobody steps it once he's dead: no fade to wait for
+	_low = ""
+	_down_t = -1.0
 	dash_t = 0.0
 	for a in actions:
 		_drop_shot(a)
@@ -754,7 +775,20 @@ func _shot_on(what: String) -> bool:
 	return tree != null and actions.has(what) and bool(tree.get("parameters/shot_%s/active" % what))
 
 
-func _fire(what: String, hit_in := -1.0) -> void:
+## Will he be on the floor `t` seconds from now?
+func floored_in(t: float) -> bool:
+	return _down_t >= 0.0 and _down_t + t >= float(FLOORED[0]) and _down_t + t <= float(FLOORED[1])
+
+
+## Where his chest is right now, standing or lying.
+func chest() -> Vector3:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("spine_03")).origin
+
+
+func _fire(what: String, hit_in := -1.0, floored: CharacterBody3D = null) -> void:
+	if what in ["hit_chest", "hit_head"] and floored_in(0.0):
+		_acting[what] = _action_length(what)   # the rules' clock as ever; a flinch would stand him up
+		return
 	# One move at a time. A reaction shows over the move under it and leaves the rules' clock on
 	# that move alone (a swing you're hit out of still counts as it always did).
 	for a in actions:
@@ -769,11 +803,27 @@ func _fire(what: String, hit_in := -1.0) -> void:
 				_drop(a)
 			else:
 				_drop_shot(a)
+	if what == "knockback":
+		_down_t = 0.0
+	elif what != "getup":
+		_down_t = -1.0
 	if what != "let_it_out":
 		_face_front()
-	var clip: String = actions[what]
-	var length := anim.get_animation(clip).length if anim.has_animation(clip) else 0.0
 	_acting[what] = _action_length(what)
+	_swapped = false
+	_show(what, hit_in, floored)
+
+
+## The picture half of _fire(): which clip, from where and how fast. No rule reads any of it.
+func _show(what: String, hit_in: float, floored: CharacterBody3D) -> void:
+	var clip: String = actions[what]
+	low_reach.let_go()
+	_low = ""
+	if floored != null and LOW.has(clip):
+		low_reach.start(floored, LOW[clip][1], hit_in)
+		_low = what
+		clip = LOW[clip][0]
+	var length := anim.get_animation(clip).length if anim.has_animation(clip) else 0.0
 	var from := 0.0
 	var rate := 1.0
 	_swing = {} if not what in REACTIONS else _swing
@@ -783,12 +833,54 @@ func _fire(what: String, hit_in := -1.0) -> void:
 		rate = clampf((contact - from) / hit_in, float(WIND_UP[0]), float(WIND_UP[1]))
 		_swing = {"what": what, "t": 0.0, "contact": hit_in}
 	var node := (tree.tree_root as AnimationNodeBlendTree).get_node("clip_" + what) as AnimationNodeAnimation
+	if LOW.has(actions[what]):
+		node.animation = clip
 	if node.use_custom_timeline and what != "dodge":
 		node.start_offset = from
 		node.timeline_length = length - from
 	tree.set("parameters/rate_%s/scale" % what, rate)
 	tree.set("parameters/shot_%s/request" % what, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	_blend_req = maxf(_blend_req, move_blend)
+
+
+## The swing under way will land on `at`: change between the usual punch and the kneeling one if it has to,
+## arriving on the same tick, however late the change comes.
+func re_aim(what: String, at: CharacterBody3D) -> void:
+	if not LOW.has(actions.get(what, "")) or _swing.get("what", "") != what or not is_acting(what):
+		return
+	var left := float(_swing.contact) - float(_swing.t)
+	var down: bool = at.floored_in(left)
+	if down != (_low == what):
+		if left > 0.0:
+			_show(what, left, at if down else null)
+			_blend_req = minf(_blend_req, left)     # the old pose is gone by the time the hit counts
+			_swapped = true
+	elif down and not low_reach.is_on(at):
+		low_reach.turn_to(at)
+
+
+## The hit counts now, and on `at`: whatever the wind-up was for, this frame shows a punch that lands on him.
+## Someone can step in, drop or get up on the very last tick, or walk into a swing that's already out. There's no
+## time to blend, and the hit-stop, sparks and shake start on this frame too. Looks only: called before the damage.
+func land_on(what: String, at: CharacterBody3D) -> void:
+	if not LOW.has(actions.get(what, "")) or not is_acting(what):
+		return
+	var down: bool = at.floored_in(0.0)
+	if down != (_low == what) or (down and low_reach.weight() <= 0.5):
+		_show(what, CONTACT_NOW, at if down else null)
+	elif (low_reach.is_on(at) if down else low_reach.weight() == 0.0) and not _swapped:
+		return                                 # already the right punch, whole, on the right man
+	# Whatever is left of another punch would hang there through the hit-stop: the hand letting go of the last man,
+	# the old pose fading (Codex review of eb97cd2). All of it goes, and what's right is all there.
+	if down:
+		low_reach.arrive(at)
+	else:
+		low_reach.stop()
+	_swapped = false
+	_blend_req = 0.0
+	pose_blend.reset()
+	tree.advance(0.0)
+	skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 
 
 ## Body back on heading, eased by PoseBlend. The rules' facing never left it.
@@ -813,11 +905,16 @@ func _tick_actions(dt: float) -> void:
 		if _swing.t > float(_swing.contact) + 0.0001:
 			tree.set("parameters/rate_%s/scale" % _swing.what, 1.0)
 			_swing = {}
+	if _down_t >= 0.0:
+		_down_t += dt
+		if _down_t > float(FLOORED[1]) + 0.5:
+			_down_t = -1.0
 	if move_input.length() > GET_UP_MOVE or mode != "ground":
 		_face_front(0.25)
 		for a in SHOWN_ONLY:
 			if _shot_on(a):
 				stop_act(a, 0.25)
+				_down_t = -1.0
 	var dash := dash_t > 0.0 and mode == "ground"
 	if dash != _dashing:
 		_dashing = dash

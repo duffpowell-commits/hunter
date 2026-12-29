@@ -52,6 +52,8 @@ in every PR**, not only at the end: the log at the bottom is the running record.
 - Never abort shots on the tree directly: `stop_act()` keeps the rules' clock and the blend right.
 - Joined with main c4accbb (widescreen, the full game). A new prompt: add it to `FirstHunt.STEPS` and
   `test_prompts_keep_off_the_buttons` checks it against every button, hand, text size and shape.
+- New punch: give it a kneeling twin in `LOW` (character3d.gd) or it goes over a floored enemy's head.
+  `test_strikes_go_down_to_a_floored_enemy` checks the three there are.
 - `cain/Kick` and `cain/Block*` are ready for `moves.json` "clips"; no button uses them yet.
 
 ## Animation pass, Workstream B (2026-12-18, Claude)
@@ -232,6 +234,14 @@ score against 8.5. No one-fix-per-PR loops.
 - 2026-12-24 Claude (Vig on build 182): nothing covers a boss's warning now. `game.gd _warning_slide` finds the nearest spot
   clear of the edge, the HP lines, every button, both rings, the caption, the red bars and a voice's box, and a boss off the
   screen warns from the edge nearest him. So a voice's line keeps its three seconds in one go. A body has no HP bar after CONTINUE.
+- 2026-12-24 Claude (Torque's FIX FIRST on #58): after the hook threw a boss back, the next punches passed over him and still
+  hurt (0.81 m off Rook on film). The low strikes from #57 fix it and are part of #53 now; new
+  `test_a_punch_after_the_hook_finds_him` covers bodies 0.85, 1.0 and 1.28 (Rook), red without them.
+- 2026-12-24 Claude (Codex on eb97cd2): a punch that changed between high and low just before it lands is whole when it does:
+  `land_on()` drops what's left of the old steering and pose, or the hit-stop froze it there. `test_a_late_change_is_whole_when_it_lands`
+  reads the wrist after every modifier, over real ticks. Gotcha: a switched-off arena takes its floor with it.
+- 2026-12-24 Claude (Codex on 16a674c): the punch that shows is always for the one who's hit, right up to the frame it counts.
+  `character3d.gd re_aim()` has no cut-off any more, and `land_on()` (called by `arena.gd _land_hit`) has the last word. Looks only.
 - 2026-12-24 Claude (Codex on 5b02ea2): a voice's line that's hidden behind a "!" takes no taps (`game.gd _clear_names`). One
   used to close it before it could be read.
 - 2026-12-23 Claude: PR #53 joined with main d63be59 (#51 and #50 in). No clash in the fight code. With it: a line in a box

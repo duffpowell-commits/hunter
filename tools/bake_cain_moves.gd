@@ -18,6 +18,9 @@ const OUT := "res://assets/anim/cain_moves.res"
 const FPS := 60.0
 const ARMS := ["clavicle_", "upperarm_", "lowerarm_", "hand_", "thumb_0", "index_0", "middle_0", "ring_0", "pinky_0"]
 const LEG := ["thigh_", "calf_", "foot_", "ball_"]
+const LOW_HIT := 0.2                   # the low strikes' fist is out here (CONTACT in character3d.gd)
+const LOW_HIT_BIG := 0.3
+const LOW_AT := Vector3(0, 0.42, 1.02) # a floored man's chest, from the striker's feet
 const SPINE := ["spine_01", "spine_02", "spine_03"]
 
 var model: Node3D
@@ -59,6 +62,9 @@ func go() -> void:
 	lib.add_animation("BlockHold", bake(1.4, _block_hold, true))
 	lib.add_animation("BlockHit", bake(0.5, _block_hit))
 	lib.add_animation("Kick", bake(0.9, _kick))
+	lib.add_animation("LowJab", bake(0.55, _low.bind("l", false)))
+	lib.add_animation("LowCross", bake(0.6, _low.bind("r", false)))
+	lib.add_animation("LowHook", bake(0.75, _low.bind("r", true)))
 	var err := ResourceSaver.save(lib, OUT, ResourceSaver.FLAG_COMPRESS)
 	print("BAKE %s: %d clips -> %s" % ["PASS" if err == OK else "FAIL", lib.get_animation_list().size(), OUT])
 	quit(0 if err == OK else 1)
@@ -164,6 +170,30 @@ func _kick(t: float) -> void:
 	pin(feet)
 	var w := smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.74, 0.88, t))
 	_mix_guard(1.0 - w)
+
+
+## A strike down at someone on the floor: he drops over his front knee and drives the fist into him, the
+## other hand by his chin. The fist is out at LOW_HIT. `big` = the third hit of a string: he winds up over
+## his head first. LowReach (scripts/low_reach.gd) steers the last few centimetres onto the body.
+func _low(t: float, s: String, big: bool) -> void:
+	var side := 1.0 if s == "l" else -1.0
+	var hit := LOW_HIT_BIG if big else LOW_HIT
+	var wind := smoothstep(0.0, hit * 0.45, t) * (1.0 - smoothstep(hit * 0.45, hit, t))
+	var down := smoothstep(0.0, hit, t) * (1.0 - smoothstep(hit + 0.08, hit + 0.34, t))
+	var blow := smoothstep(hit * 0.45, hit, t) * (1.0 - smoothstep(hit + 0.05, hit + 0.24, t))
+	_stand(Vector3(0.0, -0.38 * down, (0.22 if s == "l" else 0.3) * down))
+	turn(SPINE, Vector3.RIGHT, deg_to_rad(18.0 * down))
+	turn(SPINE, Vector3.UP, -side * deg_to_rad((9.0 if s == "l" else 19.0) * blow - (9.0 if big else 5.0) * wind))
+	turn(["neck_01", "Head"], Vector3.RIGHT, -deg_to_rad(8.0 * down))     # eyes on him, not on the floor
+	pin(guard_feet)
+	var hand := at("hand_" + s)
+	var up := at("upperarm_" + s) + (Vector3(0.06 * side, 0.34, -0.05) if big else Vector3(0.08 * side, 0.02, -0.12))
+	hand = hand.lerp(up, wind)
+	hand = hand.lerp(LOW_AT + Vector3(0.05 * side, 0, 0), blow)
+	limb(["upperarm_" + s, "lowerarm_" + s, "hand_" + s], hand)
+	turn(["hand_" + s], Vector3.RIGHT, deg_to_rad(40.0) * blow)
+	var off := "r" if s == "l" else "l"
+	limb(["upperarm_" + off, "lowerarm_" + off, "hand_" + off], at("hand_" + off).lerp(at("Head") + Vector3(-0.13 * side, -0.02, 0.17), 0.8 * down))
 
 
 # ---------------------------------------------------------------- helpers
