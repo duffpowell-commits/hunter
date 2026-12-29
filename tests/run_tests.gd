@@ -1435,6 +1435,8 @@ func test_kill_scene_lets_go_of_the_buttons() -> void:
 		var a: Node = g.arena
 		a.debug_defeat()
 		a.combat.cooldowns["test"] = 9.0
+		a.hp = 20                                    # hurt, with something to heal it: HEAL is live too
+		LairRules.add_item(prof.data, "wax_poultice", 2, GameData.load_json("lair"))
 		var heard := []
 		g.pad.gesture.connect(func(k: String, _v: Vector2): heard.append(k))
 		var strike: Vector2 = g.pad.get_global_transform_with_canvas() * g.pad.home()
@@ -1460,9 +1462,18 @@ func test_kill_scene_lets_go_of_the_buttons() -> void:
 		if row[3] == "during":
 			lift.call()
 			check(_state_diff(before, _fight_state(a)) == "", "%s: lifting them does nothing to the fight (%s)" % [what, _state_diff(before, _fight_state(a))])
-		# Nothing else gets through either: a button that was held, a key on its way.
-		for act: Callable in [g._dodge, g._counter, g._sneak, g._sight, g._on_gesture.bind("light", Vector2.ZERO), g._on_gesture.bind("swipe", Vector2(0, -120))]:
-			act.call()
+		# Nothing else gets through either, whatever is on the screen now or later: every button but PAUSE, and a gesture.
+		var pressed := []
+		for b: Button in g.find_children("*", "Button", true, false):
+			if b != g.pause_btn and not b.is_queued_for_deletion():
+				pressed.append(b)
+				b.button_down.emit()
+				b.pressed.emit()
+				b.button_up.emit()
+				check(_state_diff(before, _fight_state(a)) == "", "%s: %s does nothing (%s)" % [what, b.text, _state_diff(before, _fight_state(a))])
+		check([g.heal_btn, g.pick_btn, g.counter_btn, g.dodge_btn, g.sneak_btn, g.sight_btn].all(func(b): return b in pressed), what + ": and that was all of them")
+		for v: Vector2 in [Vector2.ZERO, Vector2(0, -120)]:
+			g._on_gesture("light" if v == Vector2.ZERO else "swipe", v)
 		await process_frame
 		check(a.in_kill_scene() and _state_diff(before, _fight_state(a)) == "", "%s: nothing reaches the fight (%s)" % [what, _state_diff(before, _fight_state(a))])
 		check(a.stick == Vector2.ZERO, what + ": and he isn't told to walk")
@@ -1487,6 +1498,8 @@ func test_kill_scene_lets_go_of_the_buttons() -> void:
 		touch.call(1, strike, true)
 		touch.call(1, strike, false)
 		check(heard == ["light"], "%s: a fresh tap is a punch again %s" % [what, heard])
+		g.heal_btn.pressed.emit()
+		check(a.hp == 50, "%s: and HEAL heals again (%d)" % [what, a.hp])
 		g.queue_free()
 		await process_frame
 		_restore_profile(prof)

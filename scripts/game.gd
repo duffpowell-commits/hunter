@@ -1155,6 +1155,8 @@ func _on_station(id: String) -> void:
 
 ## A crafted poultice: +heal HP, never past max.
 func heal() -> void:
+	if _deaf():
+		return
 	var prof := get_node("/root/Profile")
 	# M9: the strongest healing item in the bag (it only knew the wax poultice).
 	var item := LairRules.best_heal(prof.data, GameData.load_json("recipes"))

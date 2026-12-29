@@ -233,7 +233,7 @@ score against 8.5. No one-fix-per-PR loops.
 ## Log (newest first; one line per chunk of work)
 - 2026-12-29 Claude (Codex's review of 4b23847): a finger that was already down when a kill starts is forgotten (`pad.let_go()`,
   `stick.let_go()`), and `game.gd _deaf()` turns every button and gesture away while a kill plays. Test:
-  `test_kill_scene_lets_go_of_the_buttons`. A new action button must ask `_deaf()` too.
+  `test_kill_scene_lets_go_of_the_buttons` presses every button on the screen, so a new one has to ask `_deaf()` too.
 - 2026-12-28 Claude (GPT's review of caed868): a kill changes nothing but the picture. The arena is off while it plays and only
   the models move; Cain's own capsule no longer blocks his stage; a skipped kill's blood lands where a watched one's does; on a
   bigger boss `hush` kneels him lower and the camera steps back. Tests: `test_kill_scene_changes_nothing_but_the_picture`,
