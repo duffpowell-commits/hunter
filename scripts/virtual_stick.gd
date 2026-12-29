@@ -82,4 +82,4 @@ func _draw() -> void:
 ## A painted round thing whose paint ends at radius r (tools/gen_paint_ui.py: the ring at 117 of 128, a knob at 38 of 48).
 func _painted(piece: String, at: Vector2, r: float, tint: Color) -> void:
 	var half := r * (128.0 / 117.0 if piece == "ring" else 48.0 / 38.0)
-	draw_texture_rect(load(UI.ART % piece), Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, tint)
+	draw_texture_rect(UI.THUMBS[piece], Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, tint)

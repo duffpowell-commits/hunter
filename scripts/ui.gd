@@ -65,6 +65,13 @@ static func panel_color() -> Color:
 ## The painted pieces every screen is built from (tools/gen_paint_ui.py; Dec 29 2026, Duff: "match art
 ## throughout the entire game in the style that we've locked in"). High contrast swaps them for flat black and white.
 const ART := "res://assets/art/ui/%s.png"
+## Drawn straight onto the glass by the thumbs' halves, so they have to stay loaded.
+const THUMBS := {
+	"ring": preload("res://assets/art/ui/ring.png"),
+	"knob": preload("res://assets/art/ui/knob.png"),
+	"knob_dim": preload("res://assets/art/ui/knob_dim.png"),
+	"fist": preload("res://assets/art/ui/fist.png"),
+}
 
 
 ## A painted plate that stretches to any size: its edge and shadow keep their shape, the paint inside is stretched.
@@ -127,6 +134,18 @@ static func theme() -> Theme:
 	var grab: Texture2D = load(ART % "grab")
 	t.set_icon("grabber", "HSlider", grab)
 	t.set_icon("grabber_highlight", "HSlider", grab)
+	var rail := _flat(Color(0, 0, 0, 0.35), Color.TRANSPARENT, Vector2(4, 4))
+	rail.set_border_width_all(0)
+	rail.set_corner_radius_all(4)
+	t.set_stylebox("scroll", "VScrollBar", rail)
+	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		var thumb := rail.duplicate()
+		thumb.bg_color = Color.WHITE if hc else Color("8a6d4c")
+		t.set_stylebox(state, "VScrollBar", thumb)
+	for state in ["grabber_area", "grabber_area_highlight"]:
+		var full := rail.duplicate()
+		full.bg_color = Color.WHITE if hc else Color("a8682a")
+		t.set_stylebox(state, "HSlider", full)
 	t.set_stylebox("slider", "HSlider", _flat(Color("4a4a4a"), Color.WHITE, Vector2(8, 8)) if hc else painted("track", 9, Vector2(8, 8), 1.0))
 	return t
 

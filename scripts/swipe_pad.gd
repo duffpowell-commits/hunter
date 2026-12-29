@@ -98,8 +98,8 @@ func _draw() -> void:
 	var c := home()
 	draw_circle(c, RING, Color(0.03, 0.02, 0.02, 0.32))
 	var half := RING * 128.0 / 117.0
-	draw_texture_rect(load(UI.ART % "ring"), Rect2(c - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, Color(1, 0.92, 0.8, 0.7))
-	draw_texture_rect(load(UI.ART % "fist"), Rect2(c + Vector2(-37, -50), Vector2(74, 74)), false, Color(1, 1, 1, 0.85))
+	draw_texture_rect(UI.THUMBS.ring, Rect2(c - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, Color(1, 0.92, 0.8, 0.7))
+	draw_texture_rect(UI.THUMBS.fist, Rect2(c + Vector2(-37, -50), Vector2(74, 74)), false, Color(1, 1, 1, 0.85))
 	# Text size and high contrast apply here too (UI.font_size / UI.contrast).
 	var font := ThemeDB.fallback_font
 	var hc := UI.contrast()
