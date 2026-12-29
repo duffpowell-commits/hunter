@@ -5094,11 +5094,11 @@ func test_lines_step_off_the_fighters() -> void:
 		var subs: Node = root.get_node("Subs")
 		subs.say("[Vig yips hello, and then he yips again because nobody answered him the first time]")
 		subs._process(0.0)
-		await process_frame
-		await process_frame
-		check(subs.showing() != "" and subs._bg.size.y > 30.0, "a caption is up (control)")
-		g._step_down(cam)
-		await process_frame
+		subs._left = 60.0
+		for frame in 8:                        # the game asks every frame; a wrapped caption takes a few to find its height
+			g._step_down(cam)
+			await process_frame
+		check(subs.showing() != "" and subs._bg.size.y > 60.0, "a tall caption is up (control)")
 		var top_of_it: float = root.get_visible_rect().end.y - 16.0 - subs._bg.size.y      # it grows up from the bottom edge
 		check(box.get_global_rect().end.y <= top_of_it, "a caption never covers the line (%s above %s)" % [box.get_global_rect(), top_of_it])
 		subs.clear()
