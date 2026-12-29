@@ -72,7 +72,7 @@ func step(dt: float) -> void:
 
 ## 1 = the hand is on him (the moment the hit counts), 0 = the clip's own pose. Tests read this.
 func weight() -> float:
-	if not is_instance_valid(_foe):
+	if not is_instance_valid(_foe) or not _foe.is_inside_tree():
 		return 0.0
 	if _out >= 0.0:
 		return _held * (1.0 - smoothstep(0.0, LET_GO, _out))

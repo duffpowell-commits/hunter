@@ -1326,6 +1326,13 @@ func test_a_called_off_low_strike_lets_go() -> void:
 	c.revive()
 	await _ticks(3)
 	check(c.low_reach.weight() == 0.0, "and a revive doesn't bring it back")
+	# The hunt ends mid-strike and he's taken out of the scene: there's nobody to reach for (Vig's rejoin, Dec 25).
+	c.low_reach.start(foe, "r", 0.2)
+	c.low_reach.step(0.2)
+	check(c.low_reach.weight() > 0.9, "on him again")
+	foe.get_parent().remove_child(foe)
+	check(c.low_reach.weight() == 0.0, "gone from the scene: the hand lets go")
+	root.add_child(foe)
 	await _free_fighter(foe)
 	await _free_fighter(c)
 
