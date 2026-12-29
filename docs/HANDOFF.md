@@ -42,6 +42,9 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   plain and what waits on Duff: docs/DECISIONS.md, 2026-12-23.
 - Look at a place: `tools/render_place.gd` (spots, corruption, `full` lair). Faces, opening cards and the title
   are renders: `tools/render_portraits.gd`, `render_cards.gd`, `render_title.gd`; re-import after.
+- Menus and marks (Dec 29): the painted plates live in `assets/art/ui/` and only `scripts/ui.gd` and `scripts/paint.gd`
+  load them. A new item, recipe or trophy needs a picture: add it to `tools/render_items.gd`. A new ending needs an
+  `art` list in `data/endings.json`. `test_everything_has_its_paint` says what's missing.
 - A new model: name its textures with `tools/name_glb_textures.py`, import, then `tools/set_texture_imports.sh`.
 
 ## Smoother combat moves (2026-12-22, Claude, on top of PR #51)

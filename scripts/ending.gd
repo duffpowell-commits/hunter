@@ -131,6 +131,8 @@ func start_credits() -> void:
 	text.visible = false
 	sub.visible = false
 	dots.text = "HOLD TO SPEED UP"
+	dots.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT   # the names roll up the middle
+	dots.offset_right = -28
 	get_node("Shade").color.a = 0.72       # the last picture stays, further back, behind the names
 	roll = VBoxContainer.new()
 	roll.name = "Credits"

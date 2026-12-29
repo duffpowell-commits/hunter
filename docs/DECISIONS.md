@@ -45,7 +45,19 @@ Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour
     warns from the edge nearest him. Before, that warning was off the screen with him. Looks only: the wind-up, the
     ground ring and the hit are as they were. Picture: `docs/renders/art/warnings_clear.jpg`.
 
-**Still plain:** ending cards, item pictures, buttons, the training dummy, warning rings.
+11. *The rest of the screens* (Duff, Dec 29: match the art through the entire game in the locked look). Menus, sheets,
+    buttons, sliders, scroll bars, captions, STRIKE and MOVE are painted plates and brush rings (`tools/gen_paint_ui.py`
+    -> `assets/art/ui/`, put on in `scripts/ui.gd`). HIGH CONTRAST keeps its flat black and white. Slam, rock and
+    gas marks are one brushed circle (`Paint.ground`), and the paint ends exactly where the hit does. HP bars are one
+    stroke. The bag, workshop, trophy wall and map show pictures of the game's own models (`tools/render_items.gd`), an
+    eaten boss speaks with his face, and each ending has pictures from the game's places (`tools/render_cards.gd`).
+    `test_everything_has_its_paint` fails when something new has none.
+12. *A caption lifts a lowered line* (Dec 29). A voice box that had stepped down between the buttons was covered by
+    the next caption. `_step_down` now moves it up. The wound-up finish of a low punch lets go of a target that has
+    left the scene (`low_reach.gd`): same hits, no more errors in a full run.
+
+**Still plain:** the training arena and the movement test (tools, not in play), and the letters: the title and
+prompts use the engine's own font. No lettering has been picked.
 
 ## 2026-12-22: smoother combat moves (Claude; Duff on the combat film: "Fix all seven")
 

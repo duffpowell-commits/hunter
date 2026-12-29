@@ -4253,7 +4253,7 @@ func test_bag_grid() -> void:
 	var bag: GridContainer = sh.find_child("Bag", true, false)
 	check(bag != null and bag.get_child_count() == 24, "the cold room shows all 24 slots")
 	var first: Button = bag.get_child(0)
-	check(first.text.begins_with("%d" % stack) and not first.disabled and (bag.get_child(5) as Button).disabled, "filled slots show a count; empty ones are blank")
+	check((first.get_node("Count") as Label).text == "x%d" % stack and not first.disabled and (bag.get_child(5) as Button).disabled, "filled slots show a count; empty ones are blank")
 	check(first.size.y >= UI.MIN_TOUCH - 0.5 and bag.size.x <= 860.0, "slots are touch-sized and the grid fits a phone's width (%.0f wide)" % bag.size.x)
 	first.pressed.emit()
 	check((sh.find_child("Picked", true, false) as Label).text == "CANDLE x%d" % (stack + 2), "tapping a slot names what is in it")
@@ -5011,6 +5011,47 @@ func test_a_warning_is_never_covered() -> void:
 
 ## Vig, build 176: Vesper's line lay over the fight by the far wall. A line in a box steps down to the strip between
 ## the buttons while a fighter stands under it, both hands, and never lands on a button.
+## The locked look goes all the way through (Duff, Dec 29 2026: "match art throughout the entire game"): whatever
+## you can carry, make or hang up has a picture, whoever speaks has a face, every ending has its own pictures, and
+## a slam's mark on the floor still shows exactly the ground it hits.
+func test_everything_has_its_paint() -> void:
+	const UIx = preload("res://scripts/ui.gd")
+	const PaintX = preload("res://scripts/paint.gd")
+	const Sheets = preload("res://scripts/lair_sheets.gd")
+	var book: Dictionary = GameData.load_json("recipes")
+	for id: String in book.items:
+		check(UIx.picture("items", id) != null, "%s has a picture" % id)
+		check(Sheets.short_name(str(book.items[id].name)).split("\n").size() <= 2, "%s fits its slot on two lines" % id)
+	for r: Dictionary in book.recipes:
+		check(UIx.picture("items", Sheets._shown(r)) != null, "recipe %s has a picture" % r.id)
+	for t: String in GameData.load_json("trophies").trophies:
+		check(UIx.picture("items", "trophy_" + t) != null, "trophy %s has a picture" % t)
+	for v: String in DirAccess.get_files_at("res://data/voices"):
+		if v.ends_with(".json"):
+			check(UIx.picture("faces", v.get_basename()) != null, "%s has a face" % v.get_basename())
+	var ends: Dictionary = GameData.load_json("endings")
+	for e: Dictionary in ends.endings:
+		check(e.get("art", []).size() == e.cards.size() + 1, "ending %s: one picture for the title and each card" % e.id)
+		for p: String in e.get("art", []):
+			check(ResourceLoader.exists("res://assets/art/cards/%s.jpg" % p), "ending %s: %s is there" % [e.id, p])
+	for piece: String in PaintX.MARK_EDGE:
+		var mark := PaintX.ground(piece, 2.0, Color.WHITE)
+		var half: float = (mark.mesh as QuadMesh).size.x / 2.0
+		var img: Image = (mark.material_override as StandardMaterial3D).albedo_texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		var mid := img.get_width() / 2.0
+		for way: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP, Vector2(1, 1).normalized()]:
+			var alpha := func(metres: float) -> float:
+				var at := Vector2(mid, mid) + way * metres / half * mid
+				return img.get_pixelv(Vector2i(at.clamp(Vector2.ZERO, Vector2.ONE * (img.get_width() - 1)))).a
+			check(alpha.call(2.06) < 0.1, "%s: no paint beyond what it hits (%s)" % [piece, way])
+			check([1.88, 1.92, 1.95].any(func(d): return alpha.call(d) > 0.4), "%s: painted up to its edge (%s)" % [piece, way])
+		mark.free()
+	for id: String in UIx.THUMBS:
+		check(UIx.THUMBS[id] is Texture2D, "%s stays loaded while the thumb is drawn" % id)
+
+
 func test_lines_step_off_the_fighters() -> void:
 	const Voice = preload("res://scripts/voice_box.gd")
 	var save: Node = root.get_node("Save")
@@ -5049,6 +5090,18 @@ func test_lines_step_off_the_fighters() -> void:
 		for c in g.get_children():
 			if c is Button and c.visible:
 				check(not c.get_global_rect().intersects(box.get_global_rect()), "clear of %s (left-handed %s)" % [str(c.text).replace("\n", " "), left])
+		# A caption that starts under the lowered line lifts it; it never prints over his words.
+		var subs: Node = root.get_node("Subs")
+		subs.say("[Vig yips hello, and then he yips again because nobody answered him the first time]")
+		subs._process(0.0)
+		await process_frame
+		await process_frame
+		check(subs.showing() != "" and subs._bg.size.y > 30.0, "a caption is up (control)")
+		g._step_down(cam)
+		await process_frame
+		var top_of_it: float = root.get_visible_rect().end.y - 16.0 - subs._bg.size.y      # it grows up from the bottom edge
+		check(box.get_global_rect().end.y <= top_of_it, "a caption never covers the line (%s above %s)" % [box.get_global_rect(), top_of_it])
+		subs.clear()
 		# A long warning at the side of the screen slides in whole.
 		var warn: Label3D = g.arena._warn
 		var stood: Vector3 = g.arena.dummy.global_position

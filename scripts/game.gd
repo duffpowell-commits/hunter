@@ -423,6 +423,11 @@ func _step_down(cam: Camera3D) -> void:
 			continue
 		if not get_tree().get_nodes_in_group("sheet").is_empty():
 			continue
+		if c.low != Vector3.ZERO:             # a caption that starts under it lifts it; it doesn't bob back down after
+			var above := _low_slot(c.size.y + 20.0)
+			if above.z < c.low.z and above.y - above.x >= 300.0:
+				c.low = above
+				c._place()
 		if c.moved_ms != 0 and Time.get_ticks_msec() - c.moved_ms < LINE_STAYS_MS:
 			continue
 		var box: Rect2 = c.get_global_rect()

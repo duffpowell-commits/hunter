@@ -152,7 +152,7 @@ static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 	room.add_child(UI.label("CASH %d   PARTS %d   HEAT %d   CORRUPTION %d" % [int(p.cash), int(p.parts), int(p.heat), int(p.corruption)], 18))
 	room.add_child(UI.label("NIGHTS %d   RAIDS WON %d, LOST %d   BAG %d/%d SLOTS (stacks of %d)" % [int(p.nights), int(p.raids_won), int(p.raids_lost), LairRules.slots_used(p, int(lair.inventory.stack)), int(lair.inventory.slots), int(lair.inventory.stack)], 16, UI.DIM))
 	# M9: the bag as a grid of slots (BUILD_SPEC: 24 slots, with stacks). One cell per stack, so a
-	# full bag looks full. Each cell shows the count and a short name; tap it for the full name.
+	# full bag looks full. Each cell shows its picture, a short name and the count; tap it for the full name.
 	var cells := LairRules.bag_cells(p, int(lair.inventory.stack))
 	var grid := GridContainer.new()
 	grid.name = "Bag"
@@ -173,7 +173,20 @@ static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 		if i < cells.size():
 			var id := str(cells[i].id)
 			var full: String = items.get(id, {}).get("name", preload("res://scripts/realms.gd").loot_name(id))
-			cell.text = "%d\n%s" % [int(cells[i].count), full.left(9)]
+			cell.text = short_name(full)
+			if Array(cell.text.split("\n")).any(func(w): return w.length() > 9):
+				cell.add_theme_font_size_override("font_size", UI.font_size(11))
+			var count := UI.label("x%d" % int(cells[i].count), 13, UI.ACCENT)      # on the picture's corner, never cut off
+			count.name = "Count"
+			count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			count.autowrap_mode = TextServer.AUTOWRAP_OFF
+			count.add_theme_color_override("font_outline_color", Color.BLACK)
+			count.add_theme_constant_override("outline_size", 6)
+			count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			count.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+			count.grow_vertical = Control.GROW_DIRECTION_BEGIN
+			count.position += Vector2(8, -4)
+			cell.add_child(count)
 			UI.with_picture(cell, "items", id, 42)
 			for state in ["normal", "hover", "pressed", "focus"]:      # a slot is small: less margin, more picture
 				var sb: StyleBox = UI.theme().get_stylebox(state, "Button").duplicate()
@@ -360,3 +373,11 @@ static func contract(game: Control) -> VBoxContainer:
 		else:
 			sh.add_child(UI.label("[ CLAUSE IN SMALL PRINT YOU CAN'T READ ]", 16, UI.DIM))
 	return sh
+
+
+## A bag slot's name on two short lines: "STAINED GLASS" -> "STAINED\nGLASS", never cut mid-word on a phone.
+static func short_name(full: String) -> String:
+	var words := full.split(" ", false)
+	if words.size() < 2:
+		return full
+	return " ".join(words.slice(0, words.size() - 1)) + "\n" + words[-1]
