@@ -919,8 +919,18 @@ func _on_voice_unlocked() -> void:
 	var sh := UI.sheet(self, 620)
 	var pews_rules: Variant = arena.get("rules")
 	var voice: Dictionary = pews_rules.config.get("voice", {}) if pews_rules != null else {}
-	sh.add_child(UI.label(str(voice.get("name", "BROTHER VESPER LYLE")), 26, UI.ACCENT))
-	sh.add_child(UI.label(str(voice.get("dialogue", "You ate me mid-sermon. The congregation will hear of this.")), 19))
+	# Whose voice it is: his face beside what he says.
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UI.GAP)
+	sh.add_child(row)
+	var vid := str(voice.get("id", "vesper"))
+	row.add_child(VoiceBox.disc(vid, GameData.load_json("voices/" + vid), 112))
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(words)
+	words.add_child(UI.label(str(voice.get("name", "BROTHER VESPER LYLE")), 26, UI.ACCENT))
+	words.add_child(UI.label(str(voice.get("dialogue", "You ate me mid-sermon. The congregation will hear of this.")), 19))
 	sh.add_child(UI.button("CLOSE", func(): UI.close_sheet(sh), 88))
 	get_node("/root/Subs").cue("[a new voice speaks in your head]")
 	checkpoint()

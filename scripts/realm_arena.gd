@@ -912,20 +912,8 @@ func _hurt(kind: String, amount: int, from: Vector3, power := 0.5) -> bool:
 
 
 func _disc(at: Vector3, radius: float, c: Color) -> Node3D:
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = 0.02
-	cm.radial_segments = 24
-	mi.mesh = cm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(c.r, c.g, c.b, 0.6)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.position = at + Vector3(0, 0.03, 0)
+	var mi := Paint.ground("mark", radius, Color(c.r, c.g, c.b, 0.92))
+	mi.position = at + Vector3(0, 0.04, 0)
 	add_child(mi)
 	return mi
 

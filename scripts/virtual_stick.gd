@@ -71,10 +71,15 @@ func _draw() -> void:
 			return
 		# Nov 26 (8.5 pass): an idle hint so a first-timer sees where to move (it was blank).
 		var c := home()
-		draw_arc(c, 60, 0, TAU, 40, Color(1, 1, 1, 0.22), 3.0)
-		draw_circle(c, 24, Color(1, 1, 1, 0.18))
+		_painted("ring", c, 60, Color(1, 0.92, 0.8, 0.45))
+		_painted("knob_dim", c, 26, Color(1, 1, 1, 0.6))
 		draw_string(ThemeDB.fallback_font, c + Vector2(-60, 92), "MOVE", HORIZONTAL_ALIGNMENT_CENTER, 120, UI.font_size(20), Color(1, 1, 1, 1.0 if UI.contrast() else 0.55))
 		return
-	draw_circle(_origin, RADIUS, Color(1, 1, 1, 0.08))
-	draw_arc(_origin, RADIUS, 0, TAU, 48, Color(1, 1, 1, 0.3), 3.0)
-	draw_circle(_origin + vec * RADIUS, 36, Color(UI.ACCENT, 0.7))
+	_painted("ring", _origin, RADIUS, Color(1, 0.92, 0.8, 0.6))
+	_painted("knob", _origin + vec * RADIUS, 36, Color(1, 1, 1, 0.9))
+
+
+## A painted round thing whose paint ends at radius r (tools/gen_paint_ui.py: the ring at 117 of 128, a knob at 38 of 48).
+func _painted(piece: String, at: Vector2, r: float, tint: Color) -> void:
+	var half := r * (128.0 / 117.0 if piece == "ring" else 48.0 / 38.0)
+	draw_texture_rect(load(UI.ART % piece), Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, tint)

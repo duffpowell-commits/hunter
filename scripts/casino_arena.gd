@@ -368,20 +368,6 @@ func choose_finisher(method: String) -> Dictionary:
 	return result
 
 
-func _pipe_mesh(id: String) -> MeshInstance3D:
-	if id != "roulette_duster":
-		return super._pipe_mesh(id)
-	var mesh := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.08
-	ring.outer_radius = 0.18
-	ring.rings = 12
-	ring.ring_segments = 8
-	mesh.mesh = ring
-	mesh.material_override = _toon(Color("d5aa59"))
-	return mesh
-
-
 func realm_combat_active() -> bool:
 	return _vault_run or not boss_defeated
 

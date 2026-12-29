@@ -40,13 +40,7 @@ static func forget_all() -> void:
 func _ready() -> void:
 	name = "Explainer"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.03, 0.05, 0.88)
-	sb.border_color = UI.ACCENT
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(10)
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", UI.strip(Vector2(12, 10), Color(1.7, 1.35, 1.0)))
 	_label = UI.label("", 17)
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_label)

@@ -14,6 +14,7 @@ signal weapon_changed(id: String, durability: int)
 
 const Character3D = preload("res://scripts/character3d.gd")
 const PaintedBody = preload("res://scripts/painted_body.gd")
+const Paint = preload("res://scripts/paint.gd")
 const PaintedRoom = preload("res://scripts/painted_room.gd")
 ## Things you can pick up sit a little brighter than the room, so they read as yours to take.
 const PROP_PAINT := {"amb": 0.75, "amb_up": "d8c8a8", "amb_dn": "4a3a28", "rim": 0.9, "rim_color": "f3d9a4"}
@@ -968,7 +969,7 @@ func _update_sight() -> void:
 		var label := mk.get_node("Text") as Label3D
 		label.text = look[0]
 		label.modulate = UI.key(look[1])
-		(mk.get_node("Ring") as MeshInstance3D).material_override.albedo_color = Color(UI.key(look[1]), 0.55)
+		(mk.get_node("Ring") as MeshInstance3D).material_override.albedo_color = Color(UI.key(look[1]), 0.8)
 		mk.visible = true
 	for id in _marks:
 		if not live.has(id) and is_instance_valid(_marks[id]):
@@ -988,20 +989,9 @@ func _make_mark(t: Character3D) -> Node3D:
 	label.no_depth_test = true
 	label.position = Vector3(0, 2.9, 0)
 	mk.add_child(label)
-	var ring := MeshInstance3D.new()
+	var ring := Paint.ground("mark", 0.7, Color.WHITE)
 	ring.name = "Ring"
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.7
-	cm.bottom_radius = 0.7
-	cm.height = 0.02
-	cm.radial_segments = 24
-	ring.mesh = cm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.no_depth_test = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring.material_override = mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(ring.material_override as StandardMaterial3D).no_depth_test = true
 	ring.position.y = 0.05
 	mk.add_child(ring)
 	t.add_child(mk)

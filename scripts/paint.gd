@@ -57,3 +57,32 @@ static func mesh_of(path: String) -> MeshInstance3D:
 	mi.mesh = _kept[path][0]
 	mi.skin = _kept[path][1]
 	return mi
+
+
+## A flat, unlit painted picture in the world (tools/gen_paint_ui.py), tinted: floor marks, flames, bars.
+static func flat(piece: String, tint: Color, billboard := false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = load("res://assets/art/ui/%s.png" % piece)
+	m.albedo_color = tint
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if billboard:
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+	return m
+
+
+## A brushed circle on the floor. The paint ends at `radius`, so what's painted is what's hit.
+const MARK_EDGE := {"mark": 0.973, "loop": 0.97}
+
+
+static func ground(piece: String, radius: float, tint: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.orientation = PlaneMesh.FACE_Y
+	q.size = Vector2.ONE * radius * 2.0 / float(MARK_EDGE[piece])
+	mi.mesh = q
+	mi.material_override = flat(piece, tint)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi

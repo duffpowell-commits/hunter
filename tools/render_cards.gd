@@ -1,14 +1,24 @@
 extends SceneTree
-## Pictures behind the four opening cards, staged in the game's own rooms with its own people.
+## Pictures behind the four opening cards and the endings, staged in the game's own rooms with its own people.
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 \
-##     --script tools/render_cards.gd -- [1,2,3,4]     -> assets/art/cards/<n>.jpg   (re-import after)
-## card -> [place, who's in it {name: [x, z, heading]}, camera from, camera to, fov]
+##     --script tools/render_cards.gd -- [1,2,..,end_desk]     -> assets/art/cards/<name>.jpg   (re-import after)
+## card -> [place, who's in it {name: [x, z, heading]}, camera from, camera to, fov, what they do (optional)]
+## Which ending shows which: data/endings.json "art".
 
 const CARDS := {
 	"1": ["nursery", {}, Vector3(3.2, 1.9, -0.6), Vector3(5.7, 0.35, -2.9), 34.0],
 	"2": ["price", {"boss": [0.0, -6.2, 0.10]}, Vector3(-1.15, 1.45, -3.2), Vector3(0.35, 1.25, -6.6), 34.0],
 	"3": ["casino", {"hero": [0.9, 0.6, 2.6], "fox": [1.75, 0.9]}, Vector3(-0.9, 1.5, 3.4), Vector3(0.5, 1.15, -1.0), 38.0],
 	"4": ["pews", {"boss": [0.0, -7.4, 0.0]}, Vector3(0.9, 1.1, -0.9), Vector3(-0.2, 1.35, -8.0), 36.0],
+	"end_office": ["price", {}, Vector3(0.0, 1.7, 3.0), Vector3(0.0, 1.2, -8.0), 40.0],
+	"end_desk": ["price", {}, Vector3(1.5, 1.75, -4.9), Vector3(-0.1, 0.8, -7.2), 34.0],
+	"end_price": ["price", {"boss": [0.2, -6.0, 0.3], "hero": [-1.35, -3.7, 2.9]}, Vector3(-0.35, 1.6, -1.2), Vector3(-0.1, 1.2, -6.4), 34.0],
+	"end_down": ["price", {"boss": [0.5, -5.2, 0.3], "hero": [-0.7, -6.0, 0.35]}, Vector3(1.4, 1.25, -1.9), Vector3(-0.1, 0.75, -6.0), 36.0, {"boss": "die"}],
+	"end_partner": ["price", {"hero": [0.0, -8.15, 0.0]}, Vector3(-0.8, 1.35, -4.3), Vector3(0.1, 1.2, -8.2), 34.0],
+	"end_cain": ["price", {"hero": [0.35, -5.6, 0.25]}, Vector3(-0.35, 1.55, -3.9), Vector3(0.2, 1.52, -5.7), 30.0],
+	"end_files": ["price", {"hero": [-3.1, -7.0, -2.75]}, Vector3(-1.2, 1.5, -4.6), Vector3(-3.6, 1.25, -7.8), 38.0],
+	"end_home": ["lair", {"hero": [0.5, 1.2, 0.5], "fox": [1.4, 1.5]}, Vector3(-1.6, 1.5, 4.6), Vector3(0.7, 0.9, 0.6), 38.0],
+	"end_door": ["lair", {"hero": [0.2, -6.6, 3.1]}, Vector3(0.9, 1.5, -2.6), Vector3(0.0, 1.2, -8.6), 36.0],
 }
 
 
@@ -53,12 +63,24 @@ func _run() -> void:
 				p.model.rotation.y = p.heading
 		for bar in ar.find_children("HPBar", "", true, false):
 			bar.visible = false
+		for mark in ar.find_children("*", "MeshInstance3D", true, false):      # "stand here" rings and arrows are the game's, not the place's
+			if mark.mesh is QuadMesh:
+				mark.layers = 0
+		if ar._pickup != null:
+			ar._pickup.visible = false
 		ar.fox.visible = who.has("fox")
 		if who.has("fox"):
 			ar.fox.global_position = Vector3(who.fox[0], 0.0, who.fox[1])
 			ar.fox.set_process(false)
 			ar.fox.set_physics_process(false)
-		for i in 50:
+		for w: String in (c[5] if c.size() > 5 else {}):
+			var p: Node3D = ar.hero if w == "hero" else ar.dummy
+			if c[5][w] == "die":
+				p.use_ragdoll = false
+				p.die(Vector3.ZERO)
+			else:
+				p.act(c[5][w])
+		for i in 90:
 			await physics_frame
 		var vp := SubViewport.new()
 		vp.size = Vector2i(1560, 720)

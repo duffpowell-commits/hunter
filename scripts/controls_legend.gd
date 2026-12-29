@@ -24,11 +24,7 @@ static func make(acts: Array) -> PanelContainer:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(UI.panel_color(), 0.8)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(10)
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", UI.strip(Vector2(10, 10)))
 	_label = UI.label("", 18)
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_label.autowrap_mode = TextServer.AUTOWRAP_OFF

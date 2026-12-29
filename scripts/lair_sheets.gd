@@ -61,6 +61,8 @@ static func _trophies(game: Control, sh: VBoxContainer) -> void:
 		var b := UI.button(text, func(): _pick_trophy(game, sh, i), 96)
 		b.name = "Slot%d" % i
 		b.add_theme_font_size_override("font_size", UI.font_size(16))
+		if not id.is_empty():
+			UI.with_picture(b, "items", "trophy_" + id, 60)
 		grid.add_child(b)
 
 
@@ -77,10 +79,10 @@ static func _pick_trophy(game: Control, sh: VBoxContainer, slot: int) -> void:
 	for id in p.trophies:
 		var t: Dictionary = tro.trophies.get(id, {})
 		var what := str(t.get(row, {}).get("what", ""))
-		grid.add_child(UI.button("%s: %s" % [t.get("name", id), what], func():
+		grid.add_child(UI.with_picture(UI.button("%s: %s" % [t.get("name", id), what], func():
 			LairRules.place_trophy(p, slot, str(id))
 			UI.close_sheet(pick)
-			_changed(game, sh, "trophy_wall"), 88))
+			_changed(game, sh, "trophy_wall"), 88), "items", "trophy_" + str(id), 60))
 	pick.add_child(UI.button("EMPTY THIS SLOT", func():
 		LairRules.place_trophy(p, slot, "")
 		UI.close_sheet(pick)
@@ -103,7 +105,19 @@ static func _workshop(game: Control, sh: VBoxContainer) -> void:
 		var level := " (LV %d/%d)" % [int(p.upgrades.get(r.id, 0)), int(r.get("max_level", 1))] if r.kind == "upgrade" else ""
 		var cell := VBoxContainer.new()        # what it is, then its button, together in one column
 		cell.alignment = BoxContainer.ALIGNMENT_END
-		cell.add_child(UI.label("%s%s: %s. Costs %s." % [r.name, level, r.what, ", ".join(cost)], 16))
+		var top := HBoxContainer.new()         # what you'd make, or what goes into it, beside the words
+		top.add_theme_constant_override("separation", 10)
+		var pic := TextureRect.new()
+		pic.texture = UI.picture("items", _shown(r))
+		pic.custom_minimum_size = Vector2(56, 56)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top.add_child(pic)
+		var words := UI.label("%s%s: %s. Costs %s." % [r.name, level, r.what, ", ".join(cost)], 16)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(words)
+		cell.add_child(top)
 		var block := LairRules.craft_block(p, r, lair)
 		var b := UI.button("CRAFT " + str(r.name) if block.is_empty() else block, func():
 			if LairRules.craft(p, r, lair):
@@ -115,6 +129,14 @@ static func _workshop(game: Control, sh: VBoxContainer) -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cell.add_child(b)
 		list.add_child(cell)
+
+
+## The picture for a recipe: the thing it makes, or the last thing that goes into an upgrade.
+static func _shown(r: Dictionary) -> String:
+	if r.has("makes"):
+		return str(r.makes)
+	var from: Array = r.cost.keys().filter(func(k): return str(k) != "parts")
+	return str(from[-1]) if not from.is_empty() else ""
 
 
 # ---------------------------------------------------------------- cold room (stores)
@@ -152,6 +174,13 @@ static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 			var id := str(cells[i].id)
 			var full: String = items.get(id, {}).get("name", preload("res://scripts/realms.gd").loot_name(id))
 			cell.text = "%d\n%s" % [int(cells[i].count), full.left(9)]
+			UI.with_picture(cell, "items", id, 42)
+			for state in ["normal", "hover", "pressed", "focus"]:      # a slot is small: less margin, more picture
+				var sb: StyleBox = UI.theme().get_stylebox(state, "Button").duplicate()
+				sb.content_margin_left = 8
+				sb.content_margin_right = 6
+				cell.add_theme_stylebox_override(state, sb)
+			cell.add_theme_constant_override("h_separation", 4)
 			cell.pressed.connect(func(): picked.text = "%s x%d" % [full, int(p.inventory.get(id, 0))])
 		else:
 			cell.text = ""
@@ -177,6 +206,7 @@ static func _voices(game: Control, sh: VBoxContainer) -> void:
 		var text := "SLOT %d (%s): %s" % [slot + 1, ["UP", "DOWN"][slot], "EMPTY" if id.is_empty() else _voice_label(p, id)]
 		var b := UI.button(text, func(): _pick_voice(game, sh, slot), 88)
 		b.name = "VoiceSlot%d" % slot
+		UI.with_picture(b, "faces", id, 60)
 		b.add_theme_font_size_override("font_size", UI.font_size(17))
 		if not id.is_empty() and LairRules.voice_locked(p, id):
 			b.modulate = Color(0.7,0.7,0.7)
@@ -213,6 +243,7 @@ static func _pick_voice(game: Control, sh: VBoxContainer, slot: int) -> void:
 			LairRules.equip_voice(p, slot, str(id))
 			UI.close_sheet(pick)
 			_changed(game, sh, "voices"), 88)
+		UI.with_picture(choice, "faces", str(id), 60)
 		if LairRules.voice_locked(p, str(id)):
 			choice.modulate = Color(0.7,0.7,0.7)
 		grid.add_child(choice)
@@ -235,6 +266,7 @@ static func _map(game: Control, sh: VBoxContainer) -> void:
 			UI.close_sheet(sh)
 			game.call("start_hunt", str(r.id)), 80)
 		b.name = "Realm_" + str(r.id)
+		UI.with_picture(b, "faces", str(r.get("boss_short", "")).to_lower(), 56)
 		b.disabled = not open_ or pending
 		b.add_theme_font_size_override("font_size", UI.font_size(17))
 		grid.add_child(b)

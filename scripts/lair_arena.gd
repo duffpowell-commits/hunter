@@ -215,19 +215,7 @@ func _label(text: String, at: Vector3) -> void:
 
 ## A flat lit ring on the floor: "stand here" for a station. Unshaded, so it reads in every look.
 func _glow_ring(at: Vector3, r: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = r - 0.09
-	tm.outer_radius = r
-	tm.rings = 24
-	tm.ring_segments = 6
-	mi.mesh = tm
-	mi.scale = Vector3(1, 0.15, 1)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color("e8a33d")
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mi := Paint.ground("loop", r, Color("e8a33d"))
 	mi.position = at
 	add_child(mi)
 	return mi
@@ -254,16 +242,11 @@ func _build_next_marker(at: Vector3) -> void:
 	l.add_to_group("place_first")
 	next_marker.add_child(l)
 	var arrow := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.28
-	cm.bottom_radius = 0.0
-	cm.height = 0.45
-	cm.radial_segments = 4
-	arrow.mesh = cm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = UI.key("warn")
-	arrow.material_override = mat
+	var q := QuadMesh.new()
+	q.size = Vector2(0.6, 0.6)
+	arrow.mesh = q
+	arrow.material_override = Paint.flat("arrow", UI.key("warn"), true)
+	arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	arrow.add_to_group("place_mark")
 	next_marker.add_child(arrow)
 
@@ -361,14 +344,11 @@ func _fill_shrine(p: Dictionary) -> void:
 			continue
 		var voice := GameData.load_json("voices/" + id)
 		var orb := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.16
-		sm.height = 0.32
-		orb.mesh = sm
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = Color(str(voice.get("color", "8b718f")))
-		orb.material_override = mat
+		var q := QuadMesh.new()            # a voice burns like a candle, in its own colour
+		q.size = Vector2(0.30, 0.52)
+		orb.mesh = q
+		orb.material_override = Paint.flat("flame", Color(str(voice.get("color", "8b718f"))).lightened(0.35), true)
+		orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		orb.position = Vector3(0.4, 1.5 - float(i) * 0.5, 0)
 		orb.name = "Voice_%s" % id
 		_shrine.add_child(orb)
