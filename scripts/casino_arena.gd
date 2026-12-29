@@ -416,7 +416,7 @@ func _ko(result: Dictionary) -> void:
 func _light_roulette() -> void:
 	wheel_lit = true
 	var wheel := _place.get_node("Roul") as MeshInstance3D
-	(wheel.material_override as ShaderMaterial).set_shader_parameter("emit", 5.0)
+	(wheel.material_override as ShaderMaterial).set_shader_parameter("emit", 1.8)      # more than this and the crimson burns out to pink
 	(wheel.material_override as ShaderMaterial).set_shader_parameter("gain", 1.7)
 
 
