@@ -1,0 +1,478 @@
+{
+ "_why": "Dec 23 2026: painted people in place of the mannequin. people.<who>.<form> = a painted mesh on the shared 65-bone skeleton and how it's lit; bones = the bone lengths they were all sculpted on (Cain's), put back after every pose because the shared clips carry the mannequin's; relax = open fingers when nobody's making a fist. Looks only: nothing here reaches the rules. Anyone not listed, or whose model file isn't in the repo yet, stays a mannequin.",
+ "_why_big_moment": "Duff, Dec 23 2026: the demon in big moments only. He doubles over (assets/anims/cain_let_it_out.glb, beats in anim_events.json), the horns break through for a second, then these: seconds of demon, then horns alone, then himself. About five in all. Another moment calls hunt_arena.gd show_demon().",
+ "big_moment": {"demon": 3.0, "horns": 0.9},
+ "people": {
+  "cain": {
+   "human": {
+    "mesh": "res://assets/models/cain/cain_human.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.34,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 0.8,
+     "rim_color": "b9c2d6"
+    }
+   },
+   "horns": {
+    "mesh": "res://assets/models/cain/cain_horns.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.34,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.1,
+     "rim_color": "b9c2d6",
+     "gain": 1.1,
+     "emit": 1.0
+    }
+   },
+   "demon": {
+    "mesh": "res://assets/models/cain/cain_demon.glb",
+    "scale": 1.1,
+    "paint": {
+     "amb": 0.7,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 0.9,
+     "rim_color": "b9c2d6",
+     "gain": 1.1,
+     "emit": 0.45,
+     "normal_strength": 0.5
+    }
+   }
+  },
+  "zealot": {
+   "human": {
+    "mesh": "res://assets/models/people/zealot.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.32,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 0.8,
+     "rim_color": "b9c2d6"
+    }
+   }
+  },
+  "choir": {
+   "human": {
+    "mesh": "res://assets/models/people/choir.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.32,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 0.8,
+     "rim_color": "b9c2d6"
+    }
+   }
+  },
+  "_why_extras": "Pieces worn on top. turned = only once his fight turns (boss phase 2 on): he passes as human until then. shadow = before that it shows in his shadow alone (art direction, Dec 21). Vesper and Price: Duff's yes for this repo, Dec 23 2026.",
+  "vesper": {
+   "human": {
+    "mesh": "res://assets/models/people/vesper.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.32,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 0.8,
+     "rim_color": "b9c2d6"
+    }
+   },
+   "extras": [
+    {
+     "mesh": "res://assets/models/people/vesper_ring.glb",
+     "turned": true,
+     "paint": {
+      "amb": 0.7,
+      "amb_up": "d8c8a8",
+      "amb_dn": "4a3a28",
+      "emit": 2.0
+     }
+    }
+   ]
+  },
+  "price": {
+   "human": {
+    "mesh": "res://assets/models/people/price.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6"
+    }
+   },
+   "extras": [
+    {
+     "mesh": "res://assets/models/people/price_case.glb",
+     "paint": {
+      "amb": 0.4,
+      "amb_up": "b8b2ac",
+      "amb_dn": "2a221e"
+     }
+    },
+    {
+     "mesh": "res://assets/models/people/price_horns.glb",
+     "turned": true,
+     "shadow": true,
+     "paint": {
+      "amb": 0.5,
+      "amb_up": "b8b2ac",
+      "amb_dn": "2a221e",
+      "rim": 0.8,
+      "rim_color": "b9c2d6"
+     }
+    }
+   ]
+  },
+  "_why_copy": "Ines's mirror copies of Cain: his own body, silvered.",
+  "copy": {
+   "human": {
+    "mesh": "res://assets/models/cain/cain_human.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.9,
+     "amb_up": "cfc8f0",
+     "amb_dn": "5a5080",
+     "rim": 2.4,
+     "rim_color": "cdbfff",
+     "gain": 0.9
+    }
+   }
+  },
+  "stone_brute": {
+   "human": {
+    "mesh": "res://assets/models/people/stone_brute.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.2,
+     "rim_color": "b9c2d6",
+     "emit": 1.3,
+     "gain": 1.2
+    }
+   }
+  },
+  "grub": {
+   "human": {
+    "mesh": "res://assets/models/people/grub.glb",
+    "scale": 1.0,
+    "crawls": true,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6"
+    }
+   }
+  },
+  "gus": {
+   "human": {
+    "mesh": "res://assets/models/people/gus.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.1
+    }
+   }
+  },
+  "rook": {
+   "human": {
+    "mesh": "res://assets/models/people/rook.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.25
+    }
+   }
+  },
+  "ines": {
+   "human": {
+    "mesh": "res://assets/models/people/ines.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.1
+    }
+   },
+   "extras": [
+    {
+     "_why": "the rapier in her right hand",
+     "mesh": "res://assets/models/ballroom/rapier.glb",
+     "bone": "hand_r",
+     "at": [
+      0.0,
+      0.0,
+      0.42
+     ],
+     "turn": [
+      90,
+      0,
+      0
+     ],
+     "paint": {
+      "amb": 0.34,
+      "amb_up": "b8b2ac",
+      "amb_dn": "2a221e",
+      "rim": 0.8,
+      "rim_color": "b9c2d6"
+     }
+    }
+   ]
+  },
+  "hollis": {
+   "human": {
+    "mesh": "res://assets/models/people/hollis.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.25
+    }
+   }
+  },
+  "loan_shark": {
+   "human": {
+    "mesh": "res://assets/models/people/loan_shark.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.2
+    }
+   }
+  },
+  "dealer": {
+   "human": {
+    "mesh": "res://assets/models/people/dealer.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.2
+    }
+   }
+  },
+  "chiseler": {
+   "human": {
+    "mesh": "res://assets/models/people/chiseler.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6"
+    }
+   }
+  },
+  "duelist": {
+   "human": {
+    "mesh": "res://assets/models/people/duelist.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6"
+    }
+   }
+  },
+  "nanny": {
+   "human": {
+    "mesh": "res://assets/models/people/nanny.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.1
+    }
+   }
+  },
+  "clerk": {
+   "human": {
+    "mesh": "res://assets/models/people/clerk.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6"
+    }
+   }
+  },
+  "security": {
+   "human": {
+    "mesh": "res://assets/models/people/security.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.4
+    }
+   }
+  },
+  "raider": {
+   "human": {
+    "mesh": "res://assets/models/people/raider.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 1.35
+    }
+   }
+  },
+  "furfur": {
+   "human": {
+    "mesh": "res://assets/models/people/furfur.glb",
+    "scale": 1.0,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6"
+    }
+   }
+  }
+ },
+ "bones": {
+  "pelvis": [0.0, -0.01025, 0.98871],
+  "spine_01": [0.0, 0.12704, -0.02746],
+  "spine_02": [0.0, 0.14016, 0.0],
+  "spine_03": [0.0, 0.14699, 0.0],
+  "neck_01": [0.0, 0.14509, -0.0],
+  "Head": [0.0, 0.09401, -0.0],
+  "clavicle_l": [0.02051, 0.07077, 0.01269],
+  "upperarm_l": [-0.0226, 0.16427, -0.01275],
+  "lowerarm_l": [0.0, 0.21529, -0.0],
+  "hand_l": [0.0, 0.24966, -0.0],
+  "index_01_l": [0.00805, 0.0968, 0.02354],
+  "index_02_l": [-0.0, 0.04384, 0.0],
+  "index_03_l": [0.0, 0.02689, 0.0],
+  "index_04_leaf_l": [0.0, 0.02046, 0.0],
+  "middle_01_l": [-0.00033, 0.09962, 0.00426],
+  "middle_02_l": [0.0, 0.04822, 0.0],
+  "middle_03_l": [-0.0, 0.03039, 0.0],
+  "middle_04_leaf_l": [-0.0, 0.02163, 0.0],
+  "pinky_01_l": [-0.01566, 0.08204, -0.03141],
+  "pinky_02_l": [0.0, 0.03507, -0.0],
+  "pinky_03_l": [-0.0, 0.02104, 0.0],
+  "pinky_04_leaf_l": [-0.0, 0.0187, 0.0],
+  "ring_01_l": [-0.00804, 0.09376, -0.01364],
+  "ring_02_l": [-0.0, 0.04442, -0.0],
+  "ring_03_l": [-0.0, 0.02864, -0.0],
+  "ring_04_leaf_l": [0.0, 0.02133, -0.0],
+  "thumb_01_l": [0.01498, 0.00897, 0.02103],
+  "thumb_02_l": [0.0, 0.04905, 0.0],
+  "thumb_03_l": [-0.0, 0.03843, -0.0],
+  "thumb_04_leaf_l": [-0.0, 0.0328, -0.0],
+  "clavicle_r": [-0.02051, 0.07077, 0.01269],
+  "upperarm_r": [0.0226, 0.16427, -0.01275],
+  "lowerarm_r": [-0.0, 0.21529, -0.0],
+  "hand_r": [-0.0, 0.24966, 0.0],
+  "index_01_r": [-0.00805, 0.0968, 0.02354],
+  "index_02_r": [-0.0, 0.04384, -0.0],
+  "index_03_r": [-0.0, 0.02689, -0.0],
+  "index_04_leaf_r": [-0.0, 0.02046, 0.0],
+  "middle_01_r": [0.00033, 0.09962, 0.00426],
+  "middle_02_r": [0.0, 0.04822, -0.0],
+  "middle_03_r": [0.0, 0.03039, 0.0],
+  "middle_04_leaf_r": [0.0, 0.02163, 0.0],
+  "pinky_01_r": [0.01566, 0.08204, -0.03141],
+  "pinky_02_r": [0.0, 0.03507, -0.0],
+  "pinky_03_r": [0.0, 0.02104, -0.0],
+  "pinky_04_leaf_r": [0.0, 0.0187, -0.0],
+  "ring_01_r": [0.00804, 0.09376, -0.01364],
+  "ring_02_r": [-0.0, 0.04442, -0.0],
+  "ring_03_r": [0.0, 0.02864, -0.0],
+  "ring_04_leaf_r": [-0.0, 0.02133, 0.0],
+  "thumb_01_r": [-0.01498, 0.00897, 0.02103],
+  "thumb_02_r": [-0.0, 0.04905, -0.0],
+  "thumb_03_r": [-0.0, 0.03843, 0.0],
+  "thumb_04_leaf_r": [-0.0, 0.0328, 0.0],
+  "thigh_l": [0.09485, -0.05366, 0.01119],
+  "calf_l": [0.0, 0.4469, -0.0],
+  "foot_l": [-0.0, 0.39388, 0.0],
+  "ball_l": [0.00897, 0.15102, -0.00678],
+  "ball_leaf_l": [-0.00128, 0.08203, -0.00255],
+  "thigh_r": [-0.09485, -0.05366, 0.01119],
+  "calf_r": [-0.0, 0.4469, -0.0],
+  "foot_r": [0.0, 0.39388, 0.0],
+  "ball_r": [-0.00898, 0.15102, -0.00676],
+  "ball_leaf_r": [0.00128, 0.08203, -0.00255]
+ },
+ "relax": {
+  "index_01_l": [0.06878, 0.69357, -0.05129, 0.71526],
+  "index_02_l": [0.13557, -0.0245, 0.01975, 0.99027],
+  "index_03_l": [0.10182, -0.0184, 0.01484, 0.99452],
+  "middle_01_l": [0.09367, 0.68531, -0.09882, 0.71541],
+  "middle_02_l": [0.21236, -0.02842, 0.0322, 0.97625],
+  "middle_03_l": [0.11956, -0.01605, 0.01618, 0.99257],
+  "pinky_01_l": [0.14847, 0.66876, -0.15134, 0.71261],
+  "pinky_02_l": [0.33648, -0.03745, 0.04776, 0.93973],
+  "pinky_03_l": [0.1539, -0.0171, 0.02281, 0.98767],
+  "ring_01_l": [0.13182, 0.67504, -0.12, 0.71592],
+  "ring_02_l": [0.28645, -0.04129, 0.04151, 0.9563],
+  "ring_03_l": [0.13638, -0.01951, 0.0187, 0.99029],
+  "thumb_01_l": [0.23445, 0.95617, -0.05249, 0.16741],
+  "thumb_02_l": [-0.02668, -0.0768, -0.03164, 0.99619],
+  "thumb_03_l": [-0.03681, -0.10723, -0.04483, 0.99254],
+  "index_01_r": [0.06878, -0.69357, 0.05129, 0.71526],
+  "index_02_r": [0.13557, 0.0245, -0.01975, 0.99027],
+  "index_03_r": [0.10182, 0.0184, -0.01484, 0.99452],
+  "middle_01_r": [0.09367, -0.68531, 0.09882, 0.71541],
+  "middle_02_r": [0.21236, 0.02842, -0.0322, 0.97625],
+  "middle_03_r": [0.11956, 0.01605, -0.01618, 0.99257],
+  "pinky_01_r": [0.14847, -0.66876, 0.15134, 0.71261],
+  "pinky_02_r": [0.33648, 0.03745, -0.04776, 0.93973],
+  "pinky_03_r": [0.1539, 0.0171, -0.02281, 0.98767],
+  "ring_01_r": [0.13182, -0.67504, 0.12, 0.71592],
+  "ring_02_r": [0.28645, 0.04129, -0.04151, 0.9563],
+  "ring_03_r": [0.13638, 0.01951, -0.0187, 0.99029],
+  "thumb_01_r": [0.23445, -0.95617, 0.05249, 0.16741],
+  "thumb_02_r": [-0.02668, 0.0768, 0.03164, 0.99619],
+  "thumb_03_r": [-0.03681, 0.10723, 0.04483, 0.99254]
+ }
+}

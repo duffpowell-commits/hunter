@@ -119,7 +119,7 @@
     "revive_hp_fraction": 0.5,
     "revive_delay": 1.2
   },
-  "_why_corruption": "BUILD_SPEC: three lair looks, 0-33, 34-66, 67-100. band_at holds the lowest value of looks 2 and 3. Each look: room light, floor, ink veins, blood candles; the hero's tint lerps toward hero_tint and horns grow to horn_scale.",
+  "_why_corruption": "BUILD_SPEC: three lair looks, 0-33, 34-66, 67-100. band_at holds the lowest value of looks 2 and 3. Each look: room light, and which painted pieces show (data/rooms/lair.json). Cain's body never follows it (Duff, Dec 23 2026: the demon in big moments only; data/people.json, big_moment).",
   "corruption": {
     "band_at": [
       34,
@@ -129,32 +129,17 @@
       {
         "name": "HOME",
         "ambient": "5d6470",
-        "floor": "3b3a40",
-        "wall": "26252b",
-        "light": "f0d2a0",
-        "veins": 0,
-        "hero_tint": "ffffff",
-        "horn_scale": 0.0
+        "light": "a9b6d2"
       },
       {
         "name": "STAINED",
-        "ambient": "6a5560",
-        "floor": "3a2f33",
-        "wall": "2a1f24",
-        "light": "e8a070",
-        "veins": 6,
-        "hero_tint": "ffd8d0",
-        "horn_scale": 0.6
+        "ambient": "5a5f6e",
+        "light": "96a5c2"
       },
       {
-        "name": "HELLMOUTH",
-        "ambient": "703a40",
-        "floor": "2e1a1c",
-        "wall": "220f12",
-        "light": "e05a3a",
-        "veins": 14,
-        "hero_tint": "ffb0a0",
-        "horn_scale": 1.0
+        "name": "HOLLOW",
+        "ambient": "4c5a72",
+        "light": "7c92bd"
       }
     ]
   },

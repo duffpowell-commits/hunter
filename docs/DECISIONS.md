@@ -1,5 +1,79 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-23: the whole game painted (Claude; Duff: "Get an art pass on hunter in its own lane please")
+
+**Looks only. No rule, timing, number, collision or save changed.** The look is the one Duff settled on
+Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour used sparingly.
+
+1. *People are skins on the same skeleton.* `scripts/painted_body.gd` + `data/people.json` hide the mannequin
+   and hang a painted mesh on the 65 bones; the pose the rules read isn't touched. Adding someone = a GLB
+   and a few lines of data. `test_everyone_is_painted` fails if a foe in the data has no model.
+2. *Places are data.* `scripts/painted_room.gd` builds `data/rooms/<id>.json`. The old boxes are still there,
+   felt but not drawn (`unseen`), and a test checks that each one has something painted standing on it and
+   that nothing painted looks solid without one.
+3. *Bosses pass as human until the fight turns* (boss phase 2). Vesper's ring of candles and Price's horns
+   show then; before it, Price's horns are in his shadow only. Duff OK'd both models for this repo Dec 23.
+4. *The lair* is a lived-in apartment. The third look is HOLLOW: colder and messier. It was HELLMOUTH, in red;
+   Duff ruled the red out on Dec 21.
+5. *Download size.* Textures of 512 and under are WebP, floors and Cain are Basis Universal
+   (`tools/set_texture_imports.sh` says why, with the numbers).
+6. *Meshy.* Grub, slot machine, roulette table, chandelier and cribs start from Meshy shapes (Duff's credits),
+   cut down and repainted. The Stone Brute was refused there and is hand-built. `assets/models/SOURCES.md`.
+7. *Autoplay* checks the lair's voice line before it waits for the fox: the line is up for three seconds and a
+   software renderer can spend them all watching the fox run.
+
+8. *Cain stays himself* (Duff, Dec 23: "Big moments only"). Corruption changes the lair, never his body. The demon
+   shows when he eats a boss, once the voice sheet closes: he doubles over (`cain_let_it_out.glb`, PR #50), the horns
+   break through, the demon comes out on the clip's roar, the horns go last. About five seconds from first horn to
+   himself. Beats in `data/anim_events.json`, the rest in `data/people.json` `big_moment`; another moment calls
+   `show_demon()` in `scripts/hunt_arena.gd`. The rules don't count it as a move, and walking off ends the clip.
+   Duff said yes to the boss moment on Dec 23 (9:04 PM CT). Any other scene is still to be chosen.
+
+9. *Nothing painted hides a fight* (Dec 24, Vig's play of build 176). Pieces taller than 1.3 m use
+   `shaders/paint_wall.gdshader` and open a soft hole in front of Cain, the boss and anyone standing
+   (`PaintedRoom.see`, fed by `hunt_arena.gd` `seen_people()`). A voice or tip box steps down between the buttons
+   while a fighter stands under it (`game.gd` `_step_down`), and lets taps through down there. A boss's warning
+   slides off the HP lines and back from the screen's edge (`_off_hud`, `_inside`). In a big moment the camera steps in and a light finds
+   Cain while he stands still. All looks only.
+
+10. *The boss heads, second go* (Duff, Dec 24: "The portraits still need work", then "Yes, do the others", then yes to
+   putting them in). The first heads had healed and blurred most of Cain's painted face away and put the iris under the
+   real eye. These keep the paint, then get their own bones, age, hair in separate locks and one thing that is only
+   theirs. 9,500 to 14,000 triangles each in play. Ines's cowl is violet now; the pale one washed out.
+11. *A boss's warning always reads* (Dec 24, Vig's play of build 182). It slides to the nearest spot clear of the buttons,
+    rings, lines, caption, red bars and a voice's box, keeps a size a phone can read, and a boss winding up off the screen
+    warns from the edge nearest him. Before, that warning was off the screen with him. Looks only: the wind-up, the
+    ground ring and the hit are as they were. Picture: `docs/renders/art/warnings_clear.jpg`.
+
+11. *The rest of the screens* (Duff, Dec 29: match the art through the entire game in the locked look). Menus, sheets,
+    buttons, sliders, scroll bars, captions, STRIKE and MOVE are painted plates and brush rings (`tools/gen_paint_ui.py`
+    -> `assets/art/ui/`, put on in `scripts/ui.gd`). HIGH CONTRAST keeps its flat black and white. Slam, rock and
+    gas marks are one brushed circle (`Paint.ground`), and the paint ends exactly where the hit does. HP bars are one
+    stroke. The bag, workshop, trophy wall and map show pictures of the game's own models (`tools/render_items.gd`), an
+    eaten boss speaks with his face, and each ending has pictures from the game's places (`tools/render_cards.gd`).
+    `test_everything_has_its_paint` fails when something new has none.
+12. *A caption lifts a lowered line* (Dec 29). A voice box that had stepped down between the buttons was covered by
+    the next caption. `_step_down` now moves it up. The wound-up finish of a low punch lets go of a target that has
+    left the scene (`low_reach.gd`): same hits, no more errors in a full run.
+
+13. *Paint moves nothing the rules measure from* (Dec 29, Codex on 9ab12b5). Painted pickups in the Casino and the
+    realms sat 11 to 20 cm lower than the old boxes, so they could be taken from up to 1.5 cm further, and the
+    self-play bot's path drifted from there. The node is back where the box's middle was and only the paint lies
+    lower. Self-play seeds 1, 2 and 3 (3 with BRUTAL) now match main `e72219f` at every physics tick: where Cain, the
+    boss and every minion stand, their HP and the move's clock. `test_paint_keeps_the_reach`.
+
+14. *The hook lands on a man on his feet* (Dec 29). Measured on the painted surfaces, the third punch of every combo
+    swung 25 cm wide of Rook from close in when his HP dropped; the clip was made for arm's length. `HookReach`
+    (`low_reach.gd` with no lean) pulls the arm alone onto him for the contact. Looks only: the self-play runs still
+    match main tick for tick. `test_the_hook_lands_on_a_man_on_his_feet`.
+
+15. *Three slips from Vig's play of build 203* (Dec 30). The STUDY tip names the boss you're hunting, not always Vesper.
+    A tip at the top moves down when a slot's timer adds a line above it. The trophy wall lists only what it gives.
+    `test_the_words_fit_where_you_are`.
+
+**Still plain:** the training arena and the movement test (tools, not in play), and the letters: the title and
+prompts use the engine's own font. No lettering has been picked.
+
 ## 2026-12-22: smoother combat moves (Claude; Duff on the combat film: "Fix all seven")
 
 **Rules did not change.** Every hit time, damage, reach, stun, i-frame, roll and lunge number is as it

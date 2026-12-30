@@ -47,7 +47,9 @@ const ACTIONS := {
 const REACTIONS := ["knockback", "getup", "hit_chest", "hit_head"]
 ## How long an action counts as "acting" when that isn't its clip's length. The rules (hit window,
 ## stun, the roll's travel) were tuned on these, so a longer or trimmed clip changes only the look.
-const RULE_TIME := {"hook": 0.4667, "getup": 0.0, "dodge": 1.4833}
+const RULE_TIME := {"hook": 0.4667, "getup": 0.0, "dodge": 1.4833, "let_it_out": 0.0}
+## Looks-only clips: walking off (faster than GET_UP_MOVE) ends them, and any other move replaces them.
+const SHOWN_ONLY := ["getup", "let_it_out"]
 ## Seconds into a clip when the blow is fully out. act(what, hit_in) starts the clip late and plays
 ## its wind-up faster or slower so that moment falls exactly when the rules land the hit.
 ## Why (Dec 22, 2026, Duff's combat film): hits landed up to 0.2 s before the fist got there.
@@ -106,6 +108,7 @@ var mode := "ground"
 ## ACTIONS). Why (Hunter M1, Nov 21): Hunter needs heavy, specials and weapon swings from the same
 ## CC0 clip library without editing ACTIONS for every game.
 var extra_actions := {}
+var extra_clips := {}                   # more clip libraries for this one character, like EXTRA_CLIPS
 var actions := {}                       # ACTIONS + extra_actions, built in _ready
 var dead := false
 var crouching := false
@@ -136,11 +139,17 @@ var _stop_t := 0.0
 var _flash := 0.0
 var _climb := {}
 var _buffer := {}                       # action -> seconds it stays queued
+var hold_turn := false                  # keep it turned for now (a big moment is still showing)
+var shown_turn := 0.0                   # looks only: how far the body on screen is turned off heading
 var dash_velocity := Vector3.ZERO       # a short scripted dash (Hunter's free-flow lunge, Nov 26)
 var dash_t := 0.0                       # seconds of dash left; it wins over the stick and root motion
 var guard := false                      # true = fists up when standing still (the arena sets it in a fight)
 var pose_blend: PoseBlend
 var low_reach: LowReach
+## The hook at a man on his feet: from close in, the clip swings wide of him (a hand and a half past Rook when the
+## damage counted). The same pull as a low strike, on the arm alone. Looks only (Codex on 827719a, Dec 29 2026).
+var hook_reach: LowReach
+const HOOK := ["cain/Hook", "r"]
 var _low := ""                          # the action playing as its kneeling twin ("" = none)
 var _swapped := false                   # this swing changed between high and low on the way (re_aim)
 var _down_t := -1.0                    # seconds since he was thrown off his feet; -1 = standing
@@ -176,10 +185,11 @@ func _ready() -> void:
 	anim = model.find_children("*", "AnimationPlayer", true, false)[0]
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	bind_skins(model, skeleton)
-	for lib in EXTRA_CLIPS:
+	var libs := EXTRA_CLIPS.merged(extra_clips)
+	for lib in libs:
 		if anim.has_animation_library(lib):
 			continue
-		var res: Resource = load(EXTRA_CLIPS[lib])
+		var res: Resource = load(libs[lib])
 		if res is AnimationLibrary:
 			anim.add_animation_library(lib, res)
 			continue
@@ -394,6 +404,10 @@ func _build_modifiers() -> void:
 	low_reach = LowReach.new()
 	low_reach.name = "LowReach"
 	skeleton.add_child(low_reach)
+	hook_reach = LowReach.new()
+	hook_reach.name = "HookReach"
+	hook_reach.lean = 0.0
+	skeleton.add_child(hook_reach)
 	foot_ik = FootIK.new()
 	foot_ik.name = "FootIK"
 	foot_ik.exclude = [get_rid()]
@@ -424,6 +438,7 @@ func _physics_process(dt: float) -> void:
 	tree.advance(sdt)
 	pose_blend.step(sdt)
 	low_reach.step(sdt)
+	hook_reach.step(sdt)
 	if _blend_req > 0.0:                   # after the tick that shows the new move's first pose
 		pose_blend.start(_blend_req)
 		_blend_req = 0.0
@@ -505,7 +520,9 @@ func _do_walk(dt: float, rm: Vector3) -> void:
 	var stepped := clampf(diff, -rate * dt, rate * dt)
 	heading = wrapf(heading + stepped, -PI, PI)
 	turned += absf(stepped)
-	model.rotation.y = heading
+	if not hold_turn and not _shot_on("let_it_out"):         # the show is over: he turns back at his own pace
+		shown_turn = move_toward(shown_turn, 0.0, turn_speed * 0.4 * dt)
+	model.rotation.y = heading + shown_turn
 	twist.yaw = clampf(wrapf(aim_h - heading, -PI, PI), -deg_to_rad(80), deg_to_rad(80)) if aim_target != null else 0.0
 	# Feed the tree.
 	var blend := speed_now
@@ -739,6 +756,8 @@ func _drop_shot(what: String, ease_out := -1.0) -> void:
 		return
 	if _swing.get("what", "") == what:
 		_swing = {}
+	if what == "hook":
+		hook_reach.let_go()
 	if _low == what:                           # a called-off punch lets go of him
 		_low = ""
 		low_reach.let_go()
@@ -753,6 +772,7 @@ func _clear_actions() -> void:
 	_led = ""
 	_acting.clear()
 	_buffer.clear()
+	hook_reach.stop()
 	low_reach.stop()                           # nobody steps it once he's dead: no fade to wait for
 	_low = ""
 	_down_t = -1.0
@@ -799,6 +819,8 @@ func _fire(what: String, hit_in := -1.0, floored: CharacterBody3D = null) -> voi
 		_down_t = 0.0
 	elif what != "getup":
 		_down_t = -1.0
+	if what != "let_it_out":
+		_face_front()
 	_acting[what] = _action_length(what)
 	_swapped = false
 	_show(what, hit_in, floored)
@@ -808,6 +830,7 @@ func _fire(what: String, hit_in := -1.0, floored: CharacterBody3D = null) -> voi
 func _show(what: String, hit_in: float, floored: CharacterBody3D) -> void:
 	var clip: String = actions[what]
 	low_reach.let_go()
+	hook_reach.let_go()
 	_low = ""
 	if floored != null and LOW.has(clip):
 		low_reach.start(floored, LOW[clip][1], hit_in)
@@ -847,6 +870,12 @@ func re_aim(what: String, at: CharacterBody3D) -> void:
 			_swapped = true
 	elif down and not low_reach.is_on(at):
 		low_reach.turn_to(at)
+	if not down and actions[what] == HOOK[0] and not hook_reach.is_on(at):
+		if hook_reach.weight() > 0.0:
+			hook_reach.turn_to(at)
+		else:
+			hook_reach.start(at, HOOK[1], float(_swing.contact))
+			hook_reach.step(float(_swing.t))
 
 
 ## The hit counts now, and on `at`: whatever the wind-up was for, this frame shows a punch that lands on him.
@@ -856,6 +885,13 @@ func land_on(what: String, at: CharacterBody3D) -> void:
 	if not LOW.has(actions.get(what, "")) or not is_acting(what):
 		return
 	var down: bool = at.floored_in(0.0)
+	if not down and actions[what] == HOOK[0]:
+		var late := not hook_reach.is_on(at)
+		if late:
+			hook_reach.start(at, HOOK[1], CONTACT_NOW)
+		hook_reach.arrive(at)
+		if late:
+			skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	if down != (_low == what) or (down and low_reach.weight() <= 0.5):
 		_show(what, CONTACT_NOW, at if down else null)
 	elif (low_reach.is_on(at) if down else low_reach.weight() == 0.0) and not _swapped:
@@ -871,6 +907,15 @@ func land_on(what: String, at: CharacterBody3D) -> void:
 	pose_blend.reset()
 	tree.advance(0.0)
 	skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+
+
+## Body back on heading, eased by PoseBlend. The rules' facing never left it.
+func _face_front(ease_out := -1.0) -> void:
+	if shown_turn == 0.0:
+		return
+	shown_turn = 0.0
+	model.rotation.y = heading
+	_blend_req = maxf(_blend_req, move_blend if ease_out < 0.0 else ease_out)
 
 
 ## Runs the clocks before the tree moves on: how long actions count, wind-ups, the get-up, the lunge.
@@ -890,9 +935,12 @@ func _tick_actions(dt: float) -> void:
 		_down_t += dt
 		if _down_t > float(FLOORED[1]) + 0.5:
 			_down_t = -1.0
-	if _shot_on("getup") and (move_input.length() > GET_UP_MOVE or mode != "ground"):
-		stop_act("getup", 0.25)
-		_down_t = -1.0
+	if move_input.length() > GET_UP_MOVE or mode != "ground":
+		_face_front(0.25)
+		for a in SHOWN_ONLY:
+			if _shot_on(a):
+				stop_act(a, 0.25)
+				_down_t = -1.0
 	var dash := dash_t > 0.0 and mode == "ground"
 	if dash != _dashing:
 		_dashing = dash
@@ -920,6 +968,11 @@ func _flush_buffer() -> void:
 
 func is_acting(what: String) -> bool:
 	return _acting.has(what)
+
+
+## In the middle of a move, a lunge or the air: a looks-only clip has to wait, or it would cut the move short.
+func is_busy() -> bool:
+	return not _acting.is_empty() or dash_t > 0.0 or not mode in ["ground", "crouch"]
 
 
 ## A knockback's shot no longer cross-fades, and the fades used to scale its travel (0.08 s in,

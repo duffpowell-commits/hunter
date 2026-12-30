@@ -79,6 +79,7 @@ var weapons_spawned := 0         # how many realm weapons have appeared (the tab
 var _last_weapon := ""
 var copies_spawned := 0
 var _copy_t := -1.0
+var painted := false                # this realm has painted pieces (assets/models/<realm>/)
 var _fine: Array[Dictionary] = []   # fine-print discs: {"at", "radius"}
 var _void_cue := 0.0
 
@@ -193,6 +194,8 @@ func _build_world() -> void:
 	add_child(sun)
 	var s := float(w.size)
 	var wall := Color(str(w.wall))
+	painted = ResourceLoader.exists("res://assets/models/%s/floor.glb" % realm_id)
+	unseen = painted                       # the boxes below are felt; the painted place is what you see
 	_box(Vector3(-s, -1, -s), Vector3(s, 0, s), Color(str(w.floor)))
 	_box(Vector3(-s, 0, -s - 0.6), Vector3(s, 2.0, -s), wall)
 	_box(Vector3(-s - 0.6, 0, -s), Vector3(-s, 2.0, s), wall)
@@ -211,12 +214,16 @@ func _build_world() -> void:
 		var node := _box(_v3(b.a), _v3(b.b), Color(str(b.get("color", w.wall))), solid)
 		if b.has("name"):
 			node.name = str(b.name)
+	unseen = false
+	if painted:
+		_paint_place(realm_id)
 	for l: Dictionary in w.get("labels", []):
 		_prop_label(str(l.text), _v3(l.at))
 
 
 func _prop_label(text: String, at: Vector3) -> void:
 	var label := Label3D.new()
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.text = text
 	label.font_size = 44
 	label.outline_size = 12
@@ -251,6 +258,8 @@ func _build_occult_halo() -> void:
 ## A boss reads from its outline alone (style guide): a few flat-coloured boxes on a bone.
 ## `boss.prop`: [{"bone": "Head", "a": [..], "b": [..], "color": "hex"}]. Placeholder art, swappable.
 func _build_boss_prop() -> void:
+	if boss_body != null:
+		return                             # a painted boss wears his own things (data/people.json)
 	for part: Dictionary in rules.config.boss.get("prop", []):
 		var att := BoneAttachment3D.new()
 		att.bone_name = str(part.get("bone", "Head"))
@@ -272,7 +281,8 @@ func spawn_realm_foes() -> void:
 		# A flat repaint, like the boss gets. Why (Dec 16 render): a tint only multiplies the shared
 		# model's orange, so a pale duelist still came out orange. Flat colour is the style guide's rule.
 		var actor: Character3D = _foes[-1].actor
-		actor._mats = Character3D.apply_toon(actor.model, actor.tint, actor.rim, actor.outline_px)
+		if not actor.skeleton.has_node("PaintedBody"):
+			actor._mats = Character3D.apply_toon(actor.model, actor.tint, actor.rim, actor.outline_px)
 		if foe.has("mark"):
 			_foes[-1].warn.text = str(foe.mark)
 
@@ -281,7 +291,11 @@ func _spawn_realm_props() -> void:
 	var accent := Color(str(rules.config.world.accent))
 	for item: Dictionary in rules.config.loot:
 		var at := _v3(rules.config.field.loot_at.get(str(item.id), [0, 0.12, 0]))
-		var prop := _box(at - Vector3(0.22, 0.1, 0.22), at + Vector3(0.22, 0.12, 0.22), accent, false)
+		var prop: Node3D
+		if painted:
+			prop = _painted_loot(realm_id + "/" + str(item.id), at + Vector3(0, 0.01, 0), at - Vector3(0, 0.1, 0))
+		else:
+			prop = _box(at - Vector3(0.22, 0.1, 0.22), at + Vector3(0.22, 0.12, 0.22), accent, false)
 		prop.name = str(item.id)
 		prop.set_meta("loot_id", item.id)
 		_loot_nodes.append(prop)
@@ -341,6 +355,12 @@ func _build_hazards() -> void:
 		disc.name = "FinePrint%d" % _fine.size()
 		# Faint: it is a floor marking, not the brightest thing on screen (style guide).
 		((disc as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.22
+		if painted:
+			((disc as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.05
+			var writing := PaintedRoom.piece(realm_id + "/fine", {"amb": 0.3, "amb_up": "dce6f0", "amb_dn": "dce6f0", "gain": 0.6})
+			writing.position.y = -0.02
+			writing.scale = Vector3(float(fine.radius) / 1.9, 1.0, float(fine.radius) / 1.9)
+			disc.add_child(writing)
 		_prop_label("§ FINE PRINT", at + Vector3(0, 0.6, 0))
 		_fine.append({"at": at, "radius": float(fine.radius), "node": disc, "built": float(fine.radius)})
 	var mirror := _hazard("mirror")
@@ -360,6 +380,17 @@ func _build_hazards() -> void:
 			remove_child(part)
 			node.add_child(part)
 			part.position -= at
+		if painted:
+			frame.visible = false
+			(glass as MeshInstance3D).mesh = null
+			var turn := (0.0 if at.z < 0.0 else PI) if along_x else (PI / 2.0 if at.x < 0.0 else -PI / 2.0)
+			var gilt := PaintedRoom.piece(realm_id + "/mirror", PROP_PAINT)
+			gilt.rotation.y = turn
+			node.add_child(gilt)
+			var pane := PaintedRoom.piece(realm_id + "/glass", {"amb": 0.9, "amb_up": "c8c4e0", "amb_dn": "6a6480"})
+			pane.rotation.y = turn
+			pane.position.y = -glass.position.y
+			glass.add_child(pane)
 		_prop_label("◇ MIRROR", at + Vector3(0, 2.5, 0))
 		_mirrors.append({"node": node, "glass": glass, "at": at, "broken": false})
 
@@ -479,6 +510,7 @@ func _tick_sleep(dt: float) -> void:
 	_last_pos = hero.global_position
 	if _zz == null:
 		_zz = Label3D.new()
+		_zz.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_zz.font_size = 80
 		_zz.outline_size = 24
 		_zz.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -564,7 +596,8 @@ func _tick_copies(dt: float, mirror: Dictionary) -> void:
 	var out := at + Vector3(1.2 if at.x < 0.0 else -1.2, 0, 0)
 	_spawn_foe("Copy", out, Color("eeeae0"), float(rules.config.minions.copy_hp))
 	var actor: Character3D = _foes[-1].actor
-	actor._mats = Character3D.apply_toon(actor.model, actor.tint, actor.rim, actor.outline_px)
+	if not actor.skeleton.has_node("PaintedBody"):
+		actor._mats = Character3D.apply_toon(actor.model, actor.tint, actor.rim, actor.outline_px)
 	_foes[-1].warn.text = "◇"
 	_foes[-1]["mirror"] = from
 	_foes[-1].aggro = true
@@ -578,8 +611,14 @@ func _land_rock(at: Vector3, rock: Dictionary) -> void:
 	var radius := float(rock.radius)
 	get_node("/root/Feel").impact(at + Vector3(0, 0.3, 0), 0.9, self)
 	get_node("/root/Subs").cue("[rockfall]")
-	var rubble := _box(Vector3(-0.5, 0, -0.4), Vector3(0.5, 0.35, 0.4), Color("4a433d"), false)
-	rubble.position = at + Vector3(0, 0.17, 0)
+	var rubble: Node3D
+	if painted:
+		rubble = PaintedRoom.piece(realm_id + "/rubble", PROP_PAINT)
+		add_child(rubble)
+		rubble.position = at
+	else:
+		rubble = _box(Vector3(-0.5, 0, -0.4), Vector3(0.5, 0.35, 0.4), Color("4a433d"), false)
+		rubble.position = at + Vector3(0, 0.17, 0)
 	var tw := create_tween()
 	tw.tween_interval(2.5)
 	tw.tween_callback(rubble.queue_free)
@@ -773,7 +812,7 @@ func _begin_boss_move() -> void:
 	# The shape sits on its own line above the name, so a long name ("BATTERING RAM") stays on
 	# screen at phone width (it ran off the left edge in the first render, Dec 16).
 	_warn.text = "+ HEALING" if healing else ("◆" if _stance else "▼" if kind == "slam" else "§" if kind == "objection" else "!") + "\n" + str(data.get("label", _boss_move.replace("_", " "))).to_upper()
-	_warn.font_size = 90 if healing else (58 if _warn.text.length() <= 10 else 44)
+	_warn.font_size = 90 if healing else (76 if _warn.text.length() <= 10 else 62)
 	_warn.modulate = UI.key("good") if healing else UI.key("bad")
 	_warn.visible = true
 	if kind == "slam":
@@ -870,20 +909,8 @@ func _hurt(kind: String, amount: int, from: Vector3, power := 0.5) -> bool:
 
 
 func _disc(at: Vector3, radius: float, c: Color) -> Node3D:
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = 0.02
-	cm.radial_segments = 24
-	mi.mesh = cm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(c.r, c.g, c.b, 0.6)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.position = at + Vector3(0, 0.03, 0)
+	var mi := Paint.ground("mark", radius, Color(c.r, c.g, c.b, 0.92))
+	mi.position = at + Vector3(0, 0.04, 0)
 	add_child(mi)
 	return mi
 

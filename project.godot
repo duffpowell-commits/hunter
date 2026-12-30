@@ -68,3 +68,7 @@ quit_on_go_back=false
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+; Phones already get 2048 shadow maps; browsers got 4096 (64 MB each). Same everywhere since the art pass.
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/positional_shadow/atlas_size=2048
+mesh_lod/lod_change/threshold_pixels=2.0
