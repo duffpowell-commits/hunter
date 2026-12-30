@@ -195,7 +195,7 @@ def small_text(src):
     from fontTools import subset
     from fontTools.ttLib import TTFont
     from fontTools.varLib.instancer import instantiateVariableFont
-    f = instantiateVariableFont(TTFont(src), {"wght": 620})
+    f = instantiateVariableFont(TTFont(src, recalcTimestamp=False), {"wght": 620})
     # Its own numbers hang at different heights. Even, equally wide ones go in their place (Duff: plain HP numbers).
     swaps = {}
     for tag in ("lnum", "tnum"):
