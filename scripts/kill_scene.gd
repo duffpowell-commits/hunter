@@ -81,6 +81,7 @@ var _drawn := {}                       # the boss's bones as they're drawn (worl
 var _grip: Grip
 var _boss_at := Vector3.ZERO           # where his model sits on his feet
 var _ui: CanvasLayer
+var _dropped := []                       # [what was in a hand, where in it]
 var _hid := []
 var _hero_was := []                    # where his model sits on the body the rules move
 var _lamp_was := Vector3.ZERO
@@ -143,6 +144,8 @@ func _ready() -> void:
 	add_child(cam)
 	cam.make_current()
 	_fox_waits(true)
+	_drop(_hero, -0.9)
+	_drop(_boss, 0.9)
 	if method == "BRUTAL":
 		blood = Blood.new()
 		blood.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -168,6 +171,25 @@ func _seat(c: CharacterBody3D, at: Transform3D) -> void:
 	c.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	c.anim.active = true
 	c.anim.play("kills/" + kind.capitalize() + ("Cain" if c == _hero else "Boss"), 0.0)
+
+
+## These are done with bare hands: what either of them was holding lies on the floor beside the stage. (Dec 30, 2026:
+## Ines's rapier stood up in front of the hand on her mouth.)
+func _drop(c: CharacterBody3D, side: float) -> void:
+	for att: BoneAttachment3D in c.skeleton.find_children("*", "BoneAttachment3D", false, false):
+		if not att.bone_name in ["hand_l", "hand_r"]:
+			continue
+		for m: MeshInstance3D in att.find_children("*", "MeshInstance3D", false, false):
+			_dropped.append([m, m.transform])
+			var box := m.mesh.get_aabb()
+			var long: int = box.size.max_axis_index()
+			var flat := Basis(Vector3.UP, _stage.basis.get_euler().y + 0.5)      # its length along the floor
+			if long == 1:
+				flat = flat * Basis(Vector3.RIGHT, PI / 2.0)
+			var on := _stage * Vector3(side, 0.05, -0.2)
+			var size: Vector3 = m.global_basis.get_scale()
+			m.top_level = true
+			m.global_transform = Transform3D(flat.scaled_local(size), on) * Transform3D(Basis(), -box.get_center())
 
 
 func _process(dt: float) -> void:
@@ -234,6 +256,10 @@ func finish() -> void:
 		if is_instance_valid(n):
 			n.visible = true
 	_labels(true)
+	for d: Array in _dropped:              # back in the hand it was in
+		if is_instance_valid(d[0]):
+			d[0].top_level = false
+			d[0].transform = d[1]
 	_fox_waits(false)
 	arena.process_mode = _mode_was
 	arena.rig.cam.make_current()

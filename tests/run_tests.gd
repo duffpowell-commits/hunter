@@ -1412,6 +1412,79 @@ func test_kill_scene_finds_room() -> void:
 			await process_frame
 
 
+## Bare hands: Ines's rapier stood up in front of the hand on her mouth. What either of them holds lies on the floor for
+## as long as a kill plays, and is back in the hand after it, exactly where it was.
+func test_kill_scene_bare_hands() -> void:
+	const Realms = preload("res://scripts/realms.gd")
+	var prof := _fresh_profile("test_kill_hands_profile")
+	for kind: String in ["hush", "slam"]:
+		var a: Node = Realms.make("ballroom")
+		root.add_child(a)
+		await process_frame
+		a.debug_defeat()
+		var pipe := BoneAttachment3D.new()
+		pipe.bone_name = "hand_r"
+		a.hero.skeleton.add_child(pipe)
+		var held := MeshInstance3D.new()
+		held.mesh = CylinderMesh.new()
+		held.mesh.top_radius = 0.02
+		held.mesh.bottom_radius = 0.02
+		held.mesh.height = 0.8
+		held.position = Vector3(0, 0.04, 0.28)
+		pipe.add_child(held)
+		var things: Array = [held] + a.dummy.skeleton.find_children("rapier", "MeshInstance3D", true, false)
+		check(things.size() == 2, "a pipe and a rapier")
+		var was := things.map(func(m): return m.transform)
+		var k: Node = a.play_kill("CLEAN" if kind == "hush" else "BRUTAL", kind)
+		await process_frame
+		for m: MeshInstance3D in things:
+			var on: AABB = m.global_transform * m.mesh.get_aabb()
+			var up: float = on.position.y - a.hero.global_position.y
+			check(m.is_visible_in_tree() and up > -0.1 and on.end.y - a.hero.global_position.y < 0.3, "%s: %s lies on the floor (%.2f to %.2f m)" % [kind, m.name, up, on.end.y - a.hero.global_position.y])
+		k.skip()
+		for i in things.size():
+			check(not things[i].top_level and things[i].transform.is_equal_approx(was[i]), "%s: %s is back in the hand" % [kind, things[i].name])
+		a.queue_free()
+		await process_frame
+	_restore_profile(prof)
+
+
+## A skirt follows the legs. Ines's was tied to her arms at both sides, so part of it folded up through the front whenever
+## she raised her hands (seen in a kill, Dec 30 2026; Hollis had a little of it).
+func test_no_skirt_hangs_from_an_arm() -> void:
+	var seen := 0
+	for f in DirAccess.get_files_at("res://assets/models/people"):
+		var file := f.trim_suffix(".import").trim_suffix(".remap")
+		if not file.ends_with(".glb") or not f.ends_with(".import") or file == "price_case.glb":      # he carries that one
+			continue
+		var it: Node = load("res://assets/models/people/" + file).instantiate()
+		for mi: MeshInstance3D in it.find_children("*", "MeshInstance3D", true, false):
+			if mi.skin == null:
+				continue
+			var arm := []
+			for i in mi.skin.get_bind_count():
+				var bone := str(mi.skin.get_bind_name(i))
+				if bone == "":
+					bone = (mi.get_node(mi.skeleton) as Skeleton3D).get_bone_name(mi.skin.get_bind_bone(i))
+				if ["hand", "lowerarm", "upperarm", "thumb", "index", "middle", "ring", "pinky"].any(func(w): return w in bone):
+					arm.append(i)
+			check(arm.size() > 4, "%s has arms (%d)" % [file, arm.size()])
+			var got := mi.mesh.surface_get_arrays(0)
+			var per: int = got[Mesh.ARRAY_BONES].size() / got[Mesh.ARRAY_VERTEX].size()
+			var tied := 0
+			for v in got[Mesh.ARRAY_VERTEX].size():
+				if got[Mesh.ARRAY_VERTEX][v].y < 0.75:
+					var w := 0.0
+					for n in per:
+						if int(got[Mesh.ARRAY_BONES][v * per + n]) in arm:
+							w += got[Mesh.ARRAY_WEIGHTS][v * per + n]
+					tied += int(w > 0.02)
+			check(tied == 0, "%s: nothing below the hips follows an arm (%d points)" % [file, tied])
+			seen += 1
+		it.free()
+	check(seen >= 18, "every painted body was looked at (%d)" % seen)
+
+
 ## Ines and Hollis are women, and what's on the screen says so: the finish card, what a kill says, and the fight's own
 ## captions. And Cain wears a leather jacket now, not a hoodie (his Dec 2 look).
 func test_what_a_boss_is_called() -> void:
