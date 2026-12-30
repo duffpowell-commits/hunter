@@ -712,6 +712,7 @@ func _refresh_hud() -> void:
 		var vals := {"cash": int(p.cash), "heat": int(p.heat), "parts": int(p.parts), "corruption": int(p.corruption)}
 		if Realms.is_hunt(where) and arena.get("rules") != null and arena.get("encounter_started") != true:
 			vals["study"] = int(arena.rules.studied) / 10
+			explainer.boss = arena.boss_short()
 		else:
 			explainer.drop("study")
 		if arena.combat.weapon != "":

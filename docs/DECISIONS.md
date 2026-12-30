@@ -67,6 +67,10 @@ Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour
     (`low_reach.gd` with no lean) pulls the arm alone onto him for the contact. Looks only: the self-play runs still
     match main tick for tick. `test_the_hook_lands_on_a_man_on_his_feet`.
 
+15. *Three slips from Vig's play of build 203* (Dec 30). The STUDY tip names the boss you're hunting, not always Vesper.
+    A tip at the top moves down when a slot's timer adds a line above it. The trophy wall lists only what it gives.
+    `test_the_words_fit_where_you_are`.
+
 **Still plain:** the training arena and the movement test (tools, not in play), and the letters: the title and
 prompts use the engine's own font. No lettering has been picked.
 

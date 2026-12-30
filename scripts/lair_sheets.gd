@@ -46,8 +46,7 @@ static func _trophies(game: Control, sh: VBoxContainer) -> void:
 	var tro := GameData.load_json("trophies")
 	var perk := LairRules.perks(p, tro)
 	_title(sh, "TROPHY WALL", "A trophy's perk depends on where it hangs. Moving is free.")
-	sh.add_child(UI.label("NOW: +%d%% special dmg, +%d max HP, heat -%d more a night" % [
-		int(round(float(perk.special_damage) * 100.0)), int(perk.max_hp), int(perk.heat_per_night)], 16))
+	sh.add_child(UI.label(perks_line(perk), 16))
 	# One column per kind: OFFENCE, DEFENCE, UTILITY, each with its slots going down.
 	var kinds := maxi(1, tro.get("rows", ["", "", ""]).size())
 	var deep := ceili(p.wall.size() / float(kinds))
@@ -381,3 +380,21 @@ static func short_name(full: String) -> String:
 	if words.size() < 2:
 		return full
 	return " ".join(words.slice(0, words.size() - 1)) + "\n" + words[-1]
+
+
+## What the wall gives right now, and only that: "heat -0 more a night" told nobody anything (Vig, 604303d).
+static func perks_line(perk: Dictionary) -> String:
+	var out: Array[String] = []
+	if int(round(float(perk.special_damage) * 100.0)) != 0:
+		out.append("+%d%% special dmg" % int(round(float(perk.special_damage) * 100.0)))
+	if int(perk.max_hp) != 0:
+		out.append("+%d max HP" % int(perk.max_hp))
+	if int(perk.heat_per_night) != 0:
+		out.append("heat -%d more a night" % int(perk.heat_per_night))
+	if int(perk.weapon_durability) != 0:
+		out.append("weapons last %d hits longer" % int(perk.weapon_durability))
+	if float(perk.dodge_cooldown) != 0.0:
+		out.append("dodge back %d%% sooner" % int(round(float(perk.dodge_cooldown) * 100.0)))
+	if int(perk.kill_heal) != 0:
+		out.append("+%d HP a kill" % int(perk.kill_heal))
+	return "NOW: " + (", ".join(out) if not out.is_empty() else "no perks yet")

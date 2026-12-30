@@ -5865,3 +5865,65 @@ func test_the_hook_lands_on_a_man_on_his_feet() -> void:
 		check(near < 0.2 * float(row[0]), "size %.2f at %s: the fist is on him (%.2f m from the middle of him)" % [row[0], row[1], near])
 		a.queue_free()
 		await process_frame
+
+
+## Vig's play of 604303d: the STUDY line named Vesper in Rook's quarry, a tip lay on the House Tax timer in the
+## Casino, and the trophy wall said "heat -0 more a night".
+func test_the_words_fit_where_you_are() -> void:
+	const Wide = preload("res://tests/wide_screens.gd")
+	const Explainer = preload("res://scripts/explainer.gd")
+	const Sheets = preload("res://scripts/lair_sheets.gd")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_words.json"
+	var settings: Node = root.get_node("Settings")
+	var was: int = settings.get_value("text_size")
+	for row: Array in [["pews", "Vesper"], ["casino", "Gus"], ["quarry", "Rook"], ["ballroom", "Ines"], ["nursery", "Hollis"], ["price", "Price"]]:
+		Explainer.forget_all()
+		save.clear()
+		var host := Control.new()
+		host.size = Vector2(1170, 540)
+		root.add_child(host)
+		var g: Control = Wide.game(host, row[0])
+		await process_frame
+		g.set_process(false)
+		g.arena.process_mode = Node.PROCESS_MODE_DISABLED
+		g._refresh_hud()
+		g.arena.rules.studied = 60.0
+		g._refresh_hud()
+		g.explainer.queue.assign(["study"])
+		g.explainer._left = 0.0
+		g.explainer._process(0.0)
+		check(g.explainer._label.text.contains("watch %s unseen" % row[1]), "%s: the STUDY line names %s (%s)" % [row[0], row[1], g.explainer._label.text])
+		if row[0] == "casino":
+			for size: int in [1, 2]:
+				settings.values["text_size"] = size
+				g.explainer.queue.assign(["heat"])
+				g.explainer._left = 0.0
+				g.explainer._process(0.0)
+				check(g.explainer.visible and g.explainer._showing == "heat", "the HEAT line is up (control)")
+				g.arena._effect = "House Tax"
+				g.arena._effect_time = 10.0
+				g._refresh_hud()
+				check(g.profile_label.text.contains("House Tax 10s"), "the slot's timer is up (control: %s)" % g.profile_label.text)
+				for frame in 4:
+					g.explainer._process(0.0)
+					await process_frame
+				var words: Rect2 = g._ink(g.profile_label)
+				check(not g.explainer.get_global_rect().intersects(words), "size %d: the line keeps off the timer (%s, %s)" % [size, g.explainer.get_global_rect(), words])
+				g.arena._effect = ""
+				g.arena._effect_time = 0.0
+				g._refresh_hud()
+				await process_frame
+			settings.values["text_size"] = was
+		host.free()
+		await process_frame
+	save.clear()
+	var none := {"special_damage": 0.0, "max_hp": 0, "heat_per_night": 0, "weapon_durability": 0, "dodge_cooldown": 0.0, "kill_heal": 0}
+	check(Sheets.perks_line(none) == "NOW: no perks yet", "an empty wall says so")
+	for k: String in none:
+		var one := none.duplicate()
+		one[k] = 0.25 if one[k] is float else 4
+		var line: String = Sheets.perks_line(one)
+		check(line != "NOW: no perks yet" and not line.contains(",") and not line.contains("0 ") , "only %s: %s" % [k, line])
+	check(Sheets.perks_line({"special_damage": 0.3, "max_hp": 40, "heat_per_night": 8, "weapon_durability": 0, "dodge_cooldown": 0.0, "kill_heal": 0})
+		== "NOW: +30% special dmg, +40 max HP, heat -8 more a night", "the usual three read as before")
