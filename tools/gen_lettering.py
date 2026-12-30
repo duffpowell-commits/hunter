@@ -144,7 +144,7 @@ def font():
     from fontTools.pens.ttGlyphPen import TTGlyphPen
     from skimage.measure import approximate_polygon, find_contours
     U=700/C; EM=870                    # 870, not 1000: as wide as the font it replaces, so the same sizes still fit
-    names=['.notdef','space']; cmap={32:'space'}; gl={}; adv={'.notdef':(500,0),'space':(230,0)}
+    names=['.notdef','space']; cmap={32:'space'}; gl={}; adv={'.notdef':(500,0),'space':(300,0)}
     pen=TTGlyphPen(None); gl['.notdef']=pen.glyph(); gl['space']=TTGlyphPen(None).glyph()
     for ch in G:
         a,w=glyph(ch,PEN); a=np.pad(a,2); n='u%04X'%ord(ch); pen=TTGlyphPen(None); xmin=9999
