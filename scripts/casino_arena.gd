@@ -98,10 +98,7 @@ func _spawn_realm_props() -> void:
 		_prop_label("★ CURSED SLOT",slot.position + Vector3(0,0.85,0))
 	for item in rules.config.loot:
 		var at := _v3(rules.config.field.loot_at[item.id])
-		var prop := Node3D.new()
-		prop.add_child(PaintedRoom.piece("casino/" + str(item.id), PROP_PAINT))
-		add_child(prop)
-		prop.position = at - Vector3(0, 0.1, 0)
+		var prop := _painted_loot("casino/" + str(item.id), at + Vector3(0, 0.1, 0), at - Vector3(0, 0.1, 0))
 		prop.set_meta("loot_id",item.id)
 		_loot_nodes.append(prop)
 	unseen = true
@@ -370,20 +367,6 @@ func choose_finisher(method: String) -> Dictionary:
 	return result
 
 
-func _pipe_mesh(id: String) -> MeshInstance3D:
-	if id != "roulette_duster":
-		return super._pipe_mesh(id)
-	var mesh := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.08
-	ring.outer_radius = 0.18
-	ring.rings = 12
-	ring.ring_segments = 8
-	mesh.mesh = ring
-	mesh.material_override = _toon(Color("d5aa59"))
-	return mesh
-
-
 func realm_combat_active() -> bool:
 	return _vault_run or not boss_defeated
 
@@ -432,7 +415,7 @@ func _ko(result: Dictionary) -> void:
 func _light_roulette() -> void:
 	wheel_lit = true
 	var wheel := _place.get_node("Roul") as MeshInstance3D
-	(wheel.material_override as ShaderMaterial).set_shader_parameter("emit", 5.0)
+	(wheel.material_override as ShaderMaterial).set_shader_parameter("emit", 1.8)      # more than this and the crimson burns out to pink
 	(wheel.material_override as ShaderMaterial).set_shader_parameter("gain", 1.7)
 
 

@@ -423,6 +423,11 @@ func _step_down(cam: Camera3D) -> void:
 			continue
 		if not get_tree().get_nodes_in_group("sheet").is_empty():
 			continue
+		if c.low != Vector3.ZERO:             # a caption that starts under it lifts it; it doesn't bob back down after
+			var above := _low_slot(c.size.y + 20.0)
+			if above.z < c.low.z and above.y - above.x >= 300.0:
+				c.low = above
+				c._place()
 		if c.moved_ms != 0 and Time.get_ticks_msec() - c.moved_ms < LINE_STAYS_MS:
 			continue
 		var box: Rect2 = c.get_global_rect()
@@ -707,6 +712,7 @@ func _refresh_hud() -> void:
 		var vals := {"cash": int(p.cash), "heat": int(p.heat), "parts": int(p.parts), "corruption": int(p.corruption)}
 		if Realms.is_hunt(where) and arena.get("rules") != null and arena.get("encounter_started") != true:
 			vals["study"] = int(arena.rules.studied) / 10
+			explainer.boss = arena.boss_short()
 		else:
 			explainer.drop("study")
 		if arena.combat.weapon != "":
@@ -946,8 +952,18 @@ func _on_voice_unlocked() -> void:
 	var sh := UI.sheet(self, 620)
 	var pews_rules: Variant = arena.get("rules")
 	var voice: Dictionary = pews_rules.config.get("voice", {}) if pews_rules != null else {}
-	sh.add_child(UI.label(str(voice.get("name", "BROTHER VESPER LYLE")), 26, UI.ACCENT))
-	sh.add_child(UI.label(str(voice.get("dialogue", "You ate me mid-sermon. The congregation will hear of this.")), 19))
+	# Whose voice it is: his face beside what he says.
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UI.GAP)
+	sh.add_child(row)
+	var vid := str(voice.get("id", "vesper"))
+	row.add_child(VoiceBox.disc(vid, GameData.load_json("voices/" + vid), 112))
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(words)
+	words.add_child(UI.label(str(voice.get("name", "BROTHER VESPER LYLE")), 26, UI.ACCENT))
+	words.add_child(UI.label(str(voice.get("dialogue", "You ate me mid-sermon. The congregation will hear of this.")), 19))
 	sh.add_child(UI.button("CLOSE", func(): UI.close_sheet(sh), 88))
 	get_node("/root/Subs").cue("[a new voice speaks in your head]")
 	checkpoint()

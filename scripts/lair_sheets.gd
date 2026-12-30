@@ -46,8 +46,7 @@ static func _trophies(game: Control, sh: VBoxContainer) -> void:
 	var tro := GameData.load_json("trophies")
 	var perk := LairRules.perks(p, tro)
 	_title(sh, "TROPHY WALL", "A trophy's perk depends on where it hangs. Moving is free.")
-	sh.add_child(UI.label("NOW: +%d%% special dmg, +%d max HP, heat -%d more a night" % [
-		int(round(float(perk.special_damage) * 100.0)), int(perk.max_hp), int(perk.heat_per_night)], 16))
+	sh.add_child(UI.label(perks_line(perk), 16))
 	# One column per kind: OFFENCE, DEFENCE, UTILITY, each with its slots going down.
 	var kinds := maxi(1, tro.get("rows", ["", "", ""]).size())
 	var deep := ceili(p.wall.size() / float(kinds))
@@ -61,6 +60,8 @@ static func _trophies(game: Control, sh: VBoxContainer) -> void:
 		var b := UI.button(text, func(): _pick_trophy(game, sh, i), 96)
 		b.name = "Slot%d" % i
 		b.add_theme_font_size_override("font_size", UI.font_size(16))
+		if not id.is_empty():
+			UI.with_picture(b, "items", "trophy_" + id, 60)
 		grid.add_child(b)
 
 
@@ -77,10 +78,10 @@ static func _pick_trophy(game: Control, sh: VBoxContainer, slot: int) -> void:
 	for id in p.trophies:
 		var t: Dictionary = tro.trophies.get(id, {})
 		var what := str(t.get(row, {}).get("what", ""))
-		grid.add_child(UI.button("%s: %s" % [t.get("name", id), what], func():
+		grid.add_child(UI.with_picture(UI.button("%s: %s" % [t.get("name", id), what], func():
 			LairRules.place_trophy(p, slot, str(id))
 			UI.close_sheet(pick)
-			_changed(game, sh, "trophy_wall"), 88))
+			_changed(game, sh, "trophy_wall"), 88), "items", "trophy_" + str(id), 60))
 	pick.add_child(UI.button("EMPTY THIS SLOT", func():
 		LairRules.place_trophy(p, slot, "")
 		UI.close_sheet(pick)
@@ -103,7 +104,19 @@ static func _workshop(game: Control, sh: VBoxContainer) -> void:
 		var level := " (LV %d/%d)" % [int(p.upgrades.get(r.id, 0)), int(r.get("max_level", 1))] if r.kind == "upgrade" else ""
 		var cell := VBoxContainer.new()        # what it is, then its button, together in one column
 		cell.alignment = BoxContainer.ALIGNMENT_END
-		cell.add_child(UI.label("%s%s: %s. Costs %s." % [r.name, level, r.what, ", ".join(cost)], 16))
+		var top := HBoxContainer.new()         # what you'd make, or what goes into it, beside the words
+		top.add_theme_constant_override("separation", 10)
+		var pic := TextureRect.new()
+		pic.texture = UI.picture("items", _shown(r))
+		pic.custom_minimum_size = Vector2(56, 56)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top.add_child(pic)
+		var words := UI.label("%s%s: %s. Costs %s." % [r.name, level, r.what, ", ".join(cost)], 16)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(words)
+		cell.add_child(top)
 		var block := LairRules.craft_block(p, r, lair)
 		var b := UI.button("CRAFT " + str(r.name) if block.is_empty() else block, func():
 			if LairRules.craft(p, r, lair):
@@ -115,6 +128,14 @@ static func _workshop(game: Control, sh: VBoxContainer) -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cell.add_child(b)
 		list.add_child(cell)
+
+
+## The picture for a recipe: the thing it makes, or the last thing that goes into an upgrade.
+static func _shown(r: Dictionary) -> String:
+	if r.has("makes"):
+		return str(r.makes)
+	var from: Array = r.cost.keys().filter(func(k): return str(k) != "parts")
+	return str(from[-1]) if not from.is_empty() else ""
 
 
 # ---------------------------------------------------------------- cold room (stores)
@@ -130,7 +151,7 @@ static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 	room.add_child(UI.label("CASH %d   PARTS %d   HEAT %d   CORRUPTION %d" % [int(p.cash), int(p.parts), int(p.heat), int(p.corruption)], 18))
 	room.add_child(UI.label("NIGHTS %d   RAIDS WON %d, LOST %d   BAG %d/%d SLOTS (stacks of %d)" % [int(p.nights), int(p.raids_won), int(p.raids_lost), LairRules.slots_used(p, int(lair.inventory.stack)), int(lair.inventory.slots), int(lair.inventory.stack)], 16, UI.DIM))
 	# M9: the bag as a grid of slots (BUILD_SPEC: 24 slots, with stacks). One cell per stack, so a
-	# full bag looks full. Each cell shows the count and a short name; tap it for the full name.
+	# full bag looks full. Each cell shows its picture, a short name and the count; tap it for the full name.
 	var cells := LairRules.bag_cells(p, int(lair.inventory.stack))
 	var grid := GridContainer.new()
 	grid.name = "Bag"
@@ -151,7 +172,27 @@ static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 		if i < cells.size():
 			var id := str(cells[i].id)
 			var full: String = items.get(id, {}).get("name", preload("res://scripts/realms.gd").loot_name(id))
-			cell.text = "%d\n%s" % [int(cells[i].count), full.left(9)]
+			cell.text = short_name(full)
+			if Array(cell.text.split("\n")).any(func(w): return w.length() > 9):
+				cell.add_theme_font_size_override("font_size", UI.font_size(11))
+			var count := UI.label("x%d" % int(cells[i].count), 13, UI.ACCENT)      # on the picture's corner, never cut off
+			count.name = "Count"
+			count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			count.autowrap_mode = TextServer.AUTOWRAP_OFF
+			count.add_theme_color_override("font_outline_color", Color.BLACK)
+			count.add_theme_constant_override("outline_size", 6)
+			count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			count.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+			count.grow_vertical = Control.GROW_DIRECTION_BEGIN
+			count.position += Vector2(8, -4)
+			cell.add_child(count)
+			UI.with_picture(cell, "items", id, 42)
+			for state in ["normal", "hover", "pressed", "focus"]:      # a slot is small: less margin, more picture
+				var sb: StyleBox = UI.theme().get_stylebox(state, "Button").duplicate()
+				sb.content_margin_left = 8
+				sb.content_margin_right = 6
+				cell.add_theme_stylebox_override(state, sb)
+			cell.add_theme_constant_override("h_separation", 4)
 			cell.pressed.connect(func(): picked.text = "%s x%d" % [full, int(p.inventory.get(id, 0))])
 		else:
 			cell.text = ""
@@ -177,6 +218,7 @@ static func _voices(game: Control, sh: VBoxContainer) -> void:
 		var text := "SLOT %d (%s): %s" % [slot + 1, ["UP", "DOWN"][slot], "EMPTY" if id.is_empty() else _voice_label(p, id)]
 		var b := UI.button(text, func(): _pick_voice(game, sh, slot), 88)
 		b.name = "VoiceSlot%d" % slot
+		UI.with_picture(b, "faces", id, 60)
 		b.add_theme_font_size_override("font_size", UI.font_size(17))
 		if not id.is_empty() and LairRules.voice_locked(p, id):
 			b.modulate = Color(0.7,0.7,0.7)
@@ -213,6 +255,7 @@ static func _pick_voice(game: Control, sh: VBoxContainer, slot: int) -> void:
 			LairRules.equip_voice(p, slot, str(id))
 			UI.close_sheet(pick)
 			_changed(game, sh, "voices"), 88)
+		UI.with_picture(choice, "faces", str(id), 60)
 		if LairRules.voice_locked(p, str(id)):
 			choice.modulate = Color(0.7,0.7,0.7)
 		grid.add_child(choice)
@@ -235,6 +278,7 @@ static func _map(game: Control, sh: VBoxContainer) -> void:
 			UI.close_sheet(sh)
 			game.call("start_hunt", str(r.id)), 80)
 		b.name = "Realm_" + str(r.id)
+		UI.with_picture(b, "faces", str(r.get("boss_short", "")).to_lower(), 56)
 		b.disabled = not open_ or pending
 		b.add_theme_font_size_override("font_size", UI.font_size(17))
 		grid.add_child(b)
@@ -328,3 +372,29 @@ static func contract(game: Control) -> VBoxContainer:
 		else:
 			sh.add_child(UI.label("[ CLAUSE IN SMALL PRINT YOU CAN'T READ ]", 16, UI.DIM))
 	return sh
+
+
+## A bag slot's name on two short lines: "STAINED GLASS" -> "STAINED\nGLASS", never cut mid-word on a phone.
+static func short_name(full: String) -> String:
+	var words := full.split(" ", false)
+	if words.size() < 2:
+		return full
+	return " ".join(words.slice(0, words.size() - 1)) + "\n" + words[-1]
+
+
+## What the wall gives right now, and only that: "heat -0 more a night" told nobody anything (Vig, 604303d).
+static func perks_line(perk: Dictionary) -> String:
+	var out: Array[String] = []
+	if int(round(float(perk.special_damage) * 100.0)) != 0:
+		out.append("+%d%% special dmg" % int(round(float(perk.special_damage) * 100.0)))
+	if int(perk.max_hp) != 0:
+		out.append("+%d max HP" % int(perk.max_hp))
+	if int(perk.heat_per_night) != 0:
+		out.append("heat -%d more a night" % int(perk.heat_per_night))
+	if int(perk.weapon_durability) != 0:
+		out.append("weapons last %d hits longer" % int(perk.weapon_durability))
+	if float(perk.dodge_cooldown) != 0.0:
+		out.append("dodge back %d%% sooner" % int(round(float(perk.dodge_cooldown) * 100.0)))
+	if int(perk.kill_heal) != 0:
+		out.append("+%d HP a kill" % int(perk.kill_heal))
+	return "NOW: " + (", ".join(out) if not out.is_empty() else "no perks yet")

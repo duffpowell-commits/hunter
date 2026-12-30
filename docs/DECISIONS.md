@@ -70,7 +70,34 @@ Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour
     warns from the edge nearest him. Before, that warning was off the screen with him. Looks only: the wind-up, the
     ground ring and the hit are as they were. Picture: `docs/renders/art/warnings_clear.jpg`.
 
-**Still plain:** ending cards, item pictures, buttons, the training dummy, warning rings.
+11. *The rest of the screens* (Duff, Dec 29: match the art through the entire game in the locked look). Menus, sheets,
+    buttons, sliders, scroll bars, captions, STRIKE and MOVE are painted plates and brush rings (`tools/gen_paint_ui.py`
+    -> `assets/art/ui/`, put on in `scripts/ui.gd`). HIGH CONTRAST keeps its flat black and white. Slam, rock and
+    gas marks are one brushed circle (`Paint.ground`), and the paint ends exactly where the hit does. HP bars are one
+    stroke. The bag, workshop, trophy wall and map show pictures of the game's own models (`tools/render_items.gd`), an
+    eaten boss speaks with his face, and each ending has pictures from the game's places (`tools/render_cards.gd`).
+    `test_everything_has_its_paint` fails when something new has none.
+12. *A caption lifts a lowered line* (Dec 29). A voice box that had stepped down between the buttons was covered by
+    the next caption. `_step_down` now moves it up. The wound-up finish of a low punch lets go of a target that has
+    left the scene (`low_reach.gd`): same hits, no more errors in a full run.
+
+13. *Paint moves nothing the rules measure from* (Dec 29, Codex on 9ab12b5). Painted pickups in the Casino and the
+    realms sat 11 to 20 cm lower than the old boxes, so they could be taken from up to 1.5 cm further, and the
+    self-play bot's path drifted from there. The node is back where the box's middle was and only the paint lies
+    lower. Self-play seeds 1, 2 and 3 (3 with BRUTAL) now match main `e72219f` at every physics tick: where Cain, the
+    boss and every minion stand, their HP and the move's clock. `test_paint_keeps_the_reach`.
+
+14. *The hook lands on a man on his feet* (Dec 29). Measured on the painted surfaces, the third punch of every combo
+    swung 25 cm wide of Rook from close in when his HP dropped; the clip was made for arm's length. `HookReach`
+    (`low_reach.gd` with no lean) pulls the arm alone onto him for the contact. Looks only: the self-play runs still
+    match main tick for tick. `test_the_hook_lands_on_a_man_on_his_feet`.
+
+15. *Three slips from Vig's play of build 203* (Dec 30). The STUDY tip names the boss you're hunting, not always Vesper.
+    A tip at the top moves down when a slot's timer adds a line above it. The trophy wall lists only what it gives.
+    `test_the_words_fit_where_you_are`.
+
+**Still plain:** the training arena and the movement test (tools, not in play), and the letters: the title and
+prompts use the engine's own font. No lettering has been picked.
 
 ## 2026-12-22: smoother combat moves (Claude; Duff on the combat film: "Fix all seven")
 

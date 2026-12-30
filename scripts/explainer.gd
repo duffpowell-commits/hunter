@@ -12,10 +12,11 @@ const LINES := {
 	"heat": "HEAT: bodies and stolen plates raise it. At 70, demons raid your lair.",
 	"parts": "PARTS: scavenged scrap. Craft with them at the workshop.",
 	"corruption": "CORR: the demon in you. Brutal kills and eating bosses raise it.",
-	"study": "STUDY: watch Vesper unseen. 100% opens an ambush.",
+	"study": "STUDY: watch %s unseen. 100%% opens an ambush.",
 	"wear": "WEAPON: each hit wears it. At 0 the next hit breaks it for big damage.",
 }
 
+var boss := "Vesper"                   # who this hunt is after (game.gd)
 var _last := {}
 var _left := 0.0
 var _showing := ""
@@ -40,13 +41,7 @@ static func forget_all() -> void:
 func _ready() -> void:
 	name = "Explainer"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.03, 0.05, 0.88)
-	sb.border_color = UI.ACCENT
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(10)
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", UI.strip(Vector2(12, 10), Color(1.7, 1.35, 1.0)))
 	_label = UI.label("", 17)
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_label)
@@ -81,6 +76,8 @@ func _process(dt: float) -> void:
 		return
 	if _left > 0.0:
 		visible = true
+		if low == Vector3.ZERO:
+			_place()                       # the lines above it can grow under it: a slot's timer (Vig, 604303d)
 		if modulate.a == 0.0:              # stepped aside for a "!" (game.gd, _clear_names)
 			return
 		_left -= dt
@@ -96,7 +93,7 @@ func _process(dt: float) -> void:
 	cfg.save(PATH)
 	shown.append(id)
 	_showing = id
-	_label.text = LINES[id]
+	_label.text = LINES[id] % boss if id == "study" else LINES[id]
 	low = Vector3.ZERO
 	_place()
 	visible = true

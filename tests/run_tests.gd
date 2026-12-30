@@ -1206,6 +1206,10 @@ func test_kill_scene_hands_meet_him() -> void:
 				c.skeleton.skeleton_updated.connect(func():
 					for b in ["hand_l", "hand_r", "lowerarm_l", "lowerarm_r", "upperarm_l", "upperarm_r", "neck_01", "Head", "spine_03", "pelvis", "foot_l", "foot_r"]:
 						drawn[[c, b]] = c.skeleton.get_bone_global_pose(c.skeleton.find_bone(b)).origin)
+			for reach in [a.hero.hook_reach, a.hero.low_reach]:      # his last punch still has him by the arm
+				reach.start(a.dummy, "r", 0.001)
+				reach.step(0.01)
+				check(reach.weight() > 0.9, "a pull on his arm (control)")
 			var k: Node = a.play_kill(method, kind)
 			var what := "%s, size %.2f" % [kind, size]
 			check(a.in_kill_scene() and a.context_label() == "" and k.cam.current, what + ": on, and no button under it")
@@ -1249,6 +1253,7 @@ func test_kill_scene_hands_meet_him() -> void:
 			var spilled := a.get_children().filter(func(n): return n is Kill.Blood)
 			check(spilled.size() == (1 if method == "BRUTAL" else 0) and (method == "CLEAN" or spilled[0].get_child_count() >= 3), what + ": blood on the floor after a brutal one, none after a clean one")
 			check(a.hero.find_children("*", "MeshInstance3D", true, false).all(func(m): return m.material_overlay == null), what + ": and none left on Cain's model")
+			check(a.hero.skeleton.find_children("*", "SkeletonModifier3D", false, false).all(func(m): return m.active), what + ": everything that steers his pose is back on")
 			check(a.hero.tree.active and a.hero.is_physics_processing() and a.hero.pose_blend.active and a.rig.cam.current, what + ": Cain and the camera are back in the player's hands")
 			check(a.dummy.dead and not a.dummy.tree.active and at.call(a.dummy, "Head").y < 0.6, what + ": he stays down")
 			a.queue_free()
@@ -1704,6 +1709,13 @@ func test_a_called_off_low_strike_lets_go() -> void:
 	c.revive()
 	await _ticks(3)
 	check(c.low_reach.weight() == 0.0, "and a revive doesn't bring it back")
+	# The hunt ends mid-strike and he's taken out of the scene: there's nobody to reach for (Vig's rejoin, Dec 25).
+	c.low_reach.start(foe, "r", 0.2)
+	c.low_reach.step(0.2)
+	check(c.low_reach.weight() > 0.9, "on him again")
+	foe.get_parent().remove_child(foe)
+	check(c.low_reach.weight() == 0.0, "gone from the scene: the hand lets go")
+	root.add_child(foe)
 	await _free_fighter(foe)
 	await _free_fighter(c)
 
@@ -4624,7 +4636,7 @@ func test_bag_grid() -> void:
 	var bag: GridContainer = sh.find_child("Bag", true, false)
 	check(bag != null and bag.get_child_count() == 24, "the cold room shows all 24 slots")
 	var first: Button = bag.get_child(0)
-	check(first.text.begins_with("%d" % stack) and not first.disabled and (bag.get_child(5) as Button).disabled, "filled slots show a count; empty ones are blank")
+	check((first.get_node("Count") as Label).text == "x%d" % stack and not first.disabled and (bag.get_child(5) as Button).disabled, "filled slots show a count; empty ones are blank")
 	check(first.size.y >= UI.MIN_TOUCH - 0.5 and bag.size.x <= 860.0, "slots are touch-sized and the grid fits a phone's width (%.0f wide)" % bag.size.x)
 	first.pressed.emit()
 	check((sh.find_child("Picked", true, false) as Label).text == "CANDLE x%d" % (stack + 2), "tapping a slot names what is in it")
@@ -5382,6 +5394,92 @@ func test_a_warning_is_never_covered() -> void:
 
 ## Vig, build 176: Vesper's line lay over the fight by the far wall. A line in a box steps down to the strip between
 ## the buttons while a fighter stands under it, both hands, and never lands on a button.
+## Paint moves nothing the rules measure from (Codex, 9ab12b5): a pickup is offered from exactly as far as when it
+## was a box, and beside a mirror the nearer of the two still gets the button.
+func test_paint_keeps_the_reach() -> void:
+	const Wide = preload("res://tests/wide_screens.gd")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_reach.json"
+	for row: Array in [["casino", 0.10], ["quarry", 0.01], ["ballroom", 0.01], ["nursery", 0.01]]:
+		save.clear()
+		var host := Control.new()
+		root.add_child(host)
+		var g: Control = Wide.game(host, row[0])
+		var a: Node = g.arena
+		await process_frame
+		a.process_mode = Node.PROCESS_MODE_DISABLED
+		g.set_process(false)
+		var reach: float = a.rules.config.field.interact_radius
+		check(a._loot_nodes.size() == a.rules.config.loot.size(), "%s: every pickup lies there" % row[0])
+		for prop: Node3D in a._loot_nodes:
+			var at: Vector3 = GameData.vec3(a.rules.config.field.loot_at[prop.get_meta("loot_id")])
+			var from := at + Vector3(0, row[1], 0)      # the middle of the old box, on main at e72219f
+			var name_ := "%s %s" % [row[0], prop.get_meta("loot_id")]
+			check(prop.global_position.is_equal_approx(from), "%s is measured from %s (%s)" % [name_, from, prop.global_position])
+			var flat_ := sqrt(reach * reach - pow(from.y - 0.01, 2.0))
+			for far: Array in [[0.002, false], [-0.002, true]]:
+				a.hero.global_position = Vector3(at.x - signf(at.x) * (flat_ + far[0]), 0.01, at.z)
+				a._process(0.0)
+				check((a._nearest_loot == prop) == far[1], "%s: %s at %.3f m" % [name_, "offered" if far[1] else "out of reach", a.hero.global_position.distance_to(prop.global_position)])
+			if row[0] == "ballroom" and prop == a._loot_nodes[0]:
+				a._nearest_loot = prop
+				a._near_mirror = 0
+				a.hero.global_position = from + Vector3(1, 0, 0)
+				a._mirror_dist = 0.999
+				var nearer: String = a.context_label()
+				a._mirror_dist = 1.001
+				check(nearer == "SHATTER" and a.context_label() == "SCAVENGE", "the nearer one gets the button")
+		host.free()
+		await process_frame
+	save.clear()
+	var lair: Node3D = load("res://scripts/lair_arena.gd").new()
+	root.add_child(lair)
+	for i in lair._trap_nodes.size():
+		check(lair._trap_nodes[i].global_position.is_equal_approx(GameData.vec3(lair.cfg.layout.trap_spots[i]) + Vector3(0, 0.01, 0)), "trap %d fires from where it did" % i)
+	lair.free()
+
+
+## The locked look goes all the way through (Duff, Dec 29 2026: "match art throughout the entire game"): whatever
+## you can carry, make or hang up has a picture, whoever speaks has a face, every ending has its own pictures, and
+## a slam's mark on the floor still shows exactly the ground it hits.
+func test_everything_has_its_paint() -> void:
+	const UIx = preload("res://scripts/ui.gd")
+	const PaintX = preload("res://scripts/paint.gd")
+	const Sheets = preload("res://scripts/lair_sheets.gd")
+	var book: Dictionary = GameData.load_json("recipes")
+	for id: String in book.items:
+		check(UIx.picture("items", id) != null, "%s has a picture" % id)
+		check(Sheets.short_name(str(book.items[id].name)).split("\n").size() <= 2, "%s fits its slot on two lines" % id)
+	for r: Dictionary in book.recipes:
+		check(UIx.picture("items", Sheets._shown(r)) != null, "recipe %s has a picture" % r.id)
+	for t: String in GameData.load_json("trophies").trophies:
+		check(UIx.picture("items", "trophy_" + t) != null, "trophy %s has a picture" % t)
+	for v: String in DirAccess.get_files_at("res://data/voices"):
+		if v.ends_with(".json"):
+			check(UIx.picture("faces", v.get_basename()) != null, "%s has a face" % v.get_basename())
+	var ends: Dictionary = GameData.load_json("endings")
+	for e: Dictionary in ends.endings:
+		check(e.get("art", []).size() == e.cards.size() + 1, "ending %s: one picture for the title and each card" % e.id)
+		for p: String in e.get("art", []):
+			check(ResourceLoader.exists("res://assets/art/cards/%s.jpg" % p), "ending %s: %s is there" % [e.id, p])
+	for piece: String in PaintX.MARK_EDGE:
+		var mark := PaintX.ground(piece, 2.0, Color.WHITE)
+		var half: float = (mark.mesh as QuadMesh).size.x / 2.0
+		var img: Image = (mark.material_override as StandardMaterial3D).albedo_texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		var mid := img.get_width() / 2.0
+		for way: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP, Vector2(1, 1).normalized()]:
+			var alpha := func(metres: float) -> float:
+				var at := Vector2(mid, mid) + way * metres / half * mid
+				return img.get_pixelv(Vector2i(at.clamp(Vector2.ZERO, Vector2.ONE * (img.get_width() - 1)))).a
+			check(alpha.call(2.06) < 0.1, "%s: no paint beyond what it hits (%s)" % [piece, way])
+			check([1.88, 1.92, 1.95].any(func(d): return alpha.call(d) > 0.4), "%s: painted up to its edge (%s)" % [piece, way])
+		mark.free()
+	for id: String in UIx.THUMBS:
+		check(UIx.THUMBS[id] is Texture2D, "%s stays loaded while the thumb is drawn" % id)
+
+
 func test_lines_step_off_the_fighters() -> void:
 	const Voice = preload("res://scripts/voice_box.gd")
 	var save: Node = root.get_node("Save")
@@ -5420,6 +5518,19 @@ func test_lines_step_off_the_fighters() -> void:
 		for c in g.get_children():
 			if c is Button and c.visible:
 				check(not c.get_global_rect().intersects(box.get_global_rect()), "clear of %s (left-handed %s)" % [str(c.text).replace("\n", " "), left])
+		# A caption that starts under the lowered line lifts it; it never prints over his words.
+		var subs: Node = root.get_node("Subs")
+		subs.clear()                           # a caption still up from before would make this one wait its turn
+		subs.say("Vig yips hello, and then he yips again because nobody answered him the first time.")      # in words: no sound cue cuts it short
+		subs._process(0.0)
+		subs._left = 60.0
+		for frame in 8:                        # the game asks every frame; a wrapped caption takes a few to find its height
+			g._step_down(cam)
+			await process_frame
+		check(subs.showing() != "" and subs._bg.size.y > 60.0, "a tall caption is up (control)")
+		var top_of_it: float = root.get_visible_rect().end.y - 16.0 - subs._bg.size.y      # it grows up from the bottom edge
+		check(box.get_global_rect().end.y <= top_of_it, "a caption never covers the line (%s above %s)" % [box.get_global_rect(), top_of_it])
+		subs.clear()
 		# A long warning at the side of the screen slides in whole.
 		var warn: Label3D = g.arena._warn
 		var stood: Vector3 = g.arena.dummy.global_position
@@ -6098,3 +6209,104 @@ func test_a_punch_after_the_hook_finds_him() -> void:
 		check(thrown >= 2, "size %.2f: some of them met him off his feet (%d)" % [size, thrown])
 		a.queue_free()
 		await process_frame
+
+
+## The hook at a man on his feet lands on him too, from close in as much as at arm's length. The clip alone swung the
+## fist 25 cm wide of Rook's painted side when the damage counted (Codex and Vig on #58, measured Dec 29 2026).
+func test_the_hook_lands_on_a_man_on_his_feet() -> void:
+	for row: Array in [[1.28, Vector3(-0.5, 0, -0.4)], [1.28, Vector3(0.4, 0, -0.5)], [1.0, Vector3(0, 0, -0.65)], [1.0, Vector3(0, 0, -1.2)]]:
+		var a := Arena.new()
+		root.add_child(a)
+		await process_frame
+		a.enemy_attack_every = 99.0
+		a._enemy_t = 99.0
+		a.dummy_max_hp = 9999.0
+		a.dummy_hp = 9999.0
+		a.dummy.model.scale = Vector3.ONE * float(row[0])
+		await _ticks(30)
+		a.dummy.global_position = a.hero.global_position + row[1]
+		var drawn := {}
+		for c: Character3D in [a.hero, a.dummy]:
+			c.skeleton.skeleton_updated.connect(func():
+				for b: String in ["hand_r", "middle_01_r", "pelvis", "spine_03", "calf_l", "thigh_l", "calf_r", "thigh_r"]:
+					drawn[[c, b]] = c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone(b)).origin)
+		for id: String in ["jab", "cross", "hook"]:
+			await _until(func(): return a._free(), 120)
+			var hits: int = a.hits_landed
+			a.light()
+			for i in 60:
+				await physics_frame
+				await process_frame
+				if a.hits_landed > hits:
+					break
+		var near := 9.0
+		for h: String in ["hand_r", "middle_01_r"]:
+			for part: Array in [["pelvis", "spine_03"], ["calf_l", "thigh_l"], ["calf_r", "thigh_r"]]:
+				var at: Vector3 = drawn[[a.hero, h]]
+				near = minf(near, at.distance_to(Geometry3D.get_closest_point_to_segment(at, drawn[[a.dummy, part[0]]], drawn[[a.dummy, part[1]]])))
+		check(a.hits_landed >= 3, "size %.2f at %s: the hook counts" % row)
+		check(near < 0.2 * float(row[0]), "size %.2f at %s: the fist is on him (%.2f m from the middle of him)" % [row[0], row[1], near])
+		a.queue_free()
+		await process_frame
+
+
+## Vig's play of 604303d: the STUDY line named Vesper in Rook's quarry, a tip lay on the House Tax timer in the
+## Casino, and the trophy wall said "heat -0 more a night".
+func test_the_words_fit_where_you_are() -> void:
+	const Wide = preload("res://tests/wide_screens.gd")
+	const Explainer = preload("res://scripts/explainer.gd")
+	const Sheets = preload("res://scripts/lair_sheets.gd")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_words.json"
+	var settings: Node = root.get_node("Settings")
+	var was: int = settings.get_value("text_size")
+	for row: Array in [["pews", "Vesper"], ["casino", "Gus"], ["quarry", "Rook"], ["ballroom", "Ines"], ["nursery", "Hollis"], ["price", "Price"]]:
+		Explainer.forget_all()
+		save.clear()
+		var host := Control.new()
+		host.size = Vector2(1170, 540)
+		root.add_child(host)
+		var g: Control = Wide.game(host, row[0])
+		await process_frame
+		g.set_process(false)
+		g.arena.process_mode = Node.PROCESS_MODE_DISABLED
+		g._refresh_hud()
+		g.arena.rules.studied = 60.0
+		g._refresh_hud()
+		g.explainer.queue.assign(["study"])
+		g.explainer._left = 0.0
+		g.explainer._process(0.0)
+		check(g.explainer._label.text.contains("watch %s unseen" % row[1]), "%s: the STUDY line names %s (%s)" % [row[0], row[1], g.explainer._label.text])
+		if row[0] == "casino":
+			for size: int in [1, 2]:
+				settings.values["text_size"] = size
+				g.explainer.queue.assign(["heat"])
+				g.explainer._left = 0.0
+				g.explainer._process(0.0)
+				check(g.explainer.visible and g.explainer._showing == "heat", "the HEAT line is up (control)")
+				g.arena._effect = "House Tax"
+				g.arena._effect_time = 10.0
+				g._refresh_hud()
+				check(g.profile_label.text.contains("House Tax 10s"), "the slot's timer is up (control: %s)" % g.profile_label.text)
+				for frame in 4:
+					g.explainer._process(0.0)
+					await process_frame
+				var words: Rect2 = g._ink(g.profile_label)
+				check(not g.explainer.get_global_rect().intersects(words), "size %d: the line keeps off the timer (%s, %s)" % [size, g.explainer.get_global_rect(), words])
+				g.arena._effect = ""
+				g.arena._effect_time = 0.0
+				g._refresh_hud()
+				await process_frame
+			settings.values["text_size"] = was
+		host.free()
+		await process_frame
+	save.clear()
+	var none := {"special_damage": 0.0, "max_hp": 0, "heat_per_night": 0, "weapon_durability": 0, "dodge_cooldown": 0.0, "kill_heal": 0}
+	check(Sheets.perks_line(none) == "NOW: no perks yet", "an empty wall says so")
+	for k: String in none:
+		var one := none.duplicate()
+		one[k] = 0.25 if one[k] is float else 4
+		var line: String = Sheets.perks_line(one)
+		check(line != "NOW: no perks yet" and not line.contains(",") and not line.contains("0 ") , "only %s: %s" % [k, line])
+	check(Sheets.perks_line({"special_damage": 0.3, "max_hp": 40, "heat_per_night": 8, "weapon_durability": 0, "dodge_cooldown": 0.0, "kill_heal": 0})
+		== "NOW: +30% special dmg, +40 max HP, heat -8 more a night", "the usual three read as before")

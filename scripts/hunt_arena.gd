@@ -262,19 +262,14 @@ func hp_bar(parent: Node3D, height: float, width: float) -> Node3D:
 	bar.name = "HPBar"
 	bar.position = Vector3(0, height, 0)
 	bar.set_meta("width", width)
-	for part in [["Back", Color(0, 0, 0, 0.75), 0.13, 0], ["Fill", UI.key("bad"), 0.08, 1]]:
+	for part in [["Back", Color(0, 0, 0, 0.8), 0.17, 0], ["Fill", UI.key("bad"), 0.11, 1]]:
 		var q := MeshInstance3D.new()
 		q.name = part[0]
 		var m := QuadMesh.new()
 		m.size = Vector2(width + (0.06 if part[3] == 0 else 0.0), part[2])
 		q.mesh = m
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		mat.billboard_keep_scale = true
+		var mat := Paint.flat("stroke", part[1], true)
 		mat.no_depth_test = true
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = part[1]
 		mat.render_priority = part[3]
 		q.material_override = mat
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -639,11 +634,7 @@ func _check_hit() -> void:
 
 func _dice_shot_fx(forward: Vector3, reach: float) -> void:
 	for offset in [-1.0,0.0,1.0]:
-		var die := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.18,0.18,0.18)
-		die.mesh = mesh
-		die.material_override = _toon(Color("f2d6b1"))
+		var die := PaintedRoom.piece("casino/die", PROP_PAINT)
 		add_child(die)
 		die.position = hero.position + Vector3(0,0.8,0)
 		var direction := forward.rotated(Vector3.UP, deg_to_rad(float(_move.arc)*0.4)*offset)

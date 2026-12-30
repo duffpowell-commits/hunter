@@ -21,41 +21,22 @@ static func make(id: String, text: String) -> PanelContainer:
 	return box
 
 
-func _ready() -> void:
-	name = "VoiceBox"
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_place()
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	var voice := GameData.load_json("voices/" + voice_id)
-	var colour := Color(str(voice.get("color", "8b718f")))
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.04, 0.06, 0.9)
-	sb.border_color = colour
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(14)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	add_theme_stylebox_override("panel", sb)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(row)
+## His painted face in a disc of the voice's colour, or its initial when he has no picture.
+static func disc(id: String, voice: Dictionary, px: int) -> PanelContainer:
 	var portrait := PanelContainer.new()
 	portrait.name = "Portrait"
-	portrait.custom_minimum_size = Vector2(64, 64)
+	portrait.custom_minimum_size = Vector2(px, px)
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER     # a disc, however many lines he says
 	var ps := StyleBoxFlat.new()
-	ps.bg_color = colour
-	ps.set_corner_radius_all(32)
+	ps.bg_color = Color(str(voice.get("color", "8b718f")))
+	ps.set_corner_radius_all(px / 2)
 	portrait.add_theme_stylebox_override("panel", ps)
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var face := "res://assets/art/faces/%s.jpg" % voice_id
-	if ResourceLoader.exists(face):        # shot from the painted model (tools/render_portraits.gd)
+	var face := UI.picture("faces", id)
+	if face != null:                       # shot from the painted model (tools/render_portraits.gd)
 		portrait.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 		var pic := TextureRect.new()
-		pic.texture = load(face)
+		pic.texture = face
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -64,7 +45,23 @@ func _ready() -> void:
 		var initial := UI.label(str(voice.get("name", "?")).split(" ")[-1].left(1), 30, Color.BLACK)
 		initial.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		portrait.add_child(initial)
-	row.add_child(portrait)
+	return portrait
+
+
+func _ready() -> void:
+	name = "VoiceBox"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_place()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var voice := GameData.load_json("voices/" + voice_id)
+	var colour := Color(str(voice.get("color", "8b718f")))
+	var sb := UI.strip(Vector2(14, 10), Color.WHITE.lerp(colour, 0.35) * 1.5)      # the paint takes a little of his colour
+	add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(row)
+	row.add_child(disc(voice_id, voice, 64))
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE

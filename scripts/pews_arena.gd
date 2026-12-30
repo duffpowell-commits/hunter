@@ -2,7 +2,6 @@ extends "res://scripts/hunt_arena.gd"
 ## The Pews: a playable church encounter built on Hunter's tested combat controller.
 ## NEW GAME enters this realm. Autoplay also visits the original training arena.
 
-const Paint = preload("res://scripts/paint.gd")
 const PewsRules = preload("res://scripts/pews_rules.gd")
 
 signal finish_requested
@@ -113,14 +112,9 @@ func _build_occult_halo() -> void:
 	_occult_halo.name = "OccultHalo"
 	_occult_halo.position = Vector3(0.0, 2.35, 0.0)
 	dummy.add_child(_occult_halo)
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color("ffb84a")          # candle flames, the church's one colour
-	var candle := SphereMesh.new()
-	candle.radius = 0.075
-	candle.height = 0.15
-	candle.radial_segments = 8
-	candle.rings = 4
+	var glow := Paint.flat("flame", Color("ffc45e"), true)          # candle flames, the church's one colour
+	var candle := QuadMesh.new()
+	candle.size = Vector2(0.17, 0.30)
 	var points := MultiMesh.new()
 	points.transform_format = MultiMesh.TRANSFORM_3D
 	points.mesh = candle
@@ -157,6 +151,19 @@ func _spawn_realm_props() -> void:
 		prop.position = _v3(field.loot_at[item.id])
 		prop.set_meta("loot_id", item.id)
 		_loot_nodes.append(prop)
+
+
+## Something to pick up. The rules measure from the node (`reach_from`: the middle of the box that used to lie
+## there), so only its paint moves down to the floor. Why (Dec 29 2026): Codex found the painted pickups in the
+## Casino and the realms could be taken from a centimetre and a half further than before.
+func _painted_loot(piece: String, reach_from: Vector3, lies_at: Vector3) -> Node3D:
+	var prop := Node3D.new()
+	var paint := PaintedRoom.piece(piece, PROP_PAINT)
+	prop.add_child(paint)
+	add_child(prop)
+	prop.position = reach_from
+	paint.position += lies_at - reach_from
+	return prop
 
 
 func push_tune() -> void:

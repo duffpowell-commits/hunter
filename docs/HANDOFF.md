@@ -42,6 +42,9 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   plain and what waits on Duff: docs/DECISIONS.md, 2026-12-23.
 - Look at a place: `tools/render_place.gd` (spots, corruption, `full` lair). Faces, opening cards and the title
   are renders: `tools/render_portraits.gd`, `render_cards.gd`, `render_title.gd`; re-import after.
+- Menus and marks (Dec 29): the painted plates live in `assets/art/ui/` and only `scripts/ui.gd` and `scripts/paint.gd`
+  load them. A new item, recipe or trophy needs a picture: add it to `tools/render_items.gd`. A new ending needs an
+  `art` list in `data/endings.json`. `test_everything_has_its_paint` says what's missing.
 - A new model: name its textures with `tools/name_glb_textures.py`, import, then `tools/set_texture_imports.sh`.
 
 ## Smoother combat moves (2026-12-22, Claude, on top of PR #51)
@@ -242,6 +245,9 @@ score against 8.5. No one-fix-per-PR loops.
   (`scripts/kill_scene.gd`; clips `assets/anim/cain_kills.res`, baked by `tools/bake_cain_kills.gd`), then EAT. Looks only:
   the rewards are booked first, a tap or a pause ends it. It picks its own spot and camera from what's drawn in the room.
   `kill_grip.gd` keeps his hands on the boss as drawn, whatever size. Not used yet: SILENT KILL and TAKEDOWN still swing the heavy. DECISIONS 2026-12-24.
+- 2026-12-24 Claude (Vig on build 182): nothing covers a boss's warning now. `game.gd _warning_slide` finds the nearest spot
+  clear of the edge, the HP lines, every button, both rings, the caption, the red bars and a voice's box, and a boss off the
+  screen warns from the edge nearest him. So a voice's line keeps its three seconds in one go. A body has no HP bar after CONTINUE.
 - 2026-12-24 Claude (Torque's FIX FIRST on #58): after the hook threw a boss back, the next punches passed over him and still
   hurt (0.81 m off Rook on film). The low strikes from #57 fix it and are part of #53 now; new
   `test_a_punch_after_the_hook_finds_him` covers bodies 0.85, 1.0 and 1.28 (Rook), red without them.
@@ -250,9 +256,6 @@ score against 8.5. No one-fix-per-PR loops.
   reads the wrist after every modifier, over real ticks. Gotcha: a switched-off arena takes its floor with it.
 - 2026-12-24 Claude (Codex on 16a674c): the punch that shows is always for the one who's hit, right up to the frame it counts.
   `character3d.gd re_aim()` has no cut-off any more, and `land_on()` (called by `arena.gd _land_hit`) has the last word. Looks only.
-- 2026-12-24 Claude (Vig on build 182): nothing covers a boss's warning now. `game.gd _warning_slide` finds the nearest spot
-  clear of the edge, the HP lines, every button, both rings, the caption, the red bars and a voice's box, and a boss off the
-  screen warns from the edge nearest him. So a voice's line keeps its three seconds in one go. A body has no HP bar after CONTINUE.
 - 2026-12-24 Claude (Codex on 5b02ea2): a voice's line that's hidden behind a "!" takes no taps (`game.gd _clear_names`). One
   used to close it before it could be read.
 - 2026-12-23 Claude: PR #53 joined with main d63be59 (#51 and #50 in). No clash in the fight code. With it: a line in a box

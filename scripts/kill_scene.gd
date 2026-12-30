@@ -156,7 +156,7 @@ func _seat(c: CharacterBody3D, at: Transform3D) -> void:
 	if c.ragdoll != null:
 		c.ragdoll.physical_bones_stop_simulation()
 		c.ragdoll.active = false
-	for m in [c.foot_ik, c.twist, c.pose_blend, c.low_reach, c.look]:
+	for m in [c.foot_ik, c.twist, c.pose_blend, c.low_reach, c.hook_reach, c.look]:
 		if m != null:
 			m.active = false
 	c.tree.active = false
@@ -218,7 +218,7 @@ func finish() -> void:
 	_hero.anim.stop(true)
 	_boss.anim.pause()                     # he stays where he fell
 	_boss.model.position.y = _boss_at.y
-	for m in [_hero.foot_ik, _hero.twist, _hero.pose_blend, _hero.low_reach, _hero.look]:
+	for m in [_hero.foot_ik, _hero.twist, _hero.pose_blend, _hero.low_reach, _hero.hook_reach, _hero.look]:
 		if m != null:
 			m.active = true
 	_hero.model.position = _hero_was[0]      # behind the cut back to the game's camera

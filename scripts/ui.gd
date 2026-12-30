@@ -18,10 +18,10 @@ const MIN_TOUCH := 72
 const GAP := 18
 const SHEET_MARGIN := 12          # a sheet never gets closer to the top and bottom than this
 
-const BG := Color("12161f")
-const PANEL := Color("1d2433")
+const BG := Color("0f0c0b")
+const PANEL := Color("1d1714")
 const INK := Color("e9e4d8")
-const DIM := Color("9aa3b5")
+const DIM := Color("b3a797")
 const ACCENT := Color("e8a33d")
 
 ## Key gameplay colours. Normal set, then Okabe-Ito (safe for every common colour blindness).
@@ -62,59 +62,91 @@ static func panel_color() -> Color:
 	return Color.BLACK if contrast() else PANEL
 
 
+## The painted pieces every screen is built from (tools/gen_paint_ui.py; Dec 29 2026, Duff: "match art
+## throughout the entire game in the style that we've locked in"). High contrast swaps them for flat black and white.
+const ART := "res://assets/art/ui/%s.png"
+## Drawn straight onto the glass by the thumbs' halves, so they have to stay loaded.
+const THUMBS := {
+	"ring": preload("res://assets/art/ui/ring.png"),
+	"knob": preload("res://assets/art/ui/knob.png"),
+	"knob_dim": preload("res://assets/art/ui/knob_dim.png"),
+	"fist": preload("res://assets/art/ui/fist.png"),
+}
+
+
+## A painted plate that stretches to any size: its edge and shadow keep their shape, the paint inside is stretched.
+## `out` = how far its shadow falls outside the control, so the paint itself stays the size of the touch target.
+static func painted(piece: String, margin: float, pad: Vector2, out := 5.0) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = load(ART % piece)
+	sb.set_texture_margin_all(margin)
+	sb.set_expand_margin_all(out)
+	sb.content_margin_left = pad.x
+	sb.content_margin_right = pad.x
+	sb.content_margin_top = pad.y
+	sb.content_margin_bottom = pad.y
+	return sb
+
+
+static func _flat(bg: Color, edge: Color, pad: Vector2) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = edge
+	sb.set_corner_radius_all(14)
+	sb.set_border_width_all(3)
+	sb.content_margin_left = pad.x
+	sb.content_margin_right = pad.x
+	sb.content_margin_top = pad.y
+	sb.content_margin_bottom = pad.y
+	return sb
+
+
+## The dark strip behind a line of words over the game: captions, tips, a voice, the key list.
+static func strip(pad := Vector2(14, 10), tint := Color.WHITE) -> StyleBox:
+	if contrast():
+		return _flat(Color(0, 0, 0, 0.95), Color.WHITE, pad)
+	var sb := painted("strip", 16, pad, 3.0)
+	sb.modulate_color = tint
+	return sb
+
+
 static func theme() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = font_size(22)
 	var hc := contrast()
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = {"normal": Color("2b3448"), "hover": Color("33405a"), "pressed": Color("4a5878"),
-			"focus": Color("2b3448"), "disabled": Color("1f2533")}[state]
+		var pad := Vector2(18, 10)
+		var sb: StyleBox
 		if hc:
-			sb.bg_color = Color.BLACK if state != "pressed" else Color("333333")
-		sb.set_corner_radius_all(14)
-		sb.set_border_width_all(3 if hc else 2)
-		sb.border_color = Color.WHITE if hc else (ACCENT if state == "pressed" else Color("4a5878"))
-		sb.content_margin_left = 18
-		sb.content_margin_right = 18
-		sb.content_margin_top = 10
-		sb.content_margin_bottom = 10
+			sb = _flat(Color.BLACK if state != "pressed" else Color("333333"), Color.WHITE, pad)
+		else:
+			sb = painted({"pressed": "button_down", "disabled": "button_off"}.get(state, "button"), 24, pad)
+			if state == "hover":
+				(sb as StyleBoxTexture).modulate_color = Color(1.18, 1.14, 1.08)
 		t.set_stylebox(state, "Button", sb)
 	t.set_color("font_color", "Button", ink())
-	t.set_color("font_pressed_color", "Button", ACCENT)
+	t.set_color("font_pressed_color", "Button", ACCENT if hc else Color("fff0d6"))
 	t.set_color("font_hover_color", "Button", ink())
 	t.set_color("font_disabled_color", "Button", DIM)
 	t.set_color("font_color", "Label", ink())
-	var p := StyleBoxFlat.new()
-	p.bg_color = panel_color()
-	p.set_corner_radius_all(20)
-	p.set_border_width_all(3 if hc else 2)
-	p.border_color = Color.WHITE if hc else ACCENT.darkened(0.3)
-	p.content_margin_left = 24
-	p.content_margin_right = 24
-	p.content_margin_top = 22
-	p.content_margin_bottom = 22
-	t.set_stylebox("panel", "PanelContainer", p)
+	t.set_stylebox("panel", "PanelContainer", _flat(Color.BLACK, Color.WHITE, Vector2(24, 22)) if hc else painted("sheet", 44, Vector2(24, 22), 6.0))
 	# Sliders: a fat grabber so a thumb can hold it.
-	var grab := GradientTexture2D.new()
-	grab.width = 44
-	grab.height = 44
-	grab.fill = GradientTexture2D.FILL_RADIAL
-	grab.fill_from = Vector2(0.5, 0.5)
-	grab.fill_to = Vector2(1.0, 0.5)
-	var g := Gradient.new()
-	g.set_color(0, ACCENT)
-	g.set_offset(1, 0.98)
-	g.set_color(1, Color(ACCENT, 0))
-	grab.gradient = g
+	var grab: Texture2D = load(ART % "grab")
 	t.set_icon("grabber", "HSlider", grab)
 	t.set_icon("grabber_highlight", "HSlider", grab)
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color("4a5878")
-	track.content_margin_top = 8
-	track.content_margin_bottom = 8
-	track.set_corner_radius_all(6)
-	t.set_stylebox("slider", "HSlider", track)
+	var rail := _flat(Color(0, 0, 0, 0.35), Color.TRANSPARENT, Vector2(4, 4))
+	rail.set_border_width_all(0)
+	rail.set_corner_radius_all(4)
+	t.set_stylebox("scroll", "VScrollBar", rail)
+	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		var thumb := rail.duplicate()
+		thumb.bg_color = Color.WHITE if hc else Color("8a6d4c")
+		t.set_stylebox(state, "VScrollBar", thumb)
+	for state in ["grabber_area", "grabber_area_highlight"]:
+		var full := rail.duplicate()
+		full.bg_color = Color.WHITE if hc else Color("a8682a")
+		t.set_stylebox(state, "HSlider", full)
+	t.set_stylebox("slider", "HSlider", _flat(Color("4a4a4a"), Color.WHITE, Vector2(8, 8)) if hc else painted("track", 9, Vector2(8, 8), 1.0))
 	return t
 
 
@@ -132,6 +164,24 @@ static func button(text: String, on_press: Callable = Callable(), h: int = MIN_T
 				a.sfx("click")
 			on_press.call())
 	return b
+
+
+## A painted picture on the left of a button (an item, a trophy, whose voice it is), beside the words.
+static func with_picture(b: Button, kind: String, id: String, px: int = 56) -> Button:
+	var tex := picture(kind, id)
+	if tex != null:
+		b.icon = tex
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", px)
+		b.add_theme_constant_override("h_separation", 10)
+		b.add_theme_color_override("icon_disabled_color", Color(0.55, 0.5, 0.46, 0.8))
+	return b
+
+
+## kind = "items" (tools/render_items.gd) or "faces" (tools/render_portraits.gd). Null when nobody painted it.
+static func picture(kind: String, id: String) -> Texture2D:
+	var path := "res://assets/art/%s/%s.%s" % [kind, id, "jpg" if kind == "faces" else "png"]
+	return load(path) if not id.is_empty() and ResourceLoader.exists(path) else null
 
 
 static func label(text: String, size: int = 22, color: Color = Color(0, 0, 0, 0)) -> Label:

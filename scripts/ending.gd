@@ -20,6 +20,7 @@ var text: Label
 var sub: Label
 var dots: Label
 var skip: Button
+var picture: TextureRect                # the place behind the words (data/endings.json "art")
 var roll: VBoxContainer
 var _fast := false
 
@@ -40,6 +41,18 @@ func _ready() -> void:
 			if e.pressed and not in_credits:
 				next())
 	add_child(bg)
+	picture = TextureRect.new()
+	picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(picture)
+	var shade := ColorRect.new()           # the words read first
+	shade.name = "Shade"
+	shade.color = Color(0.03, 0.02, 0.02, 0.55)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
 	text = UI.label("", 30)
 	text.set_anchors_preset(Control.PRESET_CENTER)
 	text.custom_minimum_size = Vector2(700, 0)
@@ -47,7 +60,7 @@ func _ready() -> void:
 	text.grow_vertical = Control.GROW_DIRECTION_BOTH
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(text)
-	sub = UI.label("", 18, UI.DIM)
+	sub = UI.label("", 18)
 	sub.set_anchors_preset(Control.PRESET_CENTER)
 	sub.custom_minimum_size = Vector2(700, 0)
 	sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -82,6 +95,7 @@ func cards() -> Array:
 
 
 func _show() -> void:
+	_paint(i + 1)
 	if i < 0:
 		text.text = str(ending.get("title", "THE END"))
 		sub.text = ""
@@ -91,6 +105,12 @@ func _show() -> void:
 		sub.text = str(cards()[i][1])
 		text.add_theme_color_override("font_color", UI.ink())
 	dots.text = "%d / %d   TAP TO GO ON" % [i + 2, cards().size() + 1]
+
+
+func _paint(n: int) -> void:
+	var art: Array = ending.get("art", [])
+	var path := "res://assets/art/cards/%s.jpg" % str(art[clampi(n, 0, art.size() - 1)]) if not art.is_empty() else ""
+	picture.texture = load(path) if ResourceLoader.exists(path) else null
 
 
 ## Tap: the next card; after the last one, the credits.
@@ -111,6 +131,9 @@ func start_credits() -> void:
 	text.visible = false
 	sub.visible = false
 	dots.text = "HOLD TO SPEED UP"
+	dots.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT   # the names roll up the middle
+	dots.offset_right = -28
+	get_node("Shade").color.a = 0.72       # the last picture stays, further back, behind the names
 	roll = VBoxContainer.new()
 	roll.name = "Credits"
 	roll.add_theme_constant_override("separation", 6)
@@ -131,7 +154,7 @@ func start_credits() -> void:
 		gap.custom_minimum_size = Vector2(0, 46)
 		roll.add_child(gap)
 	add_child(roll)
-	move_child(roll, 1)
+	move_child(roll, 3)                    # over the picture and its shade, under SKIP
 	roll.position.y = size.y
 
 
