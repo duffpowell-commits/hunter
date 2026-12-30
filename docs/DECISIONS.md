@@ -56,6 +56,12 @@ Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour
     the next caption. `_step_down` now moves it up. The wound-up finish of a low punch lets go of a target that has
     left the scene (`low_reach.gd`): same hits, no more errors in a full run.
 
+13. *Paint moves nothing the rules measure from* (Dec 29, Codex on 9ab12b5). Painted pickups in the Casino and the
+    realms sat 11 to 20 cm lower than the old boxes, so they could be taken from up to 1.5 cm further, and the
+    self-play bot's path drifted from there. The node is back where the box's middle was and only the paint lies
+    lower. Self-play seeds 1, 2 and 3 (3 with BRUTAL) now match main `e72219f` at every physics tick: where Cain, the
+    boss and every minion stand, their HP and the move's clock. `test_paint_keeps_the_reach`.
+
 **Still plain:** the training arena and the movement test (tools, not in play), and the letters: the title and
 prompts use the engine's own font. No lettering has been picked.
 
