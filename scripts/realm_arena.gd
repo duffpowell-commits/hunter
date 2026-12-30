@@ -293,10 +293,7 @@ func _spawn_realm_props() -> void:
 		var at := _v3(rules.config.field.loot_at.get(str(item.id), [0, 0.12, 0]))
 		var prop: Node3D
 		if painted:
-			prop = Node3D.new()
-			prop.add_child(PaintedRoom.piece(realm_id + "/" + str(item.id), PROP_PAINT))
-			prop.position = at - Vector3(0, 0.1, 0)
-			add_child(prop)
+			prop = _painted_loot(realm_id + "/" + str(item.id), at + Vector3(0, 0.01, 0), at - Vector3(0, 0.1, 0))
 		else:
 			prop = _box(at - Vector3(0.22, 0.1, 0.22), at + Vector3(0.22, 0.12, 0.22), accent, false)
 		prop.name = str(item.id)

@@ -5011,6 +5011,51 @@ func test_a_warning_is_never_covered() -> void:
 
 ## Vig, build 176: Vesper's line lay over the fight by the far wall. A line in a box steps down to the strip between
 ## the buttons while a fighter stands under it, both hands, and never lands on a button.
+## Paint moves nothing the rules measure from (Codex, 9ab12b5): a pickup is offered from exactly as far as when it
+## was a box, and beside a mirror the nearer of the two still gets the button.
+func test_paint_keeps_the_reach() -> void:
+	const Wide = preload("res://tests/wide_screens.gd")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_reach.json"
+	for row: Array in [["casino", 0.10], ["quarry", 0.01], ["ballroom", 0.01], ["nursery", 0.01]]:
+		save.clear()
+		var host := Control.new()
+		root.add_child(host)
+		var g: Control = Wide.game(host, row[0])
+		var a: Node = g.arena
+		await process_frame
+		a.process_mode = Node.PROCESS_MODE_DISABLED
+		g.set_process(false)
+		var reach: float = a.rules.config.field.interact_radius
+		check(a._loot_nodes.size() == a.rules.config.loot.size(), "%s: every pickup lies there" % row[0])
+		for prop: Node3D in a._loot_nodes:
+			var at: Vector3 = GameData.vec3(a.rules.config.field.loot_at[prop.get_meta("loot_id")])
+			var from := at + Vector3(0, row[1], 0)      # the middle of the old box, on main at e72219f
+			var name_ := "%s %s" % [row[0], prop.get_meta("loot_id")]
+			check(prop.global_position.is_equal_approx(from), "%s is measured from %s (%s)" % [name_, from, prop.global_position])
+			var flat_ := sqrt(reach * reach - pow(from.y - 0.01, 2.0))
+			for far: Array in [[0.002, false], [-0.002, true]]:
+				a.hero.global_position = Vector3(at.x - signf(at.x) * (flat_ + far[0]), 0.01, at.z)
+				a._process(0.0)
+				check((a._nearest_loot == prop) == far[1], "%s: %s at %.3f m" % [name_, "offered" if far[1] else "out of reach", a.hero.global_position.distance_to(prop.global_position)])
+			if row[0] == "ballroom" and prop == a._loot_nodes[0]:
+				a._nearest_loot = prop
+				a._near_mirror = 0
+				a.hero.global_position = from + Vector3(1, 0, 0)
+				a._mirror_dist = 0.999
+				var nearer: String = a.context_label()
+				a._mirror_dist = 1.001
+				check(nearer == "SHATTER" and a.context_label() == "SCAVENGE", "the nearer one gets the button")
+		host.free()
+		await process_frame
+	save.clear()
+	var lair: Node3D = load("res://scripts/lair_arena.gd").new()
+	root.add_child(lair)
+	for i in lair._trap_nodes.size():
+		check(lair._trap_nodes[i].global_position.is_equal_approx(GameData.vec3(lair.cfg.layout.trap_spots[i]) + Vector3(0, 0.01, 0)), "trap %d fires from where it did" % i)
+	lair.free()
+
+
 ## The locked look goes all the way through (Duff, Dec 29 2026: "match art throughout the entire game"): whatever
 ## you can carry, make or hang up has a picture, whoever speaks has a face, every ending has its own pictures, and
 ## a slam's mark on the floor still shows exactly the ground it hits.

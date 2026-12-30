@@ -153,6 +153,19 @@ func _spawn_realm_props() -> void:
 		_loot_nodes.append(prop)
 
 
+## Something to pick up. The rules measure from the node (`reach_from`: the middle of the box that used to lie
+## there), so only its paint moves down to the floor. Why (Dec 29 2026): Codex found the painted pickups in the
+## Casino and the realms could be taken from a centimetre and a half further than before.
+func _painted_loot(piece: String, reach_from: Vector3, lies_at: Vector3) -> Node3D:
+	var prop := Node3D.new()
+	var paint := PaintedRoom.piece(piece, PROP_PAINT)
+	prop.add_child(paint)
+	add_child(prop)
+	prop.position = reach_from
+	paint.position += lies_at - reach_from
+	return prop
+
+
 func push_tune() -> void:
 	if boss_body != null and boss_body.turned != (rules.boss_phase >= 2):
 		boss_body.turned = rules.boss_phase >= 2      # he passes as human until the fight turns

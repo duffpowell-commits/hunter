@@ -98,10 +98,7 @@ func _spawn_realm_props() -> void:
 		_prop_label("★ CURSED SLOT",slot.position + Vector3(0,0.85,0))
 	for item in rules.config.loot:
 		var at := _v3(rules.config.field.loot_at[item.id])
-		var prop := Node3D.new()
-		prop.add_child(PaintedRoom.piece("casino/" + str(item.id), PROP_PAINT))
-		add_child(prop)
-		prop.position = at - Vector3(0, 0.1, 0)
+		var prop := _painted_loot("casino/" + str(item.id), at + Vector3(0, 0.1, 0), at - Vector3(0, 0.1, 0))
 		prop.set_meta("loot_id",item.id)
 		_loot_nodes.append(prop)
 	unseen = true

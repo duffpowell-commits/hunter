@@ -104,7 +104,7 @@ func _build_world() -> void:
 	_build_next_marker(GameData.vec3(lay.stations.map_room))
 	for i in lay.trap_spots.size():
 		var plate := PaintedRoom.piece("hatch", PAINT_IT, "lair")
-		plate.position = GameData.vec3(lay.trap_spots[i]) + Vector3(0, 0.004, 0)
+		plate.position = GameData.vec3(lay.trap_spots[i]) + Vector3(0, 0.01, 0)      # where the rules measure from
 		add_child(plate)
 		plate.name = "TrapSpot%d" % i
 		_trap_nodes.append(plate)
