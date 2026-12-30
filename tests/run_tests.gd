@@ -5978,7 +5978,68 @@ func test_high_contrast_turns_live_words_plain() -> void:
 		check(width.call() == lettered, "turn %d: the same as before" % turn)
 	for n: Node in [line, button, head, sign]:
 		n.free()
+	# Vig, build 210: PAUSED was still up in painted plates after HIGH CONTRAST came on over it.
+	var over := Control.new()
+	root.add_child(over)
+	var sheet: VBoxContainer = UIx.sheet(over)
+	var resume := UIx.button("RESUME")
+	sheet.add_child(resume)
+	check(resume.get_theme_stylebox("normal") is StyleBoxTexture, "painted plates")
+	s.set_value("high_contrast", true)
+	check(resume.get_theme_stylebox("normal") is StyleBoxFlat, "an open sheet's buttons change at once")
+	s.set_value("high_contrast", false)
+	check(resume.get_theme_stylebox("normal") is StyleBoxTexture, "and back")
+	over.free()
 	s.reset_for_tests()
+
+
+## Vig's play of build 210: FIRST NAME ON THE LIST ran over Brother Vesper's face. No line of the introduction or of
+## any ending covers a face in the picture behind it, on a 16:9 screen or a wide phone, at any text size.
+## tools/render_cards.gd writes down where the faces are.
+func test_no_story_line_covers_a_face() -> void:
+	var s: Node = root.get_node("Settings")
+	s.reset_for_tests()
+	s.set_value("high_contrast", false)
+	var faces: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/cards/faces.json"))
+	check(faces.values().any(func(f): return not f.is_empty()), "there are faces to keep off")
+	var endings: Array = GameData.load_json("endings").endings
+	var covered := {}
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
+		for text: int in [1, 2, 3]:
+			s.values["text_size"] = text
+			for story: Variant in ["intro"] + endings:
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var t: Control = load("res://scenes/%s.tscn" % ("intro" if story is String else "ending")).instantiate()
+				v.add_child(t)
+				if story is Dictionary:
+					t.ending = story
+				for i in range(0 if story is String else -1, t.CARDS.size() if story is String else t.cards().size()):
+					t.i = i
+					t._show()
+					for k in 3:
+						await process_frame
+					var card: String = t.picture.texture.resource_path.get_file().get_basename()
+					check(faces.has(card), "%s's faces are written down" % card)
+					var full: Vector2 = t.picture.texture.get_size()
+					var fit := maxf(size.x / full.x, size.y / full.y)
+					var words: Array[Rect2] = [t.get_node("Story/Stroke").get_global_rect().grow_individual(-290, 0, -290, 0)]
+					for l: Label in [t.text, t.sub]:
+						if not l.text.is_empty():
+							var wide: float = l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, l.size.x, l.get_theme_font_size("font_size")).x
+							words.append(Rect2(l.get_global_rect().get_center().x - wide / 2.0, l.global_position.y, wide, l.size.y))
+					for f: Array in faces.get(card, []):
+						var tall: float = f[2] * full.y * fit
+						var at := Vector2(size) / 2.0 + (Vector2(f[0], f[1]) - Vector2(0.5, 0.5)) * full * fit
+						var face := Rect2(at - Vector2(tall * 0.75, tall), Vector2(tall * 1.5, tall * 2.0))
+						for w: Rect2 in words:
+							if w.intersects(face):
+								covered["%s %s text %d" % [card, size, text]] = "%d under" % int(face.end.y - w.position.y)
+				v.free()
+	root.get_node("Subs").clear()
+	s.reset_for_tests()
+	check(covered.is_empty(), "no words over a face: %s" % [covered])
 
 
 ## Every boss's and voice's name, and every move he shouts, as they're printed.

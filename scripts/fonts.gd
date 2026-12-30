@@ -36,8 +36,15 @@ func _enter_tree() -> void:
 
 ## After Settings in project.godot's list, so a HIGH CONTRAST saved last time is already read here.
 func _ready() -> void:
-	get_node("/root/Settings").changed.connect(func(_key: String): dress())
+	get_node("/root/Settings").changed.connect(_on_setting)
 	dress()
+
+
+func _on_setting(key: String) -> void:
+	dress()
+	if key == "high_contrast":             # PAUSED stays open under SETTINGS: its plates change with its words (Vig, build 210)
+		for sheet: Control in get_tree().get_nodes_in_group("sheet"):
+			sheet.theme = UI.theme()
 
 
 func dress() -> void:

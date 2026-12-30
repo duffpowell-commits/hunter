@@ -13,8 +13,12 @@ the first of three mixes ("More pen"). The small text and where each goes are Cl
 3. *HIGH CONTRAST makes every word plain*, the title included, at once and without rebuilding anything (Codex on 4ed5a6d1:
    small text stayed in Grenze, and words already standing in the world kept their drawn letters). Every label shares one
    of two fonts, `UI.small` and `UI.drawn`; `scripts/fonts.gd` changes what's inside them. It has to load after Settings.
+   A sheet that's already open (PAUSED under SETTINGS) changes its plates in the same moment (Vig, build 210).
 4. *The introduction is lettered like the title* (Duff on build 208: "match the title fonts and keep that same kind of
    design"): `UI.story()` = gold drawn letters, the title's pen stroke, a plain small line. The endings' cards get the same.
+   Words never cover a face (Vig, build 210: FIRST NAME ON THE LIST ran over Vesper's). Five pictures were shot again with the
+   people higher up. `tools/render_cards.gd` writes where each face is (`assets/art/cards/faces.json`), and a test checks
+   every card at every text size.
 5. *The icon* is the red and gold casino chip from #41, art unchanged. It's the web page's icon too, which #41 left out.
    #41 can close once this is in.
 6. *Cain's title picture was shot again.* Duff on build 208: "it looks like his left shoulder vanished". The model was

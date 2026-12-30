@@ -227,7 +227,7 @@ static func story(parent: Control) -> Array[Label]:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(box)
 	var line := title("", 42, ACCENT)
-	line.add_theme_font_size_override("font_size", mini(font_size(42), 54))
+	line.add_theme_font_size_override("font_size", mini(font_size(42), 50))
 	line.add_theme_constant_override("line_spacing", 0)
 	line.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.02))
 	line.add_theme_constant_override("outline_size", 10)
