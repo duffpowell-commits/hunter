@@ -17,6 +17,7 @@ extends Node
 signal over
 
 const LIB := "res://assets/anim/cain_kills.res"
+const Realms = preload("res://scripts/realms.gd")
 const Grip = preload("res://scripts/kill_grip.gd")
 const Blood = preload("res://scripts/blood.gd")
 const SORTS := {"CLEAN": ["snap", "hush"], "BRUTAL": ["slam", "heart"]}
@@ -40,9 +41,9 @@ const CRUSH := 3.35
 ## [when, power, bone it comes from, caption]: sound and shake; sparks for the big ones. The clean ones throw nothing.
 const BEATS := {
 	"snap": [[SNAP, 0.55, "neck_01", "[a neck snaps]"], [SNAP + 0.94, 0.15, "spine_03", ""]],
-	"hush": [[LOCK, 0.2, "Head", "[a hand over his mouth]"], [LIMP, 0.1, "neck_01", "[he stops fighting]"], [LAID, 0.1, "spine_03", ""]],
+	"hush": [[LOCK, 0.2, "Head", "[a hand over {his} mouth]"], [LIMP, 0.1, "neck_01", "[{he} stops fighting]"], [LAID, 0.1, "spine_03", ""]],
 	"slam": [[SLAM, 0.9, "spine_03", "[the floor cracks]"], [FIST, 1.0, "spine_03", "[a fist goes through]"]],
-	"heart": [[STAB, 0.95, "spine_03", "[a fist goes in]"], [RIP, 0.9, "spine_03", "[his heart comes out]"], [DROP, 0.5, "spine_03", ""], [CRUSH, 0.7, "", "[it bursts]"]]}
+	"heart": [[STAB, 0.95, "spine_03", "[a fist goes in]"], [RIP, 0.9, "spine_03", "[{his} heart comes out]"], [DROP, 0.5, "spine_03", ""], [CRUSH, 0.7, "", "[it bursts]"]]}
 const SLOW := {"snap": [SNAP - 0.03, 0.12, 0.3], "hush": [0.0, 0.0, 1.0], "slam": [FIST - 0.05, 0.16, 0.3], "heart": [RIP - 0.04, 0.16, 0.35]}   # from, for how long, how fast
 const BLOW := {"snap": SNAP, "hush": LIMP, "slam": FIST, "heart": RIP}      # the camera pushes in until here
 ## Where the camera can stand, on the stage (tried in order, mirrored too), and what it looks at.
@@ -422,6 +423,11 @@ func _bystanders() -> Array:
 
 
 ## VAULT, MIRROR and the like are for finding your way, not for this. (game.gd owns their `visible`.)
+## What the captions call the boss: he or she.
+func said(text: String) -> String:
+	return Realms.said(arena.boss_short() if arena.has_method("boss_short") else "", text)
+
+
 func _labels(on: bool) -> void:
 	for l: Label3D in arena.find_children("*", "Label3D", true, false):
 		l.layers = 1 if on else 0
@@ -464,7 +470,7 @@ func _beat(b: Array) -> void:
 	if b[0] == SLAM and kind == "slam":
 		_embers(_drawn[b[2]])
 	if b[3] != "":
-		get_node("/root/Subs").cue(b[3])
+		get_node("/root/Subs").cue(said(b[3]))
 
 
 ## What each blow of a brutal kill spills. `flying` off = the scene was skipped: only what's left behind.

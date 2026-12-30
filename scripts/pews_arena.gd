@@ -386,7 +386,7 @@ func _ko(_result: Dictionary) -> void:
 		dummy.position = _v3(rules.config.boss.spawn)
 		dummy.heading = PI
 		dummy.model.rotation.y = PI
-		get_node("/root/Subs").cue("[%s reveals his second form]" % boss_short())
+		get_node("/root/Subs").cue(Realms.said(boss_short(), "[%s reveals {his} second form]" % boss_short()))
 		phase_changed.emit()
 	elif state.defeated:
 		_cancel_boss_attack()

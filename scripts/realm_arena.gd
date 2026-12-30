@@ -823,7 +823,7 @@ func _begin_boss_move() -> void:
 		_show_slam(float(data.get("radius", 2.0)))
 	get_node("/root/Audio").sfx("whoosh", 0.8)
 	if healing:
-		get_node("/root/Subs").cue("[%s starts healing: hit him]" % boss_short())
+		get_node("/root/Subs").cue(Realms.said(boss_short(), "[%s starts healing: hit {him}]" % boss_short()))
 	elif _stance:
 		get_node("/root/Subs").cue("[%s takes a stance: don't strike]" % boss_short())
 	else:
@@ -965,7 +965,7 @@ func break_heal() -> bool:
 		return false
 	_cancel_boss_attack()
 	heals_broken += 1
-	get_node("/root/Subs").cue("[you break his healing]")
+	get_node("/root/Subs").cue(Realms.said(boss_short(), "[you break {his} healing]"))
 	return true
 
 

@@ -1412,6 +1412,39 @@ func test_kill_scene_finds_room() -> void:
 			await process_frame
 
 
+## Ines and Hollis are women, and what's on the screen says so: the finish card, what a kill says, and the fight's own
+## captions. And Cain wears a leather jacket now, not a hoodie (his Dec 2 look).
+func test_what_a_boss_is_called() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	var save: Node = root.get_node("Save")
+	for row: Array in [["quarry", "Rook", "him", "[he stops fighting]"], ["ballroom", "Ines", "her", "[she stops fighting]"], ["nursery", "Hollis", "her", "[she stops fighting]"]]:
+		save.path = "user://test_called.json"
+		save.clear()
+		save.write({"where": row[0]})
+		var prof := _fresh_profile("test_called_profile")
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		root.add_child(g)
+		await process_frame
+		g.arena.debug_defeat()
+		g._on_finish_requested()
+		var said: Array = g.find_children("*", "Label", true, false).map(func(l): return l.text)
+		check("Choose what remains of %s." % row[2] in said, "%s: the card asks what remains of %s" % [row[1], row[2]])
+		var k: Node = g.arena.play_kill("CLEAN", "hush")
+		check(k.said("[{he} stops fighting]") == row[3], "%s: %s" % [row[1], k.said("[{he} stops fighting]")])
+		for beats: Array in Kill.BEATS.values():
+			for b: Array in beats:
+				var line: String = k.said(b[3])
+				check(not "{" in line and (row[2] == "him" or RegEx.create_from_string("\\b(he|him|his)\\b").search(line) == null), "%s: %s" % [row[1], line])
+		k.skip()
+		g.queue_free()
+		await process_frame
+		_restore_profile(prof)
+		save.clear()
+		save.path = "user://run.json"
+	for r: Dictionary in _data_realms():
+		check(not "hoodie" in JSON.stringify(GameData.load_json("realms/" + str(r.id))), "%s: nobody calls it a hoodie" % r.id)
+
+
 ## Fingers that were already down when a kill starts (Codex's review of 4b23847): one holding STRIKE, one on the stick.
 ## The dark over the picture only stops new touches, so lifting the old ones used to throw a punch into a fight that's
 ## standing still. Real touches through the real screen; a tap, a hold and a swipe; and every way a kill can end.

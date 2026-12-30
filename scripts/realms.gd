@@ -85,6 +85,15 @@ static func boss_short(id: String) -> String:
 	return str(info(id).get("boss_short", "Vesper"))
 
 
+## `text` with {he}, {him} and {his} as this boss is spoken of (`said` in data/realms.json; he, him, his without it).
+static func said(boss: String, text: String) -> String:
+	var words: Array = ["he", "him", "his"]
+	for r: Dictionary in all():
+		if str(r.get("boss_short", "")) == boss:
+			words = r.get("said", words)
+	return text.format({"he": words[0], "him": words[1], "his": words[2]})
+
+
 ## The arena node for a realm (not yet in the tree). Unknown or unbuilt ids fall back to the Pews,
 ## so a bad save never opens an empty scene.
 static func make(id: String) -> Node:

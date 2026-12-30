@@ -912,7 +912,7 @@ func _on_finish_requested() -> void:
 	var clean: Dictionary = outcomes.get("clean", {})
 	var brutal: Dictionary = outcomes.get("brutal", {})
 	sh.add_child(UI.label("%s IS BROKEN" % Realms.boss_short(where).to_upper(), 28, UI.ACCENT))
-	sh.add_child(UI.label("Choose what remains of him.", 18))
+	sh.add_child(UI.label(Realms.said(Realms.boss_short(where), "Choose what remains of {him}."), 18))
 	# Side by side, what each one gets you over its own button.
 	var pair := UI.columns()
 	sh.add_child(pair)

@@ -14,6 +14,7 @@ const FurfurRules = preload("res://scripts/furfur_rules.gd")
 
 signal voice_moment(kind: String)
 
+const Realms = preload("res://scripts/realms.gd")
 const KillScene = preload("res://scripts/kill_scene.gd")
 var kill_scene: Node = null              # Cain's boss kill while it plays (looks only)
 

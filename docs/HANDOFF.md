@@ -237,6 +237,8 @@ score against 8.5. No one-fix-per-PR loops.
 - 2026-12-30 Claude: #57 joined with main 46265922 (#58, the painted game). A kill now also switches off `hook_reach`: a new
   solver on Cain's skeleton has to go in both lists in `kill_scene.gd` (`_seat`, `finish`), or it bends him mid-kill. And a
   HUD button held down before a kill is dropped with the thumbs (HEAL fired when it was let go afterwards).
+- 2026-12-30 Claude: Ines and Hollis are "she" on the finish card, in a kill's captions and in the fight's own (`said` in
+  `data/realms.json`, `Realms.said()` fills {he}, {him} and {his}). Ines's line says leather jacket, not hoodie.
 - 2026-12-29 Claude (Codex's review of 4b23847): a finger that was already down when a kill starts is forgotten (`pad.let_go()`,
   `stick.let_go()`), and `game.gd _deaf()` turns every button and gesture away while a kill plays. Test:
   `test_kill_scene_lets_go_of_the_buttons` presses every button on the screen, so a new one has to ask `_deaf()` too.
