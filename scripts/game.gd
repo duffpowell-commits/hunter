@@ -768,27 +768,37 @@ func _refresh_actions() -> void:
 	sight_tint.visible = arena.demon_sight
 
 
+## Nothing the player presses reaches the fight now: a menu is up, the run is over, or Cain's kill is playing (that's a
+## picture, and the fight stands still behind it). Every button and gesture asks this first.
+func _deaf() -> bool:
+	return paused or over or _in_kill()
+
+
+func _in_kill() -> bool:
+	return arena != null and arena.has_method("in_kill_scene") and arena.call("in_kill_scene") == true
+
+
 func _counter() -> void:
-	if not (paused or over):
+	if not _deaf():
 		arena.counter()
 		if tutor != null:
 			tutor.saw("counter")
 
 
 func _dodge() -> void:
-	if not (paused or over):
+	if not _deaf():
 		arena.dodge_toward(stick.vec if stick != null else Vector2.ZERO)
 		if tutor != null:
 			tutor.saw("dodge")
 
 
 func _sneak() -> void:
-	if not (paused or over):
+	if not _deaf():
 		arena.toggle_sneak()
 
 
 func _sight() -> void:
-	if not (paused or over):
+	if not _deaf():
 		arena.set_demon_sight(not arena.demon_sight)
 
 
@@ -797,7 +807,7 @@ func _sight() -> void:
 func _process(_dt: float) -> void:
 	if paused or over or arena == null:
 		return
-	arena.stick = stick.vec if stick != null else Vector2.ZERO
+	arena.stick = stick.vec if stick != null and not _in_kill() else Vector2.ZERO
 	_search_tick(_dt)
 	_fit_captions()
 	if pad != null:                  # live TUNE sliders reach the pad every frame
@@ -809,7 +819,7 @@ func _process(_dt: float) -> void:
 
 
 func _on_gesture(kind: String, v: Vector2) -> void:
-	if paused or over:
+	if _deaf():
 		return
 	if tutor != null:
 		tutor.saw(kind)
@@ -822,6 +832,10 @@ func _on_gesture(kind: String, v: Vector2) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if paused or over:
+		return
+	if _in_kill():
+		if e.is_pressed() and not e.is_echo():
+			arena.kill_scene.skip()
 		return
 	# Actions, not keys: keyboard, gamepad and remaps (Controls autoload).
 	if e.is_action_pressed("attack"):
@@ -843,7 +857,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## The context button was tapped. SCAVENGE needs a hold instead (search_begin / _process finish it).
 func _context_pressed() -> void:
-	if _is_search():
+	if _deaf() or _is_search():
 		return
 	_context_action()
 
@@ -856,7 +870,7 @@ func _is_search() -> bool:
 ## Finger down on SCAVENGE: the search starts. It finishes after `search_hold` seconds of holding
 ## (TUNE; 0 = a plain tap) and is dropped if the finger lifts, the hero moves off or gets hit.
 func _search_begin() -> void:
-	if paused or over or not _is_search():
+	if _deaf() or not _is_search():
 		return
 	searching = true
 	search_t = 0.0
@@ -898,7 +912,7 @@ func _on_finish_requested() -> void:
 	var clean: Dictionary = outcomes.get("clean", {})
 	var brutal: Dictionary = outcomes.get("brutal", {})
 	sh.add_child(UI.label("%s IS BROKEN" % Realms.boss_short(where).to_upper(), 28, UI.ACCENT))
-	sh.add_child(UI.label("Choose what remains of him.", 18))
+	sh.add_child(UI.label(Realms.said(Realms.boss_short(where), "Choose what remains of {him}."), 18))
 	# Side by side, what each one gets you over its own button.
 	var pair := UI.columns()
 	sh.add_child(pair)
@@ -918,6 +932,19 @@ func _choose_finish(sh: VBoxContainer, method: String) -> void:
 	if not result.is_empty():
 		get_node("/root/Subs").cue("[%s finisher]" % method.to_lower())
 		checkpoint()
+		if arena.has_method("play_kill"):
+			modulate.a = 0.0               # the picture is his: every button and number steps aside
+			# A finger that's still down from the fight keeps its button, dark or not, and would strike when it lifts
+			# (Codex, 4b23847). It's forgotten here; the next touch starts fresh.
+			pad.let_go()
+			stick.let_go()
+			arena.stick = Vector2.ZERO
+			_search_cancel()
+			for b: Button in find_children("*", "Button", true, false):
+				if not b.disabled:             # drops a press that's under way
+					b.disabled = true
+					b.disabled = false
+			arena.call("play_kill", method).over.connect(func(): modulate.a = 1.0)
 	_refresh_hud()
 
 
@@ -1148,6 +1175,8 @@ func _on_station(id: String) -> void:
 
 ## A crafted poultice: +heal HP, never past max.
 func heal() -> void:
+	if _deaf():
+		return
 	var prof := get_node("/root/Profile")
 	# M9: the strongest healing item in the bag (it only knew the wax poultice).
 	var item := LairRules.best_heal(prof.data, GameData.load_json("recipes"))
@@ -1189,6 +1218,8 @@ var last_voice_kind := ""     # read by autoplay (VOICE LINE PASS)
 func pause() -> void:
 	if paused or over:
 		return
+	if _in_kill():
+		arena.kill_scene.skip()             # everything's paid out already, and the menu needs the screen
 	paused = true
 	arena.process_mode = Node.PROCESS_MODE_DISABLED     # the fight freezes under the menu
 	checkpoint()

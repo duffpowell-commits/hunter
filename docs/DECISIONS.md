@@ -1,5 +1,30 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-24: Cain's four boss kills (Claude; Duff's note of Dec 23, relayed by Torque: "clean kills and brutal kills")
+
+Duff on the first film (Dec 24): "the brutal kill needs blood, gore etc but the animation is cool, he should have more
+than one animation for each kill choice I think but brutal should be bloody". So: blood, and a second one of each.
+His yes on the new film comes before any merge. Claude's calls, all easy to change:
+
+1. *CLEAN*, never any blood: `snap` = both hands on the kneeling boss's head, one turn, he drops. `hush` = a hand over his
+   mouth from behind until he stops, then laid down (a choke came first; the arm vanished in Vesper's cowl).
+   *BRUTAL*, always bloody: `slam` = up by the throat, slammed on his back, a fist through him. `heart` = a fist into his
+   chest, his heart out, held up, crushed. The two of a sort take turns; which comes first goes by how many voices he has.
+   Blood is `scripts/blood.gd`: spray, a wound, a soak down his front, Cain's arm and coat, a pool that stays. Cain's own
+   comes off when the scene ends. There's no setting to turn it off yet.
+2. *Every boss with a FINISH* gets the same four. Price has no FINISH (his end is COLLECT), so he has none.
+3. *Looks only, and since Dec 28 really so* (GPT's review of caed868 found two leaks). The arena is switched off while a
+   kill plays, like under PAUSE, and only the drawn models go on stage. Before, Cain's real body went with them (2.6 m in
+   the test, and the autosave kept it), and watching used up slot effects and cooldowns that skipping kept.
+   Rewards are booked before it starts. A tap skips it, a pause or a call ends it, and a closed tab
+   loses nothing. The HUD steps aside and EAT waits for it (3.1 to 4.3 s).
+4. *Both bodies play one matched pair of clips* on a shared stage, off one clock, with the ragdoll and every solver
+   off. The scene looks for clear floor and a camera nothing drawn stands in front of; a boxed-in kill plays from high up.
+   Painted people have their own arms and shoulders, so Cain's hands are set last of all, on the boss as drawn
+   (`scripts/kill_grip.gd`); where an arm falls short, his hips go with it and his feet stay planted.
+5. *Not done:* SILENT KILL and TAKEDOWN on minions keep the heavy swing. A short neck snap for SILENT KILL is the
+   obvious next one, if Duff wants it.
+
 ## 2026-12-23: the whole game painted (Claude; Duff: "Get an art pass on hunter in its own lane please")
 
 **Looks only. No rule, timing, number, collision or save changed.** The look is the one Duff settled on

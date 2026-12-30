@@ -40,7 +40,7 @@ func _gui_input(e: InputEvent) -> void:
 			_origin = e.position
 			vec = Vector2.ZERO
 		elif not e.pressed and e.index == _finger:
-			_release()
+			let_go()
 	elif e is InputEventScreenDrag and e.index == _finger:
 		vec = stick_vector(_origin, e.position)
 	elif not touch and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
@@ -49,13 +49,14 @@ func _gui_input(e: InputEvent) -> void:
 			_origin = e.position
 			vec = Vector2.ZERO
 		elif _finger == -2:
-			_release()
+			let_go()
 	elif not touch and e is InputEventMouseMotion and _finger == -2:
 		vec = stick_vector(_origin, e.position)
 	queue_redraw()
 
 
-func _release() -> void:
+## The finger is up, or forgotten (a kill starts).
+func let_go() -> void:
 	_finger = -1
 	vec = Vector2.ZERO
 	queue_redraw()

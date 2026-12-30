@@ -14,6 +14,10 @@ const FurfurRules = preload("res://scripts/furfur_rules.gd")
 
 signal voice_moment(kind: String)
 
+const Realms = preload("res://scripts/realms.gd")
+const KillScene = preload("res://scripts/kill_scene.gd")
+var kill_scene: Node = null              # Cain's boss kill while it plays (looks only)
+
 const DUMMY_ONLY := ["enemy_attack_every", "enemy_telegraph", "enemy_damage", "dummy_max_hp"]
 
 var _foes: Array[Dictionary] = []
@@ -638,3 +642,16 @@ func _dice_shot_fx(forward: Vector3, reach: float) -> void:
 		var tween := create_tween()
 		tween.tween_property(die,"position",die.position + direction*reach,float(_move.get("recover",0.5)))
 		tween.tween_callback(die.queue_free)
+
+
+# ---------------------------------------------------------------- the kill
+
+## CLEAN or BRUTAL was picked and paid out: show it. Nothing waits on this but the EAT button.
+func play_kill(method: String, kind := "") -> Node:      # kind: which of the two; left out, they take turns
+	kill_scene = KillScene.play(self, method, kind)
+	kill_scene.over.connect(func(): kill_scene = null)
+	return kill_scene
+
+
+func in_kill_scene() -> bool:
+	return kill_scene != null

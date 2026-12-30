@@ -10,6 +10,8 @@ extends Node
 
 var shots := ""
 var clip := ""                          # --clip=DIR: save a gameplay clip's frames there
+const KillBlood = preload("res://scripts/blood.gd")
+const KillScene = preload("res://scripts/kill_scene.gd")
 const EndingRules = preload("res://scripts/ending_rules.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const UI_ = preload("res://scripts/ui.gd")
@@ -458,7 +460,7 @@ func _pews_checks() -> void:
 	await _click("CLEAN")
 	_check(arena.rules.trophies.has("vesper") and arena.rules.corruption == 5,
 		"PEWS FINISH PASS (CLEAN choice awards intact trophy and +5 corruption)")
-	await _frames(2)
+	await _watch_kill(game, "CLEAN")
 	await _click("EAT")
 	_check(arena.rules.eaten and arena.portal_ready and _has_label("BROTHER VESPER LYLE"),
 		"PEWS EAT PASS (EAT opens the voice sheet)")
@@ -656,9 +658,15 @@ func _lair_checks() -> void:
 		"VOICE LINE PASS (Vesper speaks in the dialogue box on a lair visit)")
 	game.get_node("VoiceBox")._left = 60.0     # hold it for the picture and the tap
 	await _shot("lair_voice_box")
+	# Which line he says is random. One that fills two rows would cover Cain, so it goes to the lowered spot, and down
+	# there taps pass through to the stick and STRIKE on purpose (#58). Both are right; this used to fail on a long line.
+	var lowered: bool = game.get_node("VoiceBox").low != Vector3.ZERO
 	await _click_node(game.get_node("VoiceBox"))
 	await _frames(3)
-	_check(game.get_node_or_null("VoiceBox") == null, "VOICE BOX TAP PASS (a tap dismisses the line)")
+	var gone: bool = game.get_node_or_null("VoiceBox") == null
+	_check(gone != lowered, "VOICE BOX TAP PASS (%s)" % ("lowered, it lets the tap through" if lowered else "a tap dismisses the line"))
+	if not gone:
+		game.get_node("VoiceBox").queue_free()
 	# The fox waits at the lair door and runs to greet Cain (Nov 26).
 	for i in 240:
 		if arena.fox.greeted:
@@ -815,7 +823,7 @@ func _brutal_and_raid_checks() -> void:
 	_check(arena.boss_defeated and int(prof.voice_levels.get("vesper", 0)) == 1 and int(prof.corruption) == corr0 + 15
 		and not arena.rules.trophies.has("vesper"),
 		"PEWS BRUTAL PASS (no trophy, Vesper's voice +1 level, corruption +15)")
-	await _frames(2)
+	await _watch_kill(game, "BRUTAL")
 	await _click("EAT")
 	await _click("CLOSE")
 	_check(int(prof.heat) >= int(GameData.load_json("lair").heat.raid_at), "HEAT PASS (the plate pushed heat to %d)" % int(prof.heat))
@@ -1321,6 +1329,8 @@ func _movement_checks(ct: Node) -> void:
 	_shot("char_crouch")
 	ct.bot_stick = Vector2.ZERO
 	ct.toggle_crouch()
+	# He hears the stick let go on the next drawn frame. Placed before that, a slow machine walks him off his mark.
+	await _frames(2)
 	# Aim: turn in place, strafe (chest on target, legs sideways), backpedal, head looks at it.
 	_place(hero, Vector3(0, 0.05, 2), 0.0)
 	await _physics(5)
@@ -2408,6 +2418,43 @@ func _click(prefix: String) -> void:
 	await _click_node(b)
 
 
+## The kill plays to its end: nothing but the picture on screen, every beat, then the buttons and EAT are back.
+func _watch_kill(game: Node, method: String) -> void:
+	var arena: Node3D = game.arena
+	var k: Node = arena.kill_scene
+	_check(k != null and k.cam.current and game.modulate.a == 0.0 and arena.call("context_label") == "",
+		"KILL SCENE PASS (%s: the camera cuts in and the buttons step aside)" % method)
+	if k == null:
+		return
+	var seen := {"beats": 0}
+	k.over.connect(func(): seen.beats = k.beats_hit)
+	var kind: String = k.kind
+	var all: int = k.BEATS[kind].size()
+	var shot: float = {"snap": 1.0, "hush": 1.4, "slam": 2.52, "heart": 2.5}[kind]
+	var got := -1.0                        # stuck = the scene's own clock stands still. CI draws at a crawl, so a
+	var until := 0                         # whole kill can take it over half a minute (build 184: 32 s and counting)
+	while arena.kill_scene != null and (k.t > got or Time.get_ticks_msec() < until):
+		if k.t > got:
+			got = k.t
+			until = Time.get_ticks_msec() + 30000
+		if shot > 0.0 and k.t >= shot:
+			shot = -1.0
+			_shot("kill_" + kind)
+		await get_tree().process_frame
+	await _frames(2)
+	_check(seen.beats == all and arena.rig.cam.current and game.modulate.a == 1.0 and arena.call("context_label") == "EAT"
+		and arena.hero.is_physics_processing() and arena.hero.tree.active, "KILL SCENE OVER PASS (%s, %s: every blow, then EAT)" % [method, kind])
+	var pools := arena.get_children().filter(func(n): return n is KillBlood and n.get_child_count() > 0).size()
+	_check((pools > 0) == (method == "BRUTAL"), "KILL BLOOD PASS (%s: %s)" % [method, "a pool stays on the floor" if method == "BRUTAL" else "not a drop"])
+
+
+func _skip_kill(game: Node) -> void:
+	await get_tree().create_timer(0.5).timeout
+	var was: bool = game.arena.kill_scene != null
+	await _tap_at(get_viewport().get_visible_rect().get_center())
+	_check(was and game.arena.kill_scene == null and game.arena.call("context_label") == "EAT", "KILL SCENE SKIP PASS (a tap ends it)")
+
+
 ## A real press held on a button until `done` is true (SCAVENGE is a hold since M9).
 func _hold(prefix: String, secs := 4.0) -> void:
 	var b := _find(prefix)
@@ -2568,7 +2615,13 @@ func _realm_checks() -> void:
 		await _click_node(game.pick_btn)                 # FINISH
 		await _frames(8)
 		await _shot(id + "_finish")
+		if id == "quarry":
+			KillScene._last["CLEAN"] = 0             # the other clean one: Vesper got the first
 		await _click("CLEAN")
+		if id == "quarry":
+			await _watch_kill(game, "CLEAN")     # Rook is a quarter bigger than the clips were made for
+		else:
+			await _skip_kill(game)
 		await _frames(8)
 		await _click_node(game.pick_btn)                 # EAT
 		await _frames(8)
@@ -2674,6 +2727,7 @@ func _casino_checks() -> void:
 	_check(arena.boss_defeated and arena.rules.boss_phase == 2, "GUS PHASE PASS")
 	await _click("FINISH")
 	await _click("CLEAN")
+	await _skip_kill(game)
 	await _click("EAT")
 	await _click("CLOSE")
 	_check(profile.data.voices.has("gus") and profile.data.trophies.has("gus"), "GUS REWARDS PASS")

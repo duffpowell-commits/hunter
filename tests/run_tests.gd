@@ -1181,6 +1181,495 @@ func test_low_strikes_follow_the_one_they_hurt() -> void:
 	_restore_profile(prof)
 
 
+## Dec 23: CLEAN and BRUTAL play a kill, two of each since Dec 24. Looks only, so it can end at any moment and nothing
+## is lost. Only the brutal ones bleed, and what they spill is there however the scene ends.
+func test_kill_scene_hands_meet_him() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	var prof := _fresh_profile("test_kill_profile")
+	for size: float in [1.0, 1.28]:                 # everyone, and Rook
+		for kind: String in Kill.LENGTH:
+			var method: String = Kill.SORTS.find_key(Kill.SORTS.values().filter(func(two): return kind in two)[0])
+			var a: Node = preload("res://scripts/pews_arena.gd").new()
+			root.add_child(a)
+			await process_frame
+			a.process_mode = Node.PROCESS_MODE_DISABLED
+			a.dummy.model.scale = Vector3.ONE * size
+			prof.reset()
+			a.debug_defeat()
+			var got: Dictionary = a.choose_finisher(method)
+			var pay: Dictionary = a.rules.config.finishers[method.to_lower()] if a.rules.config.has("finishers") else got
+			check(prof.data.trophies.has("vesper") == (method == "CLEAN") and int(prof.data.parts) == int(pay.parts) and int(prof.data.corruption) == int(pay.corruption)
+				and int(prof.data.voice_levels.get("vesper", 0)) == (1 if method == "BRUTAL" else 0), "%s: paid out before it starts %s" % [kind, got])
+			# As drawn: read once every modifier has run, the painted body's own shape included.
+			var drawn := {}
+			for c: Character3D in [a.hero, a.dummy]:
+				c.skeleton.skeleton_updated.connect(func():
+					for b in ["hand_l", "hand_r", "lowerarm_l", "lowerarm_r", "upperarm_l", "upperarm_r", "neck_01", "Head", "spine_03", "pelvis", "foot_l", "foot_r"]:
+						drawn[[c, b]] = c.skeleton.get_bone_global_pose(c.skeleton.find_bone(b)).origin)
+			for reach in [a.hero.hook_reach, a.hero.low_reach]:      # his last punch still has him by the arm
+				reach.start(a.dummy, "r", 0.001)
+				reach.step(0.01)
+				check(reach.weight() > 0.9, "a pull on his arm (control)")
+			var k: Node = a.play_kill(method, kind)
+			var what := "%s, size %.2f" % [kind, size]
+			check(a.in_kill_scene() and a.context_label() == "" and k.cam.current, what + ": on, and no button under it")
+			var at := func(c: Character3D, bone: String) -> Vector3:
+				return c.skeleton.global_transform * (drawn[[c, bone]] as Vector3)
+			# [when, whose hand, on which bone, how close the wrist is]
+			var holds: Array = {"snap": [[Kill.SNAP - 0.1, "hand_l", "Head", 0.3], [Kill.SNAP - 0.1, "hand_r", "Head", 0.3]],
+				"hush": [[Kill.LOCK, "hand_r", "Head", 0.28], [Kill.LIMP - 0.1, "hand_r", "Head", 0.28], [Kill.LIMP - 0.1, "hand_l", "Head", 0.3]],
+				"slam": [[Kill.GRAB, "hand_r", "neck_01", 0.2], [Kill.HELD, "hand_r", "neck_01", 0.2], [Kill.SLAM, "hand_r", "neck_01", 0.35], [Kill.FIST, "hand_r", "spine_03", 0.25]],
+				"heart": [[Kill.STAB, "hand_r", "spine_03", 0.15], [Kill.RIP - 0.2, "hand_r", "spine_03", 0.15], [Kill.STAB, "hand_l", "upperarm_l", 0.25]]}[kind]
+			for h: Array in holds:
+				k._pose(h[0])
+				var d: float = at.call(a.hero, h[1]).distance_to(at.call(a.dummy, h[2]))
+				check(d < h[3], "%s: %s on his %s at %.2f s (%.2f m)" % [what, h[1], h[2], h[0], d])
+			if kind == "slam":
+				k._pose(Kill.HELD + 0.2)
+				var foot: float = minf(at.call(a.dummy, "foot_l").y, at.call(a.dummy, "foot_r").y) - a.hero.global_position.y
+				# Rook's too big to hang: Cain has him up on his toes.
+				check(foot > (0.2 if size == 1.0 else 0.0), "%s: he hangs clear of the floor (%.2f m)" % [what, foot])
+			k._pose(float(Kill.LENGTH[kind]))
+			for b in ["pelvis", "spine_03", "Head"]:
+				var y: float = at.call(a.dummy, b).y - a.hero.global_position.y
+				check(y > 0.0 and y < 0.45 * size, "%s: he ends up on the floor, not in it (%s %.2f m)" % [what, b, y])
+			check(at.call(a.hero, "Head").y - a.hero.global_position.y > 1.5, what + ": and Cain ends up standing")
+			# Played frame by frame, as the game does: his arms stay the length they are.
+			var arm := func(s: String) -> float:
+				return at.call(a.hero, "upperarm_" + s).distance_to(at.call(a.hero, "lowerarm_" + s)) + at.call(a.hero, "lowerarm_" + s).distance_to(at.call(a.hero, "hand_" + s))
+			k._pose(0.0)
+			var long := {"l": arm.call("l"), "r": arm.call("r")}
+			var stretched := 0.0
+			for i in int(float(Kill.LENGTH[kind]) * 60.0):
+				k._pose(i / 60.0)
+				for s in long:
+					stretched = maxf(stretched, absf(arm.call(s) - long[s]))
+			check(stretched < 0.005, "%s: his arms don't stretch (%.3f m)" % [what, stretched])
+			var over := [0]
+			k.over.connect(func(): over[0] += 1)
+			k.skip()
+			k.skip()
+			check(over[0] == 1 and not a.in_kill_scene() and a.context_label() == "EAT", what + ": over once, then EAT")
+			var spilled := a.get_children().filter(func(n): return n is Kill.Blood)
+			check(spilled.size() == (1 if method == "BRUTAL" else 0) and (method == "CLEAN" or spilled[0].get_child_count() >= 3), what + ": blood on the floor after a brutal one, none after a clean one")
+			check(a.hero.find_children("*", "MeshInstance3D", true, false).all(func(m): return m.material_overlay == null), what + ": and none left on Cain's model")
+			check(a.hero.skeleton.find_children("*", "SkeletonModifier3D", false, false).all(func(m): return m.active), what + ": everything that steers his pose is back on")
+			check(a.hero.tree.active and a.hero.is_physics_processing() and a.hero.pose_blend.active and a.rig.cam.current, what + ": Cain and the camera are back in the player's hands")
+			check(a.dummy.dead and not a.dummy.tree.active and at.call(a.dummy, "Head").y < 0.6, what + ": he stays down")
+			a.queue_free()
+			await process_frame
+	_restore_profile(prof)
+
+
+## Duff, Dec 24: "he should have more than one animation for each kill choice". So it's never the same one twice running.
+func test_kill_scene_takes_turns() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	for method: String in Kill.SORTS:
+		var got := []
+		for i in 4:
+			got.append(Kill.pick(root, method))
+		check(got[0] != got[1] and got[1] != got[2] and got[2] != got[3] and got[0] in Kill.SORTS[method] and got[1] in Kill.SORTS[method], "%s takes turns %s" % [method, got])
+
+
+## Everything the rules own while a kill plays, as plain data: where everyone is, what's saved, every clock and what's
+## waiting to happen, and the profile. (GPT's review of caed868: watching and skipping left different fights behind.)
+func _fight_state(a: Node) -> Dictionary:
+	var out := {"hero": a.hero.global_position, "heading": a.hero.heading, "boss": a.dummy.global_position, "saved": var_to_str(a.save_state()),
+		"profile": var_to_str(root.get_node("Profile").data), "acting": var_to_str(a.hero._acting), "combat": {}}
+	for k in ["_dodge_cd", "_iframes", "_counter_lock", "_move_age", "_landed", "hp", "dummy_hp", "hits_landed", "_effect", "_effect_time", "_shield", "sneak", "demon_sight"]:
+		if k in a:
+			out[k] = a.get(k)
+	for k in ["_move", "_queued", "_lunge"]:
+		out[k] = var_to_str(a.get(k))
+	for k in ["combo", "cooldowns", "_combo_t", "_string_i", "_string_t", "_since_hit"]:
+		out.combat[k] = var_to_str(a.combat.get(k))
+	return out
+
+
+func _state_diff(one: Dictionary, two: Dictionary) -> String:
+	var out := []
+	for k in one:
+		if var_to_str(one[k]) != var_to_str(two[k]):
+			out.append("%s: %s -> %s" % [k, str(one[k]).left(90), str(two[k]).left(90)])
+	return "; ".join(out).replace("\n", " ")
+
+
+## A kill is a picture. Played to its last frame on its own clock or skipped early, for all four, with things going on:
+## a slot effect with two seconds left, a strike waiting, a special cooling down. The fight is the same before, during
+## and after, and so is the save; every blow is really played; and the blood ends up in the same place either way.
+func test_kill_scene_changes_nothing_but_the_picture() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	for kind: String in Kill.LENGTH:
+		var method: String = Kill.SORTS.find_key(Kill.SORTS.values().filter(func(two): return kind in two)[0])
+		var after := {}
+		var pools := {}
+		var ways := ["watched", "skipped"] if method == "CLEAN" else ["watched", "skipped", "skipped at the end"]
+		for how: String in ways:
+			var what := "%s, %s" % [kind, how]
+			var prof := _fresh_profile("test_kill_same_profile")
+			var a: Node = preload("res://scripts/casino_arena.gd").new()
+			root.add_child(a)
+			await process_frame
+			_hurry(true)
+			a.enemy_attack_every = 999.0
+			await _ticks(10)
+			a.debug_defeat()
+			await _ticks(8)
+			a.hero.global_position = a.dummy.global_position + Vector3(2.4, 0.0, 1.0)      # not where the boss fell
+			await _ticks(8)
+			var parts := int(prof.data.parts)
+			var got: Dictionary = a.choose_finisher(method)
+			check(not got.is_empty() and int(prof.data.parts) == parts + int(got.parts) and prof.data.trophies.has("gus") == (method == "CLEAN"), what + ": paid out before it starts")
+			a._effect = "Lucky Break"
+			a._effect_time = 2.0
+			a._shield = 1
+			a.combat.cooldowns["test"] = 9.0
+			a._move = a.moves.light[0].merged({"kind": "light"})
+			a._queued = a.moves.light[1].merged({"kind": "light"})
+			var before := _fight_state(a)
+			var k: Node = a.play_kill(method, kind)
+			var seen := {"beats": -1}
+			k.over.connect(func():
+				seen.beats = k.beats_hit
+				after[how] = _fight_state(a))
+			var stop_at: float = {"watched": 99.0, "skipped": 0.5, "skipped at the end": float(Kill.LENGTH[kind]) - 0.2}[how]
+			var during := ""
+			Engine.time_scale = 16.0                 # its own clock, only faster
+			for i in 4000:
+				if not is_instance_valid(k) or k.done:
+					break
+				if during == "":
+					during = _state_diff(before, _fight_state(a))
+				if k.t >= stop_at:
+					k.skip()
+					break
+				await process_frame
+			_hurry(false)
+			check(during == "", "%s: the fight stands still while it plays (%s)" % [what, during])
+			check(after.has(how) and _state_diff(before, after[how]) == "", "%s: and is as it was when it ends (%s)" % [what, _state_diff(before, after.get(how, before))])
+			if how == "watched":
+				check(seen.beats == Kill.BEATS[kind].size(), "%s: every blow was played (%d of %d)" % [what, seen.beats, Kill.BEATS[kind].size()])
+			elif how == "skipped":
+				check(seen.beats < Kill.BEATS[kind].size(), "%s: and not counted as played when it wasn't (%d)" % [what, seen.beats])
+			check(a.choose_finisher(method).is_empty(), what + ": paid out once")
+			pools[how] = []
+			for b in a.get_children().filter(func(n): return n is Kill.Blood):
+				for m in b.get_children().filter(func(n): return n is MeshInstance3D):
+					pools[how].append(m.global_position)
+			check(a.hero.global_position.distance_to(before.hero) < 0.02 and absf(angle_difference(a.hero.model.rotation.y, a.hero.heading)) < 0.05 and a.hero.model.position.length() < 0.02, what + ": Cain is drawn where he stands")
+			await _ticks(3)
+			check(a.can_process() and a.hero.is_on_floor(), what + ": and the fight runs again")
+			a.queue_free()
+			await process_frame
+			_restore_profile(prof)
+		for how: String in ways.slice(1):
+			var off := 0.0
+			for i in mini(pools[how].size(), pools.watched.size()):
+				off = maxf(off, pools[how][i].distance_to(pools.watched[i]))
+			check(pools[how].size() == pools.watched.size() and off < 0.03, "%s, %s: the blood is where it would have been (%d and %d, %.2f m)" % [kind, how, pools[how].size(), pools.watched.size(), off])
+
+
+## Cain's own body isn't in his way. With floor all round, it plays where he stands, facing the boss; with walls
+## close by it turns to where there's room, and nothing solid is ever on the stage.
+func test_kill_scene_finds_room() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	for kind: String in Kill.LENGTH:
+		for walls: int in [0, 1, 3]:
+			var a := Arena.new()
+			root.add_child(a)
+			await process_frame
+			for c in a.find_children("*", "StaticBody3D", true, false):
+				if c.name != "Floor" and not c.find_children("*", "CollisionShape3D", true, false).any(func(s): return s.shape is WorldBoundaryShape3D):
+					c.collision_layer = 0
+			a.hero.global_position = Vector3(0, a.hero.global_position.y, 0)
+			a.dummy.global_position = a.hero.global_position + Vector3(0, 0, 1.0)
+			for i in walls:                          # ahead of him, then left and right too
+				var w := StaticBody3D.new()
+				var s := CollisionShape3D.new()
+				s.shape = BoxShape3D.new()
+				s.shape.size = Vector3(4.0, 3.0, 0.3)
+				w.add_child(s)
+				a.add_child(w)
+				w.rotation.y = [0.0, PI / 2.0, -PI / 2.0][i]
+				w.position = Vector3(0, 1.5, 1.8).rotated(Vector3.UP, w.rotation.y)
+			await _ticks(3)
+			var stood: Vector3 = a.hero.global_position
+			a.dummy.dead = true
+			var k: Node = Kill.play(a, "CLEAN" if kind in Kill.SORTS.CLEAN else "BRUTAL", kind)
+			var ahead: Vector3 = k._stage.basis.z
+			var what := "%s, %d walls" % [kind, walls]
+			check(k._stage.origin.distance_to(stood) < 0.01, "%s: it plays where he stands (%.2f m off)" % [what, k._stage.origin.distance_to(stood)])
+			check((ahead.dot(Vector3(0, 0, 1)) > 0.8) == (walls == 0), "%s: towards the boss when there's room, turned away when there isn't %s" % [what, ahead])
+			k.skip()
+			check(a.hero.global_position.distance_to(stood) < 0.01, "%s: and he hasn't moved" % what)
+			await _ticks(3)                          # the room's solids are back
+			for d in [0.6, float(Kill.ROOM[kind]) - 0.1]:
+				var q := PhysicsPointQueryParameters3D.new()
+				q.position = stood + Vector3(0, 1.0, 0) + ahead * d
+				q.exclude = [a.hero.get_rid(), a.dummy.get_rid()]
+				check(a.get_world_3d().direct_space_state.intersect_point(q).is_empty(), "%s: nothing solid %.1f m ahead" % [what, d])
+			a.queue_free()
+			await process_frame
+
+
+## Bare hands: Ines's rapier stood up in front of the hand on her mouth. What either of them holds lies on the floor for
+## as long as a kill plays, and is back in the hand after it, exactly where it was.
+func test_kill_scene_bare_hands() -> void:
+	const Realms = preload("res://scripts/realms.gd")
+	var prof := _fresh_profile("test_kill_hands_profile")
+	for kind: String in ["hush", "slam"]:
+		var a: Node = Realms.make("ballroom")
+		root.add_child(a)
+		await process_frame
+		a.debug_defeat()
+		var pipe := BoneAttachment3D.new()
+		pipe.bone_name = "hand_r"
+		a.hero.skeleton.add_child(pipe)
+		var held := MeshInstance3D.new()
+		held.mesh = CylinderMesh.new()
+		held.mesh.top_radius = 0.02
+		held.mesh.bottom_radius = 0.02
+		held.mesh.height = 0.8
+		held.position = Vector3(0, 0.04, 0.28)
+		pipe.add_child(held)
+		var things: Array = [held] + a.dummy.skeleton.find_children("rapier", "MeshInstance3D", true, false)
+		check(things.size() == 2, "a pipe and a rapier")
+		var was := things.map(func(m): return m.transform)
+		var k: Node = a.play_kill("CLEAN" if kind == "hush" else "BRUTAL", kind)
+		await process_frame
+		for m: MeshInstance3D in things:
+			var on: AABB = m.global_transform * m.mesh.get_aabb()
+			var up: float = on.position.y - a.hero.global_position.y
+			check(m.is_visible_in_tree() and up > -0.1 and on.end.y - a.hero.global_position.y < 0.3, "%s: %s lies on the floor (%.2f to %.2f m)" % [kind, m.name, up, on.end.y - a.hero.global_position.y])
+		k.skip()
+		for i in things.size():
+			check(not things[i].top_level and things[i].transform.is_equal_approx(was[i]), "%s: %s is back in the hand" % [kind, things[i].name])
+		a.queue_free()
+		await process_frame
+	_restore_profile(prof)
+
+
+## A skirt follows the legs. Ines's was tied to her arms at both sides, so part of it folded up through the front whenever
+## she raised her hands (seen in a kill, Dec 30 2026; Hollis had a little of it).
+func test_no_skirt_hangs_from_an_arm() -> void:
+	var seen := 0
+	for f in DirAccess.get_files_at("res://assets/models/people"):
+		var file := f.trim_suffix(".import").trim_suffix(".remap")
+		if not file.ends_with(".glb") or not f.ends_with(".import") or file == "price_case.glb":      # he carries that one
+			continue
+		var it: Node = load("res://assets/models/people/" + file).instantiate()
+		for mi: MeshInstance3D in it.find_children("*", "MeshInstance3D", true, false):
+			if mi.skin == null:
+				continue
+			var arm := []
+			for i in mi.skin.get_bind_count():
+				var bone := str(mi.skin.get_bind_name(i))
+				if bone == "":
+					bone = (mi.get_node(mi.skeleton) as Skeleton3D).get_bone_name(mi.skin.get_bind_bone(i))
+				if ["hand", "lowerarm", "upperarm", "thumb", "index", "middle", "ring", "pinky"].any(func(w): return w in bone):
+					arm.append(i)
+			check(arm.size() > 4, "%s has arms (%d)" % [file, arm.size()])
+			var got := mi.mesh.surface_get_arrays(0)
+			var per: int = got[Mesh.ARRAY_BONES].size() / got[Mesh.ARRAY_VERTEX].size()
+			var tied := 0
+			for v in got[Mesh.ARRAY_VERTEX].size():
+				if got[Mesh.ARRAY_VERTEX][v].y < 0.75:
+					var w := 0.0
+					for n in per:
+						if int(got[Mesh.ARRAY_BONES][v * per + n]) in arm:
+							w += got[Mesh.ARRAY_WEIGHTS][v * per + n]
+					tied += int(w > 0.02)
+			check(tied == 0, "%s: nothing below the hips follows an arm (%d points)" % [file, tied])
+			seen += 1
+		it.free()
+	check(seen >= 18, "every painted body was looked at (%d)" % seen)
+
+
+## Ines and Hollis are women, and what's on the screen says so: the finish card, what a kill says, and the fight's own
+## captions. And Cain wears a leather jacket now, not a hoodie (his Dec 2 look).
+func test_what_a_boss_is_called() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	var save: Node = root.get_node("Save")
+	for row: Array in [["quarry", "Rook", "him", "[he stops fighting]"], ["ballroom", "Ines", "her", "[she stops fighting]"], ["nursery", "Hollis", "her", "[she stops fighting]"]]:
+		save.path = "user://test_called.json"
+		save.clear()
+		save.write({"where": row[0]})
+		var prof := _fresh_profile("test_called_profile")
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		root.add_child(g)
+		await process_frame
+		g.arena.debug_defeat()
+		g._on_finish_requested()
+		var said: Array = g.find_children("*", "Label", true, false).map(func(l): return l.text)
+		check("Choose what remains of %s." % row[2] in said, "%s: the card asks what remains of %s" % [row[1], row[2]])
+		var k: Node = g.arena.play_kill("CLEAN", "hush")
+		check(k.said("[{he} stops fighting]") == row[3], "%s: %s" % [row[1], k.said("[{he} stops fighting]")])
+		for beats: Array in Kill.BEATS.values():
+			for b: Array in beats:
+				var line: String = k.said(b[3])
+				check(not "{" in line and (row[2] == "him" or RegEx.create_from_string("\\b(he|him|his)\\b").search(line) == null), "%s: %s" % [row[1], line])
+		k.skip()
+		g.queue_free()
+		await process_frame
+		_restore_profile(prof)
+		save.clear()
+		save.path = "user://run.json"
+	for r: Dictionary in _data_realms():
+		check(not "hoodie" in JSON.stringify(GameData.load_json("realms/" + str(r.id))), "%s: nobody calls it a hoodie" % r.id)
+
+
+## Fingers that were already down when a kill starts (Codex's review of 4b23847): one holding STRIKE, one on the stick.
+## The dark over the picture only stops new touches, so lifting the old ones used to throw a punch into a fight that's
+## standing still. Real touches through the real screen; a tap, a hold and a swipe; and every way a kill can end.
+func test_kill_scene_lets_go_of_the_buttons() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	var touch := func(finger: int, at: Vector2, down: bool) -> void:
+		var e := InputEventScreenTouch.new()
+		e.index = finger
+		e.position = at
+		e.pressed = down
+		root.push_input(e, true)
+	var n := 0
+	# [the kill, how it ends, what lifting the finger would have been, lifted during or after]
+	for row: Array in [["snap", "watched", "light", "during"], ["hush", "skipped", "heavy", "during"], ["slam", "paused", "swipe", "during"],
+			["heart", "watched", "swipe", "after"], ["snap", "paused", "light", "after"], ["slam", "skipped", "heavy", "after"]]:
+		var kind: String = row[0]
+		var method: String = Kill.SORTS.find_key(Kill.SORTS.values().filter(func(two): return kind in two)[0])
+		var what := "%s %s, a %s let go %s" % row.slice(0, 4)
+		var save: Node = root.get_node("Save")
+		save.path = "user://test_kill.json"
+		save.clear()
+		var prof := _fresh_profile("test_kill_touch_profile")
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		root.add_child(g)
+		await process_frame
+		await process_frame
+		var a: Node = g.arena
+		a.debug_defeat()
+		a.combat.cooldowns["test"] = 9.0
+		a.hp = 20                                    # hurt, with something to heal it: HEAL is live too
+		LairRules.add_item(prof.data, "wax_poultice", 2, GameData.load_json("lair"))
+		var heard := []
+		g.pad.gesture.connect(func(k: String, _v: Vector2): heard.append(k))
+		var strike: Vector2 = g.pad.get_global_transform_with_canvas() * g.pad.home()
+		var walk: Vector2 = g.stick.get_global_transform_with_canvas() * g.stick.home()
+		# And a finger on a button, a real press as well: HEAL or SIGHT, lifted once it's over.
+		g._refresh_hud()
+		await process_frame
+		var held: Button = [g.heal_btn, g.sight_btn][n % 2]
+		n += 1
+		var hold := func(down: bool) -> void:
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = down
+			e.position = held.get_global_transform_with_canvas() * (held.size / 2.0)
+			e.global_position = e.position
+			root.push_input(e, true)
+		hold.call(true)
+		check(held.button_pressed or held.is_pressed(), "%s: %s is held down" % [what, held.text])
+		touch.call(1, strike, true)
+		touch.call(2, walk, true)
+		check(g.pad._finger == 1 and g.stick.held(), what + ": both thumbs are down")
+		if row[2] == "heavy":
+			g.pad._t0 -= 1000                       # held for a second already
+		var before := {}
+		Kill._last[method] = 1 - (Kill.SORTS[method] as Array).find(kind)
+		g._on_finish_requested()
+		for b: Button in g.find_children("*", "Button", true, false):
+			if b.text == method:
+				b.pressed.emit()
+				break
+		check(a.in_kill_scene() and a.kill_scene.kind == kind, what + ": it plays")
+		before = _fight_state(a)
+		await process_frame
+		var lift := func() -> void:
+			touch.call(1, strike + (Vector2(0, -120) if row[2] == "swipe" else Vector2.ZERO), false)
+			touch.call(2, walk, false)
+		if row[3] == "during":
+			lift.call()
+			check(_state_diff(before, _fight_state(a)) == "", "%s: lifting them does nothing to the fight (%s)" % [what, _state_diff(before, _fight_state(a))])
+		# Nothing else gets through either, whatever is on the screen now or later: every button but PAUSE, and a gesture.
+		var pressed := []
+		for b: Button in g.find_children("*", "Button", true, false):
+			if b != g.pause_btn and not b.is_queued_for_deletion():
+				pressed.append(b)
+				b.button_down.emit()
+				b.pressed.emit()
+				b.button_up.emit()
+				check(_state_diff(before, _fight_state(a)) == "", "%s: %s does nothing (%s)" % [what, b.text, _state_diff(before, _fight_state(a))])
+		check([g.heal_btn, g.pick_btn, g.counter_btn, g.dodge_btn, g.sneak_btn, g.sight_btn].all(func(b): return b in pressed), what + ": and that was all of them")
+		for v: Vector2 in [Vector2.ZERO, Vector2(0, -120)]:
+			g._on_gesture("light" if v == Vector2.ZERO else "swipe", v)
+		await process_frame
+		check(a.in_kill_scene() and _state_diff(before, _fight_state(a)) == "", "%s: nothing reaches the fight (%s)" % [what, _state_diff(before, _fight_state(a))])
+		check(a.stick == Vector2.ZERO, what + ": and he isn't told to walk")
+		var after := {}
+		a.kill_scene.over.connect(func(): after.merge(_fight_state(a)))
+		match row[1]:
+			"skipped": a.kill_scene.skip()
+			"paused": g.pause()
+			"watched":
+				Engine.time_scale = 16.0
+				for i in 4000:
+					if not a.in_kill_scene():
+						break
+					await process_frame
+				Engine.time_scale = 1.0
+		check(not after.is_empty() and _state_diff(before, after) == "", "%s: and the fight is as it was (%s)" % [what, _state_diff(before, after)])
+		if row[1] == "paused":
+			g.resume()
+		await process_frame                          # the dark is gone, and the held button is back under its finger
+		var over := _fight_state(a)
+		hold.call(false)
+		check(_state_diff(over, _fight_state(a)) == "", "%s: letting go of %s after it does nothing (%s)" % [what, held.text, _state_diff(over, _fight_state(a))])
+		lift.call()                                  # a second lift of a finger that's gone does nothing
+		check(heard.is_empty() and var_to_str(a._queued) == before._queued, "%s: no late punch when it's over %s" % [what, heard])
+		touch.call(1, strike, true)
+		touch.call(1, strike, false)
+		check(heard == ["light"], "%s: a fresh tap is a punch again %s" % [what, heard])
+		g.heal_btn.pressed.emit()
+		check(a.hp == 50, "%s: and HEAL heals again (%d)" % [what, a.hp])
+		g.queue_free()
+		await process_frame
+		_restore_profile(prof)
+		save.clear()
+		save.path = "user://run.json"
+
+
+## A pause (a call, the back button) in the middle of it: the menu has the screen, and the run goes on after.
+func test_kill_scene_gives_way_to_pause() -> void:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_kill.json"
+	save.clear()
+	var prof := _fresh_profile("test_kill_pause_profile")
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.arena.debug_defeat()
+	g.arena.hero.global_position += Vector3(2.0, 0, 1.5)      # not beside the boss
+	g.checkpoint()
+	var stood: Array = save.read().realm.hero_at
+	g._on_finish_requested()
+	for b: Button in g.find_children("*", "Button", true, false):
+		if b.text == "BRUTAL":
+			b.pressed.emit()
+			break
+	check(g.arena.in_kill_scene() and g.modulate.a == 0.0, "BRUTAL plays it and the HUD steps aside")
+	await process_frame
+	g.checkpoint()
+	check(save.read().realm.hero_at == stood, "a save in the middle of it has Cain where he stood %s %s" % [save.read().realm.hero_at, stood])
+	g.pause()
+	check(save.read().realm.hero_at == stood, "and so has the one PAUSE makes")
+	check(not g.arena.in_kill_scene() and g.modulate.a == 1.0 and g.paused, "PAUSE ends it and the menu can be seen")
+	g.resume()
+	check(g.arena.context_label() == "EAT" and int(prof.data.voice_levels.get("vesper", 0)) == 1, "then EAT, with BRUTAL's reward")
+	g.queue_free()
+	await process_frame
+	_restore_profile(prof)
+	save.clear()
+	save.path = "user://run.json"
+
+
 ## Codex review of eb97cd2: a late change has to be whole when it lands. Hero time stops on the hit, so anything left
 ## of the old punch (the steering letting go, the old pose fading) would hang there for all to see. Real ticks and the
 ## skeleton's own update; the wrist is read after every modifier has run.

@@ -674,6 +674,8 @@ func shatter_mirror(i: int) -> bool:
 
 
 func context_label() -> String:
+	if in_kill_scene():
+		return ""
 	if hero.dead or asleep > 0.0:
 		return ""                      # nothing is offered to a corpse (M7 review) or a sleeper (M8 review)
 	if rules != null and rules.config.get("finale", false) == true and boss_defeated:
@@ -821,7 +823,7 @@ func _begin_boss_move() -> void:
 		_show_slam(float(data.get("radius", 2.0)))
 	get_node("/root/Audio").sfx("whoosh", 0.8)
 	if healing:
-		get_node("/root/Subs").cue("[%s starts healing: hit him]" % boss_short())
+		get_node("/root/Subs").cue(Realms.said(boss_short(), "[%s starts healing: hit {him}]" % boss_short()))
 	elif _stance:
 		get_node("/root/Subs").cue("[%s takes a stance: don't strike]" % boss_short())
 	else:
@@ -963,7 +965,7 @@ func break_heal() -> bool:
 		return false
 	_cancel_boss_attack()
 	heals_broken += 1
-	get_node("/root/Subs").cue("[you break his healing]")
+	get_node("/root/Subs").cue(Realms.said(boss_short(), "[you break {his} healing]"))
 	return true
 
 

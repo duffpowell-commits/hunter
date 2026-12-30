@@ -86,6 +86,13 @@ func _up(p: Vector2) -> void:
 	queue_redraw()
 
 
+## Forgets a finger that's down, and the tap before it: no gesture comes of it when it lifts.
+func let_go() -> void:
+	_finger = -1
+	_last_tap = -100000
+	queue_redraw()
+
+
 func _process(_dt: float) -> void:
 	if _finger != -1:
 		queue_redraw()

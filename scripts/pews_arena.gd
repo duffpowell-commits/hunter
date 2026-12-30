@@ -386,7 +386,7 @@ func _ko(_result: Dictionary) -> void:
 		dummy.position = _v3(rules.config.boss.spawn)
 		dummy.heading = PI
 		dummy.model.rotation.y = PI
-		get_node("/root/Subs").cue("[%s reveals his second form]" % boss_short())
+		get_node("/root/Subs").cue(Realms.said(boss_short(), "[%s reveals {his} second form]" % boss_short()))
 		phase_changed.emit()
 	elif state.defeated:
 		_cancel_boss_attack()
@@ -568,6 +568,8 @@ func _special_move(dir: String) -> Dictionary:
 
 
 func context_label() -> String:
+	if in_kill_scene():
+		return ""
 	var combo_c := combo_move()
 	if not combo_c.is_empty() and not boss_defeated:
 		return combo_c

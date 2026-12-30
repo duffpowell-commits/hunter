@@ -234,6 +234,25 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-30 Claude: #57 joined with main 46265922 (#58, the painted game). A kill now also switches off `hook_reach`: a new
+  solver on Cain's skeleton has to go in both lists in `kill_scene.gd` (`_seat`, `finish`), or it bends him mid-kill. And a
+  HUD button held down before a kill is dropped with the thumbs (HEAL fired when it was let go afterwards).
+- 2026-12-30 Claude: `ines.glb` and `hollis.glb` had skirt points tied to the arms (up to half), so Ines's skirt folded up
+  through itself when she raised her hands. Weights fixed in the files; `test_no_skirt_hangs_from_an_arm` checks every body, so
+  a new export with the old weights fails. And a kill is done with bare hands: what either one holds lies on the floor (`_drop`).
+- 2026-12-30 Claude: Ines and Hollis are "she" on the finish card, in a kill's captions and in the fight's own (`said` in
+  `data/realms.json`, `Realms.said()` fills {he}, {him} and {his}). Ines's line says leather jacket, not hoodie.
+- 2026-12-29 Claude (Codex's review of 4b23847): a finger that was already down when a kill starts is forgotten (`pad.let_go()`,
+  `stick.let_go()`), and `game.gd _deaf()` turns every button and gesture away while a kill plays. Test:
+  `test_kill_scene_lets_go_of_the_buttons` presses every button on the screen, so a new one has to ask `_deaf()` too.
+- 2026-12-28 Claude (GPT's review of caed868): a kill changes nothing but the picture. The arena is off while it plays and only
+  the models move; Cain's own capsule no longer blocks his stage; a skipped kill's blood lands where a watched one's does; on a
+  bigger boss `hush` kneels him lower and the camera steps back. Tests: `test_kill_scene_changes_nothing_but_the_picture`,
+  `test_kill_scene_finds_room`. Anything that must move during a kill needs PROCESS_MODE_ALWAYS.
+- 2026-12-24 Claude (Duff's note through Torque, Dec 23): Cain's four boss kills. Picking CLEAN or BRUTAL now plays one of its two, in turn (brutal ones bleed: `scripts/blood.gd`)
+  (`scripts/kill_scene.gd`; clips `assets/anim/cain_kills.res`, baked by `tools/bake_cain_kills.gd`), then EAT. Looks only:
+  the rewards are booked first, a tap or a pause ends it. It picks its own spot and camera from what's drawn in the room.
+  `kill_grip.gd` keeps his hands on the boss as drawn, whatever size. Not used yet: SILENT KILL and TAKEDOWN still swing the heavy. DECISIONS 2026-12-24.
 - 2026-12-24 Claude (Vig on build 182): nothing covers a boss's warning now. `game.gd _warning_slide` finds the nearest spot
   clear of the edge, the HP lines, every button, both rings, the caption, the red bars and a voice's box, and a boss off the
   screen warns from the edge nearest him. So a voice's line keeps its three seconds in one go. A body has no HP bar after CONTINUE.
