@@ -1,0 +1,36 @@
+hit 1 frame 52    fist_l   0.7cm in   0% | forearm_l   5.1cm in   0% | fist_r  29.7cm in   0% | forearm_r  39.2cm in   0%
+hit 1 frame 53    fist_l   4.9cm in   0% | forearm_l   5.7cm in   0% | fist_r  23.4cm in   0% | forearm_r  30.4cm in   0%
+hit 1 frame 54    fist_l   4.6cm in   0% | forearm_l   5.2cm in   0% | fist_r  24.5cm in   0% | forearm_r  29.4cm in   0%
+hit 1 frame 55    fist_l   1.0cm in   0% | forearm_l   0.3cm in   2% | fist_r  26.1cm in   0% | forearm_r  33.5cm in   0%
+hit 1 frame 56 HP fist_l   0.0cm in   1% | forearm_l   0.1cm in  12% | fist_r  29.1cm in   0% | forearm_r  35.7cm in   0%
+hit 1 frame 57    fist_l   0.0cm in   2% | forearm_l   0.1cm in  13% | fist_r  29.1cm in   0% | forearm_r  35.7cm in   0%
+hit 2 frame 75    fist_l   0.8cm in   1% | forearm_l   0.1cm in   2% | fist_r  24.3cm in   0% | forearm_r  28.9cm in   0%
+hit 2 frame 76    fist_l   6.4cm in   0% | forearm_l   7.3cm in   0% | fist_r  17.4cm in   0% | forearm_r  21.4cm in   0%
+hit 2 frame 77    fist_l   4.1cm in   0% | forearm_l   6.3cm in   0% | fist_r   4.3cm in   0% | forearm_r   7.9cm in   0%
+hit 2 frame 78    fist_l   2.8cm in   0% | forearm_l   5.4cm in   0% | fist_r   0.0cm in  37% | forearm_r   0.0cm in   1%
+hit 2 frame 79 HP fist_l   4.3cm in   0% | forearm_l   7.5cm in   0% | fist_r   0.0cm in  71% | forearm_r   0.0cm in   8%
+hit 2 frame 80    fist_l   4.3cm in   0% | forearm_l   6.9cm in   0% | fist_r   0.0cm in  58% | forearm_r   0.0cm in   2%
+hit 3 frame 103    fist_l   0.0cm in   1% | forearm_l   0.8cm in   0% | fist_r  18.3cm in   0% | forearm_r  16.2cm in   0%
+hit 3 frame 104    fist_l   1.1cm in   0% | forearm_l   7.3cm in   0% | fist_r   0.0cm in   0% | forearm_r   0.3cm in   0%
+hit 3 frame 105    fist_l   3.9cm in   0% | forearm_l   8.6cm in   0% | fist_r   0.1cm in  14% | forearm_r   0.0cm in  36%
+hit 3 frame 106    fist_l   4.6cm in   0% | forearm_l   2.8cm in   0% | fist_r   0.1cm in  87% | forearm_r   0.0cm in  30%
+hit 3 frame 107 HP fist_l  22.1cm in   0% | forearm_l  26.3cm in   0% | fist_r   0.0cm in  49% | forearm_r   0.0cm in  86%
+hit 3 frame 108    fist_l  21.8cm in   0% | forearm_l  26.3cm in   0% | fist_r   1.7cm in   0% | forearm_r   0.0cm in   6%
+hit 4 frame 130    fist_l  43.6cm in   0% | forearm_l  40.7cm in   0% | fist_r  52.1cm in   0% | forearm_r  33.9cm in   0%
+hit 4 frame 131    fist_l  20.8cm in   0% | forearm_l  22.4cm in   0% | fist_r  45.0cm in   0% | forearm_r  24.0cm in   0%
+hit 4 frame 132    fist_l   5.8cm in   0% | forearm_l   5.8cm in   0% | fist_r  38.9cm in   0% | forearm_r  20.0cm in   0%
+hit 4 frame 133    fist_l   0.1cm in   0% | forearm_l   0.1cm in   0% | fist_r  34.9cm in   0% | forearm_r  16.7cm in   0%
+hit 4 frame 134 HP fist_l   0.0cm in   3% | forearm_l   0.5cm in   1% | fist_r  38.5cm in   0% | forearm_r  22.4cm in   0%
+hit 4 frame 135    fist_l   0.1cm in   4% | forearm_l   2.9cm in   0% | fist_r  38.1cm in   0% | forearm_r  23.2cm in   0%
+hit 5 frame 153    fist_l  46.2cm in   0% | forearm_l  23.3cm in   0% | fist_r  57.1cm in   0% | forearm_r  61.3cm in   0%
+hit 5 frame 154    fist_l  43.1cm in   0% | forearm_l  18.9cm in   0% | fist_r  27.6cm in   0% | forearm_r  29.3cm in   0%
+hit 5 frame 155    fist_l  40.6cm in   0% | forearm_l  22.4cm in   0% | fist_r  16.1cm in   0% | forearm_r  17.1cm in   0%
+hit 5 frame 156    fist_l  31.4cm in   0% | forearm_l  18.3cm in   0% | fist_r   4.7cm in   0% | forearm_r   8.7cm in   0%
+hit 5 frame 157 HP fist_l  27.7cm in   0% | forearm_l  17.2cm in   0% | fist_r   0.1cm in   6% | forearm_r   0.2cm in   1%
+hit 5 frame 158    fist_l  27.4cm in   0% | forearm_l  14.6cm in   0% | fist_r   0.0cm in  17% | forearm_r   0.2cm in   1%
+hit 6 frame 181    fist_l   0.0cm in  24% | forearm_l   0.7cm in   2% | fist_r   0.0cm in  46% | forearm_r   0.0cm in   4%
+hit 6 frame 182    fist_l   0.0cm in  46% | forearm_l   3.0cm in   0% | fist_r   2.2cm in   0% | forearm_r   0.0cm in   9%
+hit 6 frame 183    fist_l   1.0cm in   0% | forearm_l   3.0cm in   0% | fist_r   0.2cm in  93% | forearm_r   0.0cm in  13%
+hit 6 frame 184    fist_l   4.0cm in   0% | forearm_l   0.3cm in   2% | fist_r   0.0cm in  72% | forearm_r   0.0cm in  27%
+hit 6 frame 185 HP fist_l   4.4cm in   0% | forearm_l   1.7cm in   0% | fist_r   0.1cm in  73% | forearm_r   0.0cm in  32%
+hit 6 frame 186    fist_l   4.3cm in   0% | forearm_l   0.7cm in   0% | fist_r   0.6cm in  86% | forearm_r   0.1cm in  72%
