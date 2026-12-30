@@ -6,27 +6,41 @@ extends Node
 
 ## Since Dec 30 2026 the game has its own two (tools/gen_lettering.py): TEXT for everything small, and LETTERING,
 ## drawn for it, for titles, names and warnings (UI.title, UI.letter). Duff picked both.
+## HIGH CONTRAST turns every word plain. Both are shared FontVariations, so changing what's inside them changes
+## every label there is, on a sheet or in the world, that same moment.
 
 const SYMBOLS := preload("res://assets/fonts/symbols_dejavu.ttf")
 const TEXT := preload("res://assets/fonts/text_grenze.ttf")
 const LETTERING := preload("res://assets/fonts/owed_pen.ttf")
+const UI := preload("res://scripts/ui.gd")
+
+var plain: Font                         # Godot's own
 
 
 func _enter_tree() -> void:
-	var plain: Font = ThemeDB.fallback_font
+	plain = ThemeDB.fallback_font
 	# Smaller copies of every letter, for words that stand in the world: on a small screen the far ones broke up
 	# into bits (Vig's play of build 179: BATTERING RAM at 422x195).
-	var small: Font = TEXT
-	var drawn: Font = LETTERING
-	for font: Font in [plain, SYMBOLS, small, drawn]:
+	for font: Font in [plain, SYMBOLS, TEXT, LETTERING]:
 		if font is FontFile:
 			font.generate_mipmaps = true
 	# A sign neither has comes from the shapes, then from Godot's own.
-	var spare: Array[Font] = [SYMBOLS]
-	if plain != null and plain != small:
-		spare.append(plain)
-	small.fallbacks = spare
-	var behind: Array[Font] = [small]
-	drawn.fallbacks = behind
-	ThemeDB.fallback_font = small
-	ThemeDB.get_default_theme().default_font = small
+	var spare: Array[Font] = [SYMBOLS, plain]
+	UI.small.fallbacks = spare
+	var behind: Array[Font] = [TEXT, SYMBOLS, plain]
+	UI.drawn.fallbacks = behind
+	ThemeDB.fallback_font = UI.small
+	ThemeDB.get_default_theme().default_font = UI.small
+	dress()
+
+
+## After Settings in project.godot's list, so a HIGH CONTRAST saved last time is already read here.
+func _ready() -> void:
+	get_node("/root/Settings").changed.connect(func(_key: String): dress())
+	dress()
+
+
+func dress() -> void:
+	var hc := UI.contrast()
+	UI.small.base_font = plain if hc else TEXT
+	UI.drawn.base_font = plain if hc else LETTERING

@@ -17,7 +17,8 @@ in every PR**, not only at the end: the log at the bottom is the running record.
 - Play it at the shape of Duff's phone with `SIZE=1560x720 tools/autoplay.sh`.
 
 ## Lettering and icon (Dec 30 2026)
-- A new heading uses `UI.title()`, a new name or warning in the world `UI.letter(Label3D.new())`, all else `UI.label()`.
+- A story card uses `UI.story()`, a new heading `UI.title()`, a new name or warning in the world
+  `UI.letter(Label3D.new())`, all else `UI.label()`.
   A sign the drawn font lacks falls back to typed letters, and `test_the_lettering` fails: add its strokes to `G` in
   `tools/gen_lettering.py` and run it. Why: docs/DECISIONS.md, 2026-12-30.
 - The icon is the chip in `assets/launcher/`, on Android and the web page.

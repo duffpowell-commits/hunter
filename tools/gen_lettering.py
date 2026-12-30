@@ -77,6 +77,7 @@ G={
 "?":([c([(.07,.20),(.20,.05),(.41,.12),(.42,.32),(.24,.47),(.23,.66)],.9,.7),('d',[(.17,.85),(.31,.98)])],.48),
 '(':([c([(.26,-.02),(.10,.25),(.09,.70),(.25,1.04)],.7,.7)],.28),
 ')':([c([(.05,-.02),(.21,.25),(.20,.70),(.04,1.04)],.7,.7)],.28),
+'&':([c([(.56,.96),(.34,.66),(.17,.32),(.20,.08),(.36,.05),(.40,.22),(.26,.42),(.08,.66),(.12,.90),(.32,.97),(.50,.80),(.55,.58)],.75,.55)],.64),
 '/':([l([(.36,.0),(.02,1.0)],.8,.8)],.40),
 '\u2014':([l([(.04,.55),(.62,.50)],.9,.9)],.66),
 '\u00b7':([('d',[(.03,.42),(.17,.55)])],.22),
@@ -156,6 +157,7 @@ def font():
             pts=[(round((x-2-P)*U),round((P+C-(y-2))*U)) for y,x in q]
             xmin=min(xmin,min(p[0] for p in pts)); pen.moveTo(pts[0]); [pen.lineTo(p) for p in pts[1:]]; pen.closePath()
         gl[n]=pen.glyph(); names.append(n); cmap[ord(ch)]=n; cmap[ord(ch.lower())]=n; adv[n]=(round((w+.085)*700),xmin)
+    cmap[0x2019]=cmap[ord("'")]          # a curly apostrophe prints as the straight one
     fb=FontBuilder(EM,isTTF=True); fb.setupGlyphOrder(names); fb.setupCharacterMap(cmap); fb.setupGlyf(gl)
     fb.setupHorizontalMetrics(adv); fb.setupHorizontalHeader(ascent=850,descent=-270)
     fb.setupNameTable({'familyName':'Owed Pen','styleName':'Regular','copyright':'Drawn for The Devil You Owe, 3i\'d Fox Studios, 2026'}); fb.setupOS2(sTypoAscender=850,sTypoDescender=-270,usWinAscent=900,usWinDescent=300); fb.setupPost()
@@ -178,6 +180,13 @@ def title():
     f,_=glyph('~',{**v,'nib':v['nib']*.66,'slant':0,'rough':v['rough']*.7}); 
     D=nd.zoom(f,1.02,order=1); put(D,430,150+C*s-20,1.02)
     put(word('YOU OWE',.74),660,150+C*s+165,.74)
+    save(m, 'title.png', 1200)
+    # The same pen stroke by itself, for under the introduction's lines.
+    save(np.pad(f, 120), 'flourish.png', 700)
+
+
+def save(m, name, width):
+    """The paint: gold going down to rust, a little shade inside each stroke, solid black behind."""
     ys,xs=np.where(m>.5); y0,y1,x0,x1=ys.min()-60,ys.max()+90,xs.min()-60,xs.max()+90; m=np.clip(m[y0:y1,x0:x1],0,1)
     h,w=m.shape; yy=np.linspace(0,1,h)[:,None]
     nz=nd.gaussian_filter(np.random.default_rng(4).normal(size=m.shape),[5,40]); nz/=nz.std()
@@ -187,7 +196,7 @@ def title():
     sh=np.clip(nd.gaussian_filter(np.roll(m,(20,16),(0,1)),2)*1.6+nd.grey_dilation(m,size=(17,17)),0,1)
     soft=np.clip(nd.gaussian_filter(m,45)*1.2,0,.55)
     A=np.maximum(np.maximum(sh,soft),m); rgb=col*m[...,None]+np.array([10,7,6])*(1-m[...,None])
-    im=Image.fromarray(np.dstack([rgb,A*255]).clip(0,255).astype('uint8'),'RGBA'); im=im.resize((1200,int(1200*h/w)),Image.LANCZOS); im.save(ROOT/'assets/art/ui/title.png',optimize=True)
+    im=Image.fromarray(np.dstack([rgb,A*255]).clip(0,255).astype('uint8'),'RGBA'); im=im.resize((width,int(width*h/w)),Image.LANCZOS); im.save(ROOT/'assets/art/ui'/name,optimize=True)
 
 
 def small_text(src):

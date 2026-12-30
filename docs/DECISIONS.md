@@ -10,10 +10,18 @@ the first of three mixes ("More pen"). The small text and where each goes are Cl
    title picture. In code: `UI.title()` for a heading, `UI.letter()` for words in the world.
 2. *Everything small is Grenze* (SIL OFL 1.1, notice in `assets/fonts/GRENZE_LICENSE.txt`, named in both credits), cut to
    the letters the game can show. Its numbers are swapped for its level, equally wide ones, so HP doesn't jump about.
-3. *HIGH CONTRAST keeps plain letters everywhere*, the title included: they're the easier ones to read.
-4. *Story cards stay in small text*, but for the first name on the list and the ending's own title.
+3. *HIGH CONTRAST makes every word plain*, the title included, at once and without rebuilding anything (Codex on 4ed5a6d1:
+   small text stayed in Grenze, and words already standing in the world kept their drawn letters). Every label shares one
+   of two fonts, `UI.small` and `UI.drawn`; `scripts/fonts.gd` changes what's inside them. It has to load after Settings.
+4. *The introduction is lettered like the title* (Duff on build 208: "match the title fonts and keep that same kind of
+   design"): `UI.story()` = gold drawn letters, the title's pen stroke, a plain small line. The endings' cards get the same.
 5. *The icon* is the red and gold casino chip from #41, art unchanged. It's the web page's icon too, which #41 left out.
    #41 can close once this is in.
+6. *Cain's title picture was shot again.* Duff on build 208: "it looks like his left shoulder vanished". The model was
+   whole: his fighting stance turned that shoulder back, and from the camera his wide collar hid it. `tools/render_title.gd`
+   now stands him square with both arms clear, in the picture only, and the title sits below his shoulders.
+   Looking for more of the same: Price lay with his head behind his chest in one ending's picture, so he read as headless.
+   That one was shot again too.
 
 ## 2026-12-24: Cain's four boss kills (Claude; Duff's note of Dec 23, relayed by Torque: "clean kills and brutal kills")
 

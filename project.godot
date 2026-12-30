@@ -27,9 +27,9 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 
 [autoload]
 
-Fonts="*res://scripts/fonts.gd"
 Controls="*res://scripts/controls.gd"
 Settings="*res://scripts/settings.gd"
+Fonts="*res://scripts/fonts.gd"
 Save="*res://scripts/save_game.gd"
 Profile="*res://scripts/profile.gd"
 Audio="*res://scripts/audio.gd"

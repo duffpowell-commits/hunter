@@ -68,7 +68,7 @@ func _build() -> void:
 	name_col.anchor_top = 1.0
 	name_col.anchor_bottom = 1.0
 	name_col.offset_left = 24
-	name_col.offset_bottom = -64           # clear of the version line
+	name_col.offset_bottom = -52           # clear of the version line
 	name_col.offset_top = -64
 	name_col.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	name_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -85,7 +85,7 @@ func _build() -> void:
 		logo.texture = load("res://assets/art/ui/title.png")
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		logo.custom_minimum_size = Vector2(430, 212)      # up to his collar, never his face
+		logo.custom_minimum_size = Vector2(400, 197)      # below his shoulders: they have to show (Duff, Dec 30)
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		name_col.add_child(logo)
 	name_col.add_child(UI.label("You owe the Devil. Collect for him.", 19, UI.INK))

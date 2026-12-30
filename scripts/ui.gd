@@ -14,7 +14,10 @@ extends RefCounted
 ## display/window/stretch/scale = 1.3333 in project.godot makes the UI canvas 960x540, so these
 ## numbers hold.
 
-const LETTERING := preload("res://assets/fonts/owed_pen.ttf")
+## The game's two fonts. scripts/fonts.gd fills them, and swaps both for plain letters under HIGH CONTRAST.
+static var small := FontVariation.new()
+static var drawn := FontVariation.new()
+
 const MIN_TOUCH := 72
 const GAP := 18
 const SHEET_MARGIN := 12          # a sheet never gets closer to the top and bottom than this
@@ -195,19 +198,56 @@ static func label(text: String, size: int = 22, color: Color = Color(0, 0, 0, 0)
 	return l
 
 
-## A heading in the game's own lettering. HIGH CONTRAST keeps the plain letters: they are the easier ones to read.
+## A heading in the game's own lettering (plain letters under HIGH CONTRAST: they are the easier ones to read).
 static func title(text: String, size: int = 28, color: Color = Color(0, 0, 0, 0)) -> Label:
 	var l := label(text, size, color)
-	if not contrast():
-		l.add_theme_font_override("font", LETTERING)
+	l.add_theme_font_override("font", drawn)
 	return l
 
 
 ## The same for words that stand in the world: a boss's warning, a station's name.
 static func letter(l: Label3D) -> Label3D:
-	if not contrast():
-		l.font = LETTERING
+	l.font = drawn
 	return l
+
+
+## A story card's words, lettered like the title: gold drawn letters, the title's pen stroke, a small plain line.
+## For the introduction and the endings (Duff, Dec 30 2026: "match the title fonts and keep that same kind of design").
+## Returns [the line, the small line]. They stand on the TAP TO GO ON line and grow up, off the faces in the pictures.
+static func story(parent: Control) -> Array[Label]:
+	var box := VBoxContainer.new()
+	box.name = "Story"
+	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	box.offset_bottom = -102
+	box.offset_top = -102
+	box.custom_minimum_size = Vector2(880, 0)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	box.add_theme_constant_override("separation", 6)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(box)
+	var line := title("", 42, ACCENT)
+	line.add_theme_font_size_override("font_size", mini(font_size(42), 54))
+	line.add_theme_constant_override("line_spacing", 0)
+	line.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.02))
+	line.add_theme_constant_override("outline_size", 10)
+	line.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	line.add_theme_constant_override("shadow_offset_x", 3)
+	line.add_theme_constant_override("shadow_offset_y", 4)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(line)
+	var stroke := TextureRect.new()
+	stroke.name = "Stroke"
+	stroke.texture = load("res://assets/art/ui/flourish.png")
+	stroke.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stroke.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	stroke.custom_minimum_size = Vector2(0, 58)
+	stroke.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(stroke)
+	var small_line := label("", 22)
+	small_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(small_line)
+	return [line, small_line]
 
 
 ## A row of equal columns for a sheet or a menu: the wide-screen way to fit more buttons without

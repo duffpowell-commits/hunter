@@ -5649,7 +5649,7 @@ func test_lines_step_off_the_fighters() -> void:
 			var where: Rect2 = g._name_rect(cam, warn)
 			where.position.x += warn.offset.x * g._name_scale(cam, warn)
 			check(where.position.x >= 0.0 and where.end.x <= 960.0, "a warning at %d px is whole (%s)" % [int(side), where])
-		check(warn.texture_filter == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and (ThemeDB.fallback_font as FontFile).generate_mipmaps, "small letters in the world keep their shape (Vig, build 179)")
+		check(warn.texture_filter == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and ((warn.font as FontVariation).base_font as FontFile).generate_mipmaps, "small letters in the world keep their shape (Vig, build 179)")
 		warn.global_position = cam.project_position(g.hud.get_global_rect().get_center(), 11.0)
 		check(g._name_rect(cam, warn).intersects(g._ink(g.hud)), "a warning over the HP line (control)")
 		g._clear_names()
@@ -5861,9 +5861,11 @@ func test_the_lettering() -> void:
 	const UIx = preload("res://scripts/ui.gd")
 	var s: Node = root.get_node("Settings")
 	s.reset_for_tests()
-	var drawn: FontFile = UIx.LETTERING
+	s.set_value("high_contrast", false)
+	var drawn: FontFile = load("res://assets/fonts/owed_pen.ttf")
 	var small: Font = load("res://assets/fonts/text_grenze.ttf")
-	check(ThemeDB.fallback_font == small, "small text is Grenze")
+	check(ThemeDB.fallback_font == UIx.small and UIx.small.base_font == small, "small text is Grenze")
+	check(UIx.drawn.base_font == drawn, "titles are drawn")
 	var words := ["THE DEVIL YOU OWE", "PAUSED", "GAME OVER", "THEY RANSACKED THE COLD ROOM", "UPDATE AVAILABLE", "MAP ROOM: NEXT HUNT", "+30", "10 HITS"]
 	for dir: String in ["res://data", "res://data/realms", "res://data/voices"]:
 		for f in DirAccess.get_files_at(dir):
@@ -5880,10 +5882,10 @@ func test_the_lettering() -> void:
 	for d in "0123456789":
 		wide[snappedf(small.get_string_size(d, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x, 0.1)] = d
 	check(wide.size() == 1, "numbers are equally wide %s" % [wide])
-	check(UIx.title("PAUSED").get_theme_font("font") == drawn and UIx.label("HP 100").get_theme_font("font") != drawn, "headings are drawn, small text isn't")
-	var over := UIx.letter(Label3D.new())
-	check(over.font == drawn, "and so are words in the world")
-	over.free()
+	for card: Array in load("res://scripts/intro.gd").CARDS:
+		words.append(str(card[0]).to_upper().replace("\n", " "))
+	for l: Array in GameData.load_json("endings").endings.map(func(e): return e.cards).reduce(func(a, b): return a + b):
+		words.append(str(l[0]).to_upper())
 	# The name of the game: a picture, whole on a 960x540 screen and a wide phone, clear of the menu, at every text size.
 	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
 		for text: int in [1, 2, 3]:
@@ -5899,13 +5901,34 @@ func test_the_lettering() -> void:
 			check(logo != null and logo.texture != null, "the title is drawn")
 			if logo != null:
 				var r := logo.get_global_rect()
-				check(Rect2(Vector2.ZERO, size).encloses(r) and r.size.y >= 200.0 and r.position.y > 150.0, "%s text %d: on screen, under his face %s" % [size, text, r])
+				check(Rect2(Vector2.ZERO, size).encloses(r) and r.size.y >= 190.0 and r.position.y > 225.0, "%s text %d: on screen, below his shoulders %s" % [size, text, r])
 				for b: Button in t.find_children("*", "Button", true, false):
 					check(not b.get_global_rect().intersects(r), "%s text %d: clear of %s" % [size, text, b.text])
 			v.free()
-	s.values["text_size"] = 1
-	s.values["high_contrast"] = true
-	check(UIx.title("PAUSED").get_theme_font("font") != drawn, "HIGH CONTRAST keeps plain letters")
+	# The story's lines, whole at every size, clear of SKIP and of the TAP TO GO ON line.
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
+		for text: int in [1, 2, 3]:
+			s.values["text_size"] = text
+			for scene: String in ["intro", "ending"]:
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var t: Control = load("res://scenes/%s.tscn" % scene).instantiate()
+				v.add_child(t)
+				for i in (t.CARDS.size() if scene == "intro" else t.cards().size()):
+					t.i = i
+					t._show()
+					for k in 3:
+						await process_frame
+					var r: Rect2 = t.get_node("Story").get_global_rect()
+					var at := "%s %d, %s text %d %s" % [scene, i + 1, size, text, r]
+					check(Rect2(Vector2.ZERO, size).encloses(r) and r.end.y <= t.dots.get_global_rect().position.y, "%s: on screen, over TAP TO GO ON" % at)
+					check(t.text.get_theme_font("font") == UIx.drawn, "%s: lettered like the title" % at)
+					var ink := t.text.get_theme_font("font").get_multiline_string_size(t.text.text, HORIZONTAL_ALIGNMENT_CENTER, t.text.size.x, t.text.get_theme_font_size("font_size")) as Vector2
+					for b: Button in t.find_children("*", "Button", true, false):
+						check(not b.get_global_rect().intersects(Rect2(r.get_center().x - ink.x / 2.0, r.position.y, ink.x, r.size.y)), "%s: clear of %s" % [at, b.text])
+				v.free()
+	root.get_node("Subs").clear()
 	s.reset_for_tests()
 	# The icon Duff picked, on the phone and the web page.
 	var presets := ConfigFile.new()
@@ -5914,6 +5937,48 @@ func test_the_lettering() -> void:
 		var at := str(presets.get_value("preset.0.options", "launcher_icons/" + k, ""))
 		check(at.begins_with("res://assets/launcher/") and FileAccess.file_exists(at), "the phone's icon: %s" % k)
 	check(str(ProjectSettings.get_setting("application/config/icon")) == "res://assets/launcher/app_icon_192.png", "the web page's icon is the same chip")
+
+
+## Codex's review of 4ed5a6d1: HIGH CONTRAST left small text in Grenze, and words already standing in the world kept
+## their drawn letters. It has to turn every word plain, the ones already up included, and back again.
+func test_high_contrast_turns_live_words_plain() -> void:
+	const UIx = preload("res://scripts/ui.gd")
+	var s: Node = root.get_node("Settings")
+	s.reset_for_tests()
+	s.set_value("high_contrast", false)
+	var plain: Font = root.get_node("Fonts").plain
+	check(root.get_node("Fonts").get_index() > s.get_index(), "the saved setting is read before the fonts look at it")
+	check(plain != null and plain.resource_path != "res://assets/fonts/text_grenze.ttf", "Godot's own letters are kept")
+	var line := UIx.label("HP 100/115 HEAT 14", 40)
+	var button := UIx.button("CONTINUE")
+	var head := UIx.title("BATTERING RAM", 40)
+	var sign := UIx.letter(Label3D.new())
+	sign.text = "BATTERING RAM"
+	for n: Node in [line, button, head, sign]:
+		root.add_child(n)
+	line.autowrap_mode = TextServer.AUTOWRAP_OFF
+	head.autowrap_mode = TextServer.AUTOWRAP_OFF
+	await process_frame
+	var width := func() -> Array:
+		return [line.get_minimum_size().x, button.get_minimum_size().x, head.get_minimum_size().x, sign.get_aabb().size.x]
+	var inside := func(c: Object) -> Font:
+		return ((c.font if c is Label3D else c.get_theme_font("font")) as FontVariation).base_font
+	var lettered: Array = width.call()
+	for turn in 2:                         # there and back, twice: nothing is rebuilt in between
+		s.set_value("high_contrast", true)
+		await process_frame
+		for n: Object in [line, button, head, sign]:
+			check(inside.call(n) == plain, "turn %d: %s is plain now" % [turn, n.get_class()])
+		var now: Array = width.call()
+		for i in 4:
+			check(absf(now[i] - lettered[i]) > 0.001, "turn %d: word %d is drawn again in the plain letters %s %s" % [turn, i, lettered, now])
+		s.set_value("high_contrast", false)
+		await process_frame
+		check(inside.call(line) != plain and inside.call(button) != plain and inside.call(head) != plain and inside.call(sign) != plain, "turn %d: and back" % turn)
+		check(width.call() == lettered, "turn %d: the same as before" % turn)
+	for n: Node in [line, button, head, sign]:
+		n.free()
+	s.reset_for_tests()
 
 
 ## Every boss's and voice's name, and every move he shouts, as they're printed.
