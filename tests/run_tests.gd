@@ -5137,7 +5137,7 @@ func test_lines_step_off_the_fighters() -> void:
 				check(not c.get_global_rect().intersects(box.get_global_rect()), "clear of %s (left-handed %s)" % [str(c.text).replace("\n", " "), left])
 		# A caption that starts under the lowered line lifts it; it never prints over his words.
 		var subs: Node = root.get_node("Subs")
-		subs.say("[Vig yips hello, and then he yips again because nobody answered him the first time]")
+		subs.say("Vig yips hello, and then he yips again because nobody answered him the first time.")      # in words: no sound cue cuts it short
 		subs._process(0.0)
 		subs._left = 60.0
 		for frame in 8:                        # the game asks every frame; a wrapped caption takes a few to find its height
@@ -5823,5 +5823,44 @@ func test_a_punch_after_the_hook_finds_him() -> void:
 			if lying:
 				check(near < 0.35 * maxf(1.0, size), "size %.2f: the fist is on him when the %s counts (%.2f m from his body, head at %.2f m)" % [size, id, near, drawn[[a.dummy, "Head"]].y - a.dummy.global_position.y])
 		check(thrown >= 2, "size %.2f: some of them met him off his feet (%d)" % [size, thrown])
+		a.queue_free()
+		await process_frame
+
+
+## The hook at a man on his feet lands on him too, from close in as much as at arm's length. The clip alone swung the
+## fist 25 cm wide of Rook's painted side when the damage counted (Codex and Vig on #58, measured Dec 29 2026).
+func test_the_hook_lands_on_a_man_on_his_feet() -> void:
+	for row: Array in [[1.28, Vector3(-0.5, 0, -0.4)], [1.28, Vector3(0.4, 0, -0.5)], [1.0, Vector3(0, 0, -0.65)], [1.0, Vector3(0, 0, -1.2)]]:
+		var a := Arena.new()
+		root.add_child(a)
+		await process_frame
+		a.enemy_attack_every = 99.0
+		a._enemy_t = 99.0
+		a.dummy_max_hp = 9999.0
+		a.dummy_hp = 9999.0
+		a.dummy.model.scale = Vector3.ONE * float(row[0])
+		await _ticks(30)
+		a.dummy.global_position = a.hero.global_position + row[1]
+		var drawn := {}
+		for c: Character3D in [a.hero, a.dummy]:
+			c.skeleton.skeleton_updated.connect(func():
+				for b: String in ["hand_r", "middle_01_r", "pelvis", "spine_03", "calf_l", "thigh_l", "calf_r", "thigh_r"]:
+					drawn[[c, b]] = c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone(b)).origin)
+		for id: String in ["jab", "cross", "hook"]:
+			await _until(func(): return a._free(), 120)
+			var hits: int = a.hits_landed
+			a.light()
+			for i in 60:
+				await physics_frame
+				await process_frame
+				if a.hits_landed > hits:
+					break
+		var near := 9.0
+		for h: String in ["hand_r", "middle_01_r"]:
+			for part: Array in [["pelvis", "spine_03"], ["calf_l", "thigh_l"], ["calf_r", "thigh_r"]]:
+				var at: Vector3 = drawn[[a.hero, h]]
+				near = minf(near, at.distance_to(Geometry3D.get_closest_point_to_segment(at, drawn[[a.dummy, part[0]]], drawn[[a.dummy, part[1]]])))
+		check(a.hits_landed >= 3, "size %.2f at %s: the hook counts" % row)
+		check(near < 0.2 * float(row[0]), "size %.2f at %s: the fist is on him (%.2f m from the middle of him)" % [row[0], row[1], near])
 		a.queue_free()
 		await process_frame

@@ -62,6 +62,11 @@ Dec 21: hand-painted, big black shadows, no outlines, dark rooms with one colour
     lower. Self-play seeds 1, 2 and 3 (3 with BRUTAL) now match main `e72219f` at every physics tick: where Cain, the
     boss and every minion stand, their HP and the move's clock. `test_paint_keeps_the_reach`.
 
+14. *The hook lands on a man on his feet* (Dec 29). Measured on the painted surfaces, the third punch of every combo
+    swung 25 cm wide of Rook from close in when his HP dropped; the clip was made for arm's length. `HookReach`
+    (`low_reach.gd` with no lean) pulls the arm alone onto him for the contact. Looks only: the self-play runs still
+    match main tick for tick. `test_the_hook_lands_on_a_man_on_his_feet`.
+
 **Still plain:** the training arena and the movement test (tools, not in play), and the letters: the title and
 prompts use the engine's own font. No lettering has been picked.
 

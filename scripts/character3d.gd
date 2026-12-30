@@ -146,6 +146,10 @@ var dash_t := 0.0                       # seconds of dash left; it wins over the
 var guard := false                      # true = fists up when standing still (the arena sets it in a fight)
 var pose_blend: PoseBlend
 var low_reach: LowReach
+## The hook at a man on his feet: from close in, the clip swings wide of him (a hand and a half past Rook when the
+## damage counted). The same pull as a low strike, on the arm alone. Looks only (Codex on 827719a, Dec 29 2026).
+var hook_reach: LowReach
+const HOOK := ["cain/Hook", "r"]
 var _low := ""                          # the action playing as its kneeling twin ("" = none)
 var _swapped := false                   # this swing changed between high and low on the way (re_aim)
 var _down_t := -1.0                    # seconds since he was thrown off his feet; -1 = standing
@@ -400,6 +404,10 @@ func _build_modifiers() -> void:
 	low_reach = LowReach.new()
 	low_reach.name = "LowReach"
 	skeleton.add_child(low_reach)
+	hook_reach = LowReach.new()
+	hook_reach.name = "HookReach"
+	hook_reach.lean = 0.0
+	skeleton.add_child(hook_reach)
 	foot_ik = FootIK.new()
 	foot_ik.name = "FootIK"
 	foot_ik.exclude = [get_rid()]
@@ -430,6 +438,7 @@ func _physics_process(dt: float) -> void:
 	tree.advance(sdt)
 	pose_blend.step(sdt)
 	low_reach.step(sdt)
+	hook_reach.step(sdt)
 	if _blend_req > 0.0:                   # after the tick that shows the new move's first pose
 		pose_blend.start(_blend_req)
 		_blend_req = 0.0
@@ -747,6 +756,8 @@ func _drop_shot(what: String, ease_out := -1.0) -> void:
 		return
 	if _swing.get("what", "") == what:
 		_swing = {}
+	if what == "hook":
+		hook_reach.let_go()
 	if _low == what:                           # a called-off punch lets go of him
 		_low = ""
 		low_reach.let_go()
@@ -761,6 +772,7 @@ func _clear_actions() -> void:
 	_led = ""
 	_acting.clear()
 	_buffer.clear()
+	hook_reach.stop()
 	low_reach.stop()                           # nobody steps it once he's dead: no fade to wait for
 	_low = ""
 	_down_t = -1.0
@@ -818,6 +830,7 @@ func _fire(what: String, hit_in := -1.0, floored: CharacterBody3D = null) -> voi
 func _show(what: String, hit_in: float, floored: CharacterBody3D) -> void:
 	var clip: String = actions[what]
 	low_reach.let_go()
+	hook_reach.let_go()
 	_low = ""
 	if floored != null and LOW.has(clip):
 		low_reach.start(floored, LOW[clip][1], hit_in)
@@ -857,6 +870,12 @@ func re_aim(what: String, at: CharacterBody3D) -> void:
 			_swapped = true
 	elif down and not low_reach.is_on(at):
 		low_reach.turn_to(at)
+	if not down and actions[what] == HOOK[0] and not hook_reach.is_on(at):
+		if hook_reach.weight() > 0.0:
+			hook_reach.turn_to(at)
+		else:
+			hook_reach.start(at, HOOK[1], float(_swing.contact))
+			hook_reach.step(float(_swing.t))
 
 
 ## The hit counts now, and on `at`: whatever the wind-up was for, this frame shows a punch that lands on him.
@@ -866,6 +885,13 @@ func land_on(what: String, at: CharacterBody3D) -> void:
 	if not LOW.has(actions.get(what, "")) or not is_acting(what):
 		return
 	var down: bool = at.floored_in(0.0)
+	if not down and actions[what] == HOOK[0]:
+		var late := not hook_reach.is_on(at)
+		if late:
+			hook_reach.start(at, HOOK[1], CONTACT_NOW)
+		hook_reach.arrive(at)
+		if late:
+			skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	if down != (_low == what) or (down and low_reach.weight() <= 0.5):
 		_show(what, CONTACT_NOW, at if down else null)
 	elif (low_reach.is_on(at) if down else low_reach.weight() == 0.0) and not _swapped:

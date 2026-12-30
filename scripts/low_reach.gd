@@ -12,6 +12,7 @@ const LET_GO := 0.08                   # seconds for a called-off punch to let g
 const WRIST := 0.15                    # wrist to the middle of the body, knuckles on the skin (m)
 const BODY := [["pelvis", "spine_03"], ["calf_l", "thigh_l"], ["calf_r", "thigh_r"]]   # chest first, then legs
 
+var lean := LEAN                       # 0 = the arm alone does it
 var _foe: Node3D = null
 var _side := "l"
 var _contact := 0.0
@@ -93,11 +94,11 @@ func _process_modification() -> void:
 	for part: Array in BODY:
 		var on: Vector3 = Geometry3D.get_closest_point_to_segment(pts[2], inv * _at(part[0]), inv * _at(part[1]))
 		var to: Vector3 = on + (pts[0] - on).normalized() * WRIST
-		if best == Vector3.INF or _miss(to, pts[0], reach + LEAN) < _miss(best, pts[0], reach + LEAN) - 0.02:
+		if best == Vector3.INF or _miss(to, pts[0], reach + lean) < _miss(best, pts[0], reach + lean) - 0.02:
 			best = to
 			skin = on
 	spot = sk.global_transform * skin
-	var short := minf(_miss(best, pts[0], reach - 0.04), LEAN)
+	var short := minf(_miss(best, pts[0], reach - 0.04), lean)
 	if short > 0.0:                            # too far for the arm alone: the hips go with it, the feet stay
 		var up := (inv.basis * Vector3.UP).normalized()
 		var over: Vector3 = best - pts[0]
