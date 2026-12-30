@@ -5137,6 +5137,7 @@ func test_lines_step_off_the_fighters() -> void:
 				check(not c.get_global_rect().intersects(box.get_global_rect()), "clear of %s (left-handed %s)" % [str(c.text).replace("\n", " "), left])
 		# A caption that starts under the lowered line lifts it; it never prints over his words.
 		var subs: Node = root.get_node("Subs")
+		subs.clear()                           # a caption still up from before would make this one wait its turn
 		subs.say("Vig yips hello, and then he yips again because nobody answered him the first time.")      # in words: no sound cue cuts it short
 		subs._process(0.0)
 		subs._left = 60.0
