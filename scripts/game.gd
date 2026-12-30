@@ -237,7 +237,7 @@ func _build() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
 		l.add_theme_constant_override("outline_size", 6)
-	combo_label = UI.label("", 36, UI.ACCENT)
+	combo_label = UI.title("", 36, UI.ACCENT)
 	combo_label.name = "Combo"
 	combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Combo and weapon: the pocket on the pad side between HEAL and the context button.
@@ -911,7 +911,7 @@ func _on_finish_requested() -> void:
 	var outcomes: Dictionary = pews_rules.config.get("finishers", {}) if pews_rules != null else {}
 	var clean: Dictionary = outcomes.get("clean", {})
 	var brutal: Dictionary = outcomes.get("brutal", {})
-	sh.add_child(UI.label("%s IS BROKEN" % Realms.boss_short(where).to_upper(), 28, UI.ACCENT))
+	sh.add_child(UI.title("%s IS BROKEN" % Realms.boss_short(where).to_upper(), 28, UI.ACCENT))
 	sh.add_child(UI.label(Realms.said(Realms.boss_short(where), "Choose what remains of {him}."), 18))
 	# Side by side, what each one gets you over its own button.
 	var pair := UI.columns()
@@ -962,7 +962,7 @@ func _on_voice_unlocked() -> void:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(words)
-	words.add_child(UI.label(str(voice.get("name", "BROTHER VESPER LYLE")), 26, UI.ACCENT))
+	words.add_child(UI.title(str(voice.get("name", "BROTHER VESPER LYLE")), 26, UI.ACCENT))
 	words.add_child(UI.label(str(voice.get("dialogue", "You ate me mid-sermon. The congregation will hear of this.")), 19))
 	sh.add_child(UI.button("CLOSE", func(): UI.close_sheet(sh), 88))
 	get_node("/root/Subs").cue("[a new voice speaks in your head]")
@@ -1096,7 +1096,7 @@ func _enter_lair() -> void:
 func _furfur_intro() -> void:
 	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "FurfurIntro"
-	sh.add_child(UI.label("FURFUR KEMP", 34, UI.key("bad")))
+	sh.add_child(UI.title("FURFUR KEMP", 34, UI.key("bad")))
 	sh.add_child(UI.label("Price's old partner followed your blood trail home. He's here to finish the job.", 18))
 	sh.add_child(UI.label("He can't die. Put him down anyway.", 16, UI.DIM))
 	sh.add_child(UI.button("FIGHT", func():
@@ -1112,7 +1112,7 @@ func _start_invasion() -> void:
 func _on_furfur_beaten() -> void:
 	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "FurfurBeaten"
-	sh.add_child(UI.label("FURFUR IS DOWN", 32, UI.ACCENT))
+	sh.add_child(UI.title("FURFUR IS DOWN", 32, UI.ACCENT))
 	sh.add_child(UI.label("He's still laughing. He can't die, but he can be kept.", 18))
 	var cfg := GameData.load_json("furfur")
 	sh.add_child(UI.label("CHAIN HIM: he lives in the cage. +%d corruption." % int(cfg.invasion.chain_corruption), 15))
@@ -1151,7 +1151,7 @@ func furfur_says(kind: String) -> void:
 func _raid_warning() -> void:
 	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "RaidWarning"
-	sh.add_child(UI.label("LAIR RAID", 34, UI.key("bad")))
+	sh.add_child(UI.title("LAIR RAID", 34, UI.key("bad")))
 	sh.add_child(UI.label("Your heat led them home. Hold the lair: set traps fire on their own.", 18))
 	sh.add_child(UI.button("FIGHT", func():
 		UI.close_sheet(sh)
@@ -1162,7 +1162,7 @@ func _on_raid_finished(won: bool, result: Dictionary) -> void:
 	checkpoint()
 	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "RaidResult"
-	sh.add_child(UI.label("THE LAIR HOLDS" if won else "THEY RANSACKED THE COLD ROOM", 28, UI.key("good") if won else UI.key("bad")))
+	sh.add_child(UI.title("THE LAIR HOLDS" if won else "THEY RANSACKED THE COLD ROOM", 28, UI.key("good") if won else UI.key("bad")))
 	sh.add_child(UI.label("Heat falls. A night passes." if won else "You lost %d parts. The save is safe." % int(result.get("parts_lost", 0)), 18))
 	sh.add_child(UI.button("CLOSE", func(): UI.close_sheet(sh), 88))
 	if won:
@@ -1225,7 +1225,7 @@ func pause() -> void:
 	checkpoint()
 	get_node("/root/Subs").clear()
 	sheet_box = UI.sheet(self, 520)
-	sheet_box.add_child(UI.label("PAUSED", 30, UI.ACCENT))
+	sheet_box.add_child(UI.title("PAUSED", 30, UI.ACCENT))
 	sheet_box.add_child(UI.button("RESUME", resume, 88))
 	var more := UI.columns()
 	more.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
@@ -1259,7 +1259,7 @@ func game_over() -> void:
 	get_node("/root/Subs").clear()
 	get_node("/root/Subs").cue("[game over sting]")
 	sheet_box = UI.sheet(self, 620)
-	sheet_box.add_child(UI.label("GAME OVER", 40, UI.key("bad")))
+	sheet_box.add_child(UI.title("GAME OVER", 40, UI.key("bad")))
 	if Realms.is_hunt(where):
 		# Training-arena wording ("Round 1, 0 knockouts") left over in the church (M2 review).
 		var phase := int(arena.get("rules").boss_phase) if arena.get("rules") != null else 1

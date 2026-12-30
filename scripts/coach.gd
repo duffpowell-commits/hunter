@@ -3,6 +3,7 @@ extends Label
 ## player does the thing, then gone for good (saved in user://coach.cfg). No text walls.
 ##   Coach.teach(ui_parent, "move", "DRAG TO MOVE", func(): return hero.speed() > 1.0)
 
+const UI = preload("res://scripts/ui.gd")
 const PATH := "user://coach.cfg"
 const MAX_WORDS := 4
 
@@ -36,6 +37,8 @@ static func teach(parent: Node, hint_id: String, text: String, check: Callable) 
 	c.anchor_bottom = 0.25
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_theme_font_size_override("font_size", 34)
+	if not UI.contrast():
+		c.add_theme_font_override("font", UI.LETTERING)
 	c.add_theme_color_override("font_color", Color("e8a33d"))
 	c.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	c.add_theme_constant_override("outline_size", 10)

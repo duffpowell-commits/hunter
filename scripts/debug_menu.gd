@@ -95,7 +95,7 @@ func open() -> void:
 	if not enabled or box != null:
 		return
 	box = UI.sheet(self, 720)
-	box.add_child(UI.label("DEV MENU", 26, UI.key("warn")))
+	box.add_child(UI.title("DEV MENU", 26, UI.key("warn")))
 	box.add_child(UI.label("%s  %s" % [Config.version_label(), Config.build_info()], 16, UI.DIM))
 	var grid := UI.columns()
 	box.add_child(grid)

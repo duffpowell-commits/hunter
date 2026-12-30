@@ -5049,7 +5049,7 @@ func test_controls_list_keeps_off_everything() -> void:
 				for b: Button in g.find_children("*", "Button", true, false):
 					if b.is_visible_in_tree():
 						check(not r.intersects(b.get_global_rect()), "%s: the list is off %s" % [where, b.name])
-				check(not r.intersects(box.get_global_rect()), "%s: the list is off a voice line" % where)
+				check(not r.intersects(box.get_global_rect()), "%s: the list is off a voice line %s %s" % [where, r, box.get_global_rect()])
 				check(_circle_clear(r, g.pad.global_position + g.pad.home(), 70.0), "%s: the list is off the ring" % where)
 				var room := Vector2(subs._bg.offset_left, size.x + subs._bg.offset_right)
 				check(room.y - room.x > 220.0 and (r.position.x >= room.y if left else r.end.x <= room.x), "%s: captions start past the list %s" % [where, room])
@@ -5283,7 +5283,8 @@ func _script(source: String) -> GDScript:
 
 ## A name's words on screen, measured here on purpose rather than with game.gd's own sum.
 func _drawn(cam: Camera3D, l: Label3D) -> Rect2:
-	var wide := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size) * l.pixel_size
+	var font: Font = l.font if l.font != null else ThemeDB.fallback_font
+	var wide := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size) * l.pixel_size
 	var at := cam.unproject_position(l.global_position)
 	var px := cam.unproject_position(l.global_position + cam.global_basis.x).distance_to(at)
 	return Rect2(at - wide * px / 2.0 + Vector2(l.offset.x * l.pixel_size * px, 0), wide * px)
@@ -5750,6 +5751,10 @@ func test_font_notices_ship() -> void:
 	for must in ["Copyright (c) 2003 by Bitstream, Inc.", "a trademark of Bitstream, Inc.", "Permission is hereby granted, free of charge",
 			"Copyright (c) 2006 by Tavmjong Bah.", "THE FONT SOFTWARE IS PROVIDED \"AS IS\""]:
 		check(text.contains(must), "the font's notices say: %s" % must)
+	text = FileAccess.get_file_as_string("res://assets/fonts/GRENZE_LICENSE.txt")
+	for must in ["The Grenze Project Authors", "SIL OPEN FONT LICENSE Version 1.1", "PERMISSION & CONDITIONS"]:
+		check(text.contains(must), "Grenze's notices say: %s" % must)
+	check(preload("res://scripts/settings_sheet.gd").FONT_CREDIT.contains("Grenze"), "the credits name it")
 	var presets := ConfigFile.new()
 	presets.load("res://export_presets.cfg")
 	for sec in ["preset.0", "preset.1"]:
@@ -5775,6 +5780,82 @@ func test_every_symbol_has_a_glyph() -> void:
 					if c > 126 and not own.has_char(c) and not backup.has_char(c):
 						missing[String.chr(c)] = f
 	check(missing.is_empty(), "symbols no shipped font can draw: %s" % [missing])
+
+
+## Duff's lettering (Dec 30 2026): titles, names and warnings are drawn letters, never half drawn and half typed;
+## everything small is in Grenze, whose numbers stand level and equally wide, so HP doesn't jump about.
+func test_the_lettering() -> void:
+	const UIx = preload("res://scripts/ui.gd")
+	var s: Node = root.get_node("Settings")
+	s.reset_for_tests()
+	var drawn: FontFile = UIx.LETTERING
+	var small: Font = load("res://assets/fonts/text_grenze.ttf")
+	check(ThemeDB.fallback_font == small, "small text is Grenze")
+	var words := ["THE DEVIL YOU OWE", "PAUSED", "GAME OVER", "THEY RANSACKED THE COLD ROOM", "UPDATE AVAILABLE", "MAP ROOM: NEXT HUNT", "+30", "10 HITS"]
+	for dir: String in ["res://data", "res://data/realms", "res://data/voices"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".json"):
+				_names_in(JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(f))), words)
+	check(words.size() > 40, "found the names and moves (%d)" % words.size())
+	var typed := {}
+	for w: String in words:
+		for i in w.length():
+			if w[i] != " " and not drawn.has_char(w.unicode_at(i)):
+				typed[w[i]] = w
+	check(typed.is_empty(), "every letter of a name or a warning is drawn: %s" % [typed])
+	var wide := {}
+	for d in "0123456789":
+		wide[snappedf(small.get_string_size(d, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x, 0.1)] = d
+	check(wide.size() == 1, "numbers are equally wide %s" % [wide])
+	check(UIx.title("PAUSED").get_theme_font("font") == drawn and UIx.label("HP 100").get_theme_font("font") != drawn, "headings are drawn, small text isn't")
+	var over := UIx.letter(Label3D.new())
+	check(over.font == drawn, "and so are words in the world")
+	over.free()
+	# The name of the game: a picture, whole on a 960x540 screen and a wide phone, clear of the menu, at every text size.
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
+		for text: int in [1, 2, 3]:
+			s.values["text_size"] = text
+			var v := SubViewport.new()
+			v.size = size
+			root.add_child(v)
+			var t: Control = load("res://scenes/title.tscn").instantiate()
+			v.add_child(t)
+			for i in 3:
+				await process_frame
+			var logo: TextureRect = t.get_node_or_null("Logo/Name")
+			check(logo != null and logo.texture != null, "the title is drawn")
+			if logo != null:
+				var r := logo.get_global_rect()
+				check(Rect2(Vector2.ZERO, size).encloses(r) and r.size.y >= 200.0 and r.position.y > 150.0, "%s text %d: on screen, under his face %s" % [size, text, r])
+				for b: Button in t.find_children("*", "Button", true, false):
+					check(not b.get_global_rect().intersects(r), "%s text %d: clear of %s" % [size, text, b.text])
+			v.free()
+	s.values["text_size"] = 1
+	s.values["high_contrast"] = true
+	check(UIx.title("PAUSED").get_theme_font("font") != drawn, "HIGH CONTRAST keeps plain letters")
+	s.reset_for_tests()
+	# The icon Duff picked, on the phone and the web page.
+	var presets := ConfigFile.new()
+	presets.load("res://export_presets.cfg")
+	for k in ["main_192x192", "adaptive_foreground_432x432", "adaptive_background_432x432", "adaptive_monochrome_432x432"]:
+		var at := str(presets.get_value("preset.0.options", "launcher_icons/" + k, ""))
+		check(at.begins_with("res://assets/launcher/") and FileAccess.file_exists(at), "the phone's icon: %s" % k)
+	check(str(ProjectSettings.get_setting("application/config/icon")) == "res://assets/launcher/app_icon_192.png", "the web page's icon is the same chip")
+
+
+## Every boss's and voice's name, and every move he shouts, as they're printed.
+func _names_in(o: Variant, out: Array) -> void:
+	if o is Dictionary:
+		for k: String in o:
+			if k == "moves" and o[k] is Dictionary:
+				for m: String in o[k]:
+					out.append(str(o[k][m].get("label", m.replace("_", " ")) if o[k][m] is Dictionary else m.replace("_", " ")).to_upper())
+			elif k == "name" and o[k] is String:
+				out.append(str(o[k]).to_upper())
+			_names_in(o[k], out)
+	elif o is Array:
+		for x: Variant in o:
+			_names_in(x, out)
 
 
 func _circle_clear(r: Rect2, c: Vector2, radius: float) -> bool:

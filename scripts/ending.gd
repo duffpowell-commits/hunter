@@ -100,7 +100,10 @@ func _show() -> void:
 		text.text = str(ending.get("title", "THE END"))
 		sub.text = ""
 		text.add_theme_color_override("font_color", UI.ACCENT)
+		if not UI.contrast():
+			text.add_theme_font_override("font", UI.LETTERING)
 	else:
+		text.remove_theme_font_override("font")
 		text.text = str(cards()[i][0])
 		sub.text = str(cards()[i][1])
 		text.add_theme_color_override("font_color", UI.ink())
@@ -143,7 +146,7 @@ func start_credits() -> void:
 	roll.offset_right = 300
 	roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for line: Array in GameData.load_json("endings").get("credits", []):
-		var head := UI.label(str(line[0]), 26 if str(line[1]).is_empty() else 18, UI.ACCENT if str(line[1]).is_empty() else UI.DIM)
+		var head := UI.title(str(line[0]), 30, UI.ACCENT) if str(line[1]).is_empty() else UI.label(str(line[0]), 18, UI.DIM)
 		head.custom_minimum_size = Vector2(600, 0)
 		roll.add_child(head)
 		if not str(line[1]).is_empty():

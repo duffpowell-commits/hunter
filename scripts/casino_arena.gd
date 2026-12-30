@@ -111,7 +111,7 @@ func _spawn_realm_props() -> void:
 	_prop_label("VAULT", _vault.position + Vector3(0,0.9,0))
 
 func _prop_label(text: String, at: Vector3) -> void:
-	var label := Label3D.new()
+	var label := UI.letter(Label3D.new())
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.text = text
 	label.font_size = 44

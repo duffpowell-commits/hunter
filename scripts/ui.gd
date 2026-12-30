@@ -14,6 +14,7 @@ extends RefCounted
 ## display/window/stretch/scale = 1.3333 in project.godot makes the UI canvas 960x540, so these
 ## numbers hold.
 
+const LETTERING := preload("res://assets/fonts/owed_pen.ttf")
 const MIN_TOUCH := 72
 const GAP := 18
 const SHEET_MARGIN := 12          # a sheet never gets closer to the top and bottom than this
@@ -194,6 +195,21 @@ static func label(text: String, size: int = 22, color: Color = Color(0, 0, 0, 0)
 	return l
 
 
+## A heading in the game's own lettering. HIGH CONTRAST keeps the plain letters: they are the easier ones to read.
+static func title(text: String, size: int = 28, color: Color = Color(0, 0, 0, 0)) -> Label:
+	var l := label(text, size, color)
+	if not contrast():
+		l.add_theme_font_override("font", LETTERING)
+	return l
+
+
+## The same for words that stand in the world: a boss's warning, a station's name.
+static func letter(l: Label3D) -> Label3D:
+	if not contrast():
+		l.font = LETTERING
+	return l
+
+
 ## A row of equal columns for a sheet or a menu: the wide-screen way to fit more buttons without
 ## scrolling. Fill it like a VBox; items flow left to right, then down. Long button names wrap
 ## inside their column, so the biggest text size makes a taller row, not a sheet wider than the phone.
@@ -267,14 +283,14 @@ static func low_strip(c: Control, slot: Vector3) -> void:
 
 ## A sheet's heading with its close button beside it, so closing never scrolls out of reach and costs no
 ## row of its own. `sub` is an optional small line under the heading.
-static func heading(box: VBoxContainer, title: String, close_text: String = "CLOSE", sub: String = "", on_close: Callable = Callable()) -> Button:
+static func heading(box: VBoxContainer, words_: String, close_text: String = "CLOSE", sub: String = "", on_close: Callable = Callable()) -> Button:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", GAP)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.add_theme_constant_override("separation", 0)
-	words.add_child(label(title, 28, ACCENT))
+	words.add_child(title(words_, 28, ACCENT))
 	if not sub.is_empty():
 		words.add_child(label(sub, 16, DIM))
 	top.add_child(words)

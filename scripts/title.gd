@@ -73,10 +73,21 @@ func _build() -> void:
 	name_col.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	name_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(name_col)
-	var title := UI.label(Config.game_title().to_upper(), 46, UI.ACCENT)
-	title.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	title.add_theme_constant_override("outline_size", 12)
-	name_col.add_child(title)
+	# The name is a picture, drawn by tools/gen_lettering.py. HIGH CONTRAST has it in plain letters.
+	if UI.contrast():
+		var title := UI.label(Config.game_title().to_upper(), 46, UI.ACCENT)
+		title.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		title.add_theme_constant_override("outline_size", 12)
+		name_col.add_child(title)
+	else:
+		var logo := TextureRect.new()
+		logo.name = "Name"
+		logo.texture = load("res://assets/art/ui/title.png")
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.custom_minimum_size = Vector2(430, 212)      # up to his collar, never his face
+		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_col.add_child(logo)
 	name_col.add_child(UI.label("You owe the Devil. Collect for him.", 19, UI.INK))
 	var right := VBoxContainer.new()
 	right.name = "Menu"

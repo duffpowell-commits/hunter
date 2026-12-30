@@ -225,7 +225,7 @@ func _spawn_foe(label: String, at: Vector3, tint: Color, hp_value: float) -> voi
 	actor.can_vault = false
 	add_child(actor)
 	PaintedBody.dress(actor, label.to_lower())
-	var warning := Label3D.new()
+	var warning := UI.letter(Label3D.new())
 	warning.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	warning.text = "!"
 	warning.font_size = 110

@@ -17,7 +17,7 @@ config/display_title="The Devil You Owe"
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 run/max_fps=60
-config/icon="res://icon.svg"
+config/icon="res://assets/launcher/app_icon_192.png"
 
 [audio]
 
