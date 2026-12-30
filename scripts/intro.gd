@@ -81,6 +81,10 @@ func _show() -> void:
 	sub.text = CARDS[i][1]
 	dots.text = "%d / %d   TAP TO GO ON" % [i + 1, CARDS.size()]
 	text.add_theme_color_override("font_color", UI.ACCENT if i == CARDS.size() - 1 else UI.ink())
+	if i == CARDS.size() - 1 and not UI.contrast():       # the first name on the list, in the game's lettering
+		text.add_theme_font_override("font", UI.LETTERING)
+	else:
+		text.remove_theme_font_override("font")
 	get_node("/root/Subs").clear()
 
 

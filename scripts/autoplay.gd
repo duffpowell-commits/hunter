@@ -95,8 +95,10 @@ func _run() -> void:
 	# Verify the approved title and the wide canvas (Dec 22 2026; it was 720x1280).
 	var vp_w: int = ProjectSettings.get_setting("display/window/size/viewport_width")
 	var vp_h: int = ProjectSettings.get_setting("display/window/size/viewport_height")
-	_check(_has_label("THE DEVIL YOU OWE") and vp_w == 1280 and vp_h == 720,
-		"HUNTER PASS (title shows THE DEVIL YOU OWE, base canvas %dx%d)" % [vp_w, vp_h])
+	var name_pic := get_tree().root.find_child("Name", true, false) as TextureRect      # drawn letters since Dec 30 2026
+	_check(name_pic != null and name_pic.is_visible_in_tree() and name_pic.texture.resource_path.ends_with("/title.png")
+			and vp_w == 1280 and vp_h == 720,
+		"HUNTER PASS (title shows THE DEVIL YOU OWE in its own lettering, base canvas %dx%d)" % [vp_w, vp_h])
 	await _damaged_profile_check(title_scene)
 	await _first_frame_check()
 	await _click("NEW GAME")

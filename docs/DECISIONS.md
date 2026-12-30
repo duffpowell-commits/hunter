@@ -1,5 +1,20 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-30: the game's own lettering and its icon (Claude; Duff: "Mix 1 2 and 4", then "1 and the chip")
+
+**Looks only. No rule, timing, number or save changed.** Duff saw four styles, asked for three of them mixed, and picked
+the first of three mixes ("More pen"). The small text and where each goes are Claude's calls.
+
+1. *Titles, names and warnings are drawn for this game* by `tools/gen_lettering.py`: every letter is pen strokes in that
+   file, none is taken from a font. It writes `assets/fonts/owed_pen.ttf` (small letters print as capitals) and the
+   title picture. In code: `UI.title()` for a heading, `UI.letter()` for words in the world.
+2. *Everything small is Grenze* (SIL OFL 1.1, notice in `assets/fonts/GRENZE_LICENSE.txt`, named in both credits), cut to
+   the letters the game can show. Its numbers are swapped for its level, equally wide ones, so HP doesn't jump about.
+3. *HIGH CONTRAST keeps plain letters everywhere*, the title included: they're the easier ones to read.
+4. *Story cards stay in small text*, but for the first name on the list and the ending's own title.
+5. *The icon* is the red and gold casino chip from #41, art unchanged. It's the web page's icon too, which #41 left out.
+   #41 can close once this is in.
+
 ## 2026-12-24: Cain's four boss kills (Claude; Duff's note of Dec 23, relayed by Torque: "clean kills and brutal kills")
 
 Duff on the first film (Dec 24): "the brutal kill needs blood, gore etc but the animation is cool, he should have more
