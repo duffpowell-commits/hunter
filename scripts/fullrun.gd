@@ -18,6 +18,8 @@ extends Node
 const Realms = preload("res://scripts/realms.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const LairRules = preload("res://scripts/lair_rules.gd")
+const EndingRules = preload("res://scripts/ending_rules.gd")
+const FurfurRules = preload("res://scripts/furfur_rules.gd")
 
 const STEP := 1.0 / 60.0
 const PRESS_GAP := 0.4             # seconds between button presses, like a thumb
@@ -29,6 +31,7 @@ var until := "end"                 # stop once this boss's voice is owned and we
 var finisher := "CLEAN"
 var max_minutes := 60.0            # game time, not wall time
 var without := ""                  # a realm the bot may not enter: the control that must NOT pass --until end
+var ending := "the_devil_you_owe"  # what it picks at Price's desk; it does what that takes in Furfur's cage first
 var first := ""                    # a realm to take first when two are open (Quarry or Ballroom)
 var style := "fighter"             # "passive" = walks up and never fights back: the control that must die
 var reaction := 0.3                # seconds before the bot answers a wind-up (a person is not instant)
@@ -87,6 +90,8 @@ func _ready() -> void:
 			without = a.trim_prefix("--without=").to_lower()
 		elif a.begins_with("--first="):
 			first = a.trim_prefix("--first=").to_lower()
+		elif a.begins_with("--ending="):
+			ending = a.trim_prefix("--ending=").to_lower()
 		elif a.begins_with("--reaction="):
 			reaction = float(a.trim_prefix("--reaction="))
 		elif a.begins_with("--notice="):
@@ -168,6 +173,8 @@ func _process(_dt: float) -> void:
 				# title came back, and the run did what a run must (equipped a voice it earned).
 				if equips < 1:
 					_finish(false, "credits rolled but the bot never equipped anything")
+				elif not get_node("/root/Profile").data.endings.has(ending):
+					_finish(false, "credits rolled but the ending wasn't %s" % ending)
 				else:
 					_finish(true, "credits rolled")
 				return
@@ -300,6 +307,17 @@ func _answer_sheet(game: Node, sheet: Node, prof: Dictionary) -> void:
 			crafts += 1
 			return
 		names = ["CLOSE"]
+	elif str(sheet.name).begins_with("Station_cage"):
+		names = ["GIVE "] if _wants(prof) == "GIVE" else ["TALK"] if _wants(prof) == "TALK" else ["CLOSE"]
+	elif sheet.name == "Desk":
+		var e := EndingRules.by_id(ending, GameData.load_json("endings"))
+		if not _press_named(sheet, [str(e.pick.button)]):
+			_finish(false, "%s isn't on Price's desk" % ending)
+		return
+	elif sheet.name == "DeskSure":
+		_note("PICKED %s" % ending)
+		(sheet.find_child("Yes", true, false) as Button).pressed.emit()
+		return
 	elif str(sheet.name).begins_with("Station_map_room"):
 		var next := _next_realm(prof)
 		if next.is_empty():
@@ -337,7 +355,29 @@ func _next_realm(prof: Dictionary) -> String:
 		return "casino"
 	if until != "end" and prof.voices.has(until):
 		return ""
+	# Mercies cost money and he tells one secret a night. Not enough of either left before Price? Hunt the church again.
+	if int(prof.furfur_lore) < int(_needs().get("secrets", 0)) or _short_of_cash(prof):
+		return "pews"
 	return finale if int(prof.get("runs_finished", 0)) == 0 else ""
+
+
+## Does the wanted ending still take mercies there's no money for?
+func _short_of_cash(prof: Dictionary) -> bool:
+	return int(prof.cash) < (int(_needs().get("clauses", 0)) - int(prof.clauses_read)) * int(GameData.load_json("furfur").cage.mercy_cost)
+
+
+func _needs() -> Dictionary:
+	return EndingRules.by_id(ending, GameData.load_json("endings")).get("needs", {})
+
+
+## What the wanted ending still takes from Furfur that he'd give tonight: "GIVE" (a mercy, for a clause), "TALK" or "".
+func _wants(prof: Dictionary) -> String:
+	var cfg := GameData.load_json("furfur")
+	if int(prof.clauses_read) < int(_needs().get("clauses", 0)) and FurfurRules.mercy_block(prof, cfg).is_empty():
+		return "GIVE"
+	if int(prof.furfur_lore) < int(_needs().get("secrets", 0)) and FurfurRules.talk_block(prof, cfg).is_empty():
+		return "TALK"
+	return ""
 
 
 ## The newest voice that is earned, unlocked and not in the loadout ("" = nothing to equip).
@@ -390,6 +430,14 @@ func _lair(game: Node, arena: Node, prof: Dictionary) -> void:
 			return
 		_walk(arena, GameData.vec3(arena.cfg.layout.stations.voices))
 		return
+	if not _wants(prof).is_empty():
+		if arena.call("context_label") == "FURFUR'S CAGE":
+			arena.bot_stick = Vector2.ZERO
+			if _ready_to_press():
+				game._context_action()
+			return
+		_walk(arena, GameData.vec3(arena.cfg.layout.stations.cage))
+		return
 	# The workshop first, when the bag can make something (M9: the bot crafts along the way).
 	if _can_craft(prof):
 		if arena.call("context_label") == "WORKSHOP":
@@ -416,6 +464,22 @@ func _hunt(game: Node, arena: Node, _prof: Dictionary) -> void:
 	var label := str(arena.call("context_label"))
 	# Unfinished business here (the vault) comes before the portal home.
 	var goal: Variant = arena.call("objective_position") if arena.has_method("objective_position") else null
+	if arena.has_method("at_the_end") and arena.at_the_end():      # Price is down: his desk, whoever else is standing
+		if label != arena.DESK:
+			_walk(arena, goal)
+			return
+		arena.bot_stick = Vector2.ZERO
+		if _ready_to_press():
+			game._context_action()
+		return
+	var plate: Node3D = arena.get_node_or_null("CollectionPlate")
+	if plate != null and not plate.is_queued_for_deletion() and arena.get("portal_ready") == true and _short_of_cash(_prof):
+		if label != "COLLECT PLATE":
+			_walk(arena, plate.global_position)
+			return
+		if _ready_to_press():
+			game._context_action()
+		return
 	if label == "RETURN HOME" and goal != null:
 		label = ""
 	if label == "RETURN HOME" and goal == null and arena.get("_loot_nodes") != null \
@@ -423,12 +487,12 @@ func _hunt(game: Node, arena: Node, _prof: Dictionary) -> void:
 		label = ""                       # loot first
 	if label == "SHATTER" and float(arena.hp) < float(arena.max_hp) * 0.35:
 		label = ""                       # a mirror cuts you too: not when nearly dead
-	if label in ["FINISH", "EAT", "RETURN HOME", "AMBUSH", "TAKEDOWN", "FINISHER", "SILENT KILL", "ROB VAULT", "PICK UP", "SHATTER", "LOOPHOLE", "COLLECT"]:
+	if label in ["FINISH", "EAT", "RETURN HOME", "AMBUSH", "TAKEDOWN", "FINISHER", "SILENT KILL", "ROB VAULT", "PICK UP", "SHATTER", "LOOPHOLE"]:
 		if _ready_to_press():
-			if label in ["EAT", "ROB VAULT", "COLLECT"]:
+			if label in ["EAT", "ROB VAULT"]:
 				_note("%s in %s" % [label, game.where])
 			game._context_action()
-		if label in ["FINISH", "EAT", "RETURN HOME", "ROB VAULT", "COLLECT"]:
+		if label in ["FINISH", "EAT", "RETURN HOME", "ROB VAULT"]:
 			arena.bot_stick = Vector2.ZERO
 			return
 	# The fight is over: search what is left in the room before going home (a hold, like a thumb).

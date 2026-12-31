@@ -4124,7 +4124,7 @@ func test_data_realms_are_complete() -> void:
 		check(c.foes.size() >= 1 and c.hazards.size() >= 1, "%s: an enemy type and a hazard" % id)
 		if r.get("finale", false) == true:
 			# Price & Partners: three phases, no loot, no voice (you're there to collect).
-			check(c.boss.phase_hp.size() == 3 and c.loot.is_empty() and c.get("finale", false) == true, "%s: three phases, no loot, marked as the finale in both files" % id)
+			check(c.boss.phase_hp.size() == 3 and c.loot.is_empty() and c.has("finale"), "%s: three phases, no loot, marked as the finale in both files" % id)
 			continue
 		for item: Dictionary in c.loot:
 			check(c.field.loot_at.has(str(item.id)), "%s: loot '%s' has a place in the room" % [id, item.id])
@@ -4168,9 +4168,10 @@ func test_realms_build_and_run() -> void:
 		if r.get("finale", false) == true:
 			var reached := [false]
 			arena.finale_reached.connect(func(): reached[0] = true)
-			check(arena.context_label() == "COLLECT" and arena.status_text() == "COLLECT WHAT YOU ARE OWED", "%s: the fallen boss offers COLLECT, not FINISH or EAT" % r.id)
+			arena.hero.global_position = arena.objective_position()
+			check(arena.context_label() == arena.DESK, "%s: the fallen boss leaves his desk, not FINISH or EAT" % r.id)
 			arena.context_action()
-			check(reached[0] and not prof.data.voices.has("price") and not arena.portal_ready, "%s: COLLECT ends the run; Price is never a voice" % r.id)
+			check(reached[0] and not prof.data.voices.has("price") and not arena.portal_ready, "%s: the desk ends the run; Price is never a voice" % r.id)
 		else:
 			arena.choose_finisher("CLEAN")
 			arena.context_action()
@@ -4405,13 +4406,8 @@ func test_objection_voids_specials_and_a_loophole_answers() -> void:
 	_restore_profile(prof)
 
 
-func test_ending_bands_and_record() -> void:
+func test_endings_and_record() -> void:
 	var data := GameData.load_json("endings")
-	var want := {0: "paid_in_full", 33: "paid_in_full", 34: "new_partner", 66: "new_partner", 67: "the_devil_you_owe", 100: "the_devil_you_owe"}
-	for c in want:
-		check(str(EndingRules.pick(c, data).id) == want[c], "corruption %d -> %s" % [c, want[c]])
-	for c in range(0, 101):
-		check(not EndingRules.pick(c, data).is_empty(), "every corruption value has an ending (%d)" % c) if c % 10 == 0 else null
 	for e: Dictionary in data.endings:
 		check(e.cards.size() >= 1 and not str(e.title).is_empty(), "%s has a title and cards" % e.id)
 		for card: Array in e.cards:
@@ -4431,8 +4427,104 @@ func test_ending_bands_and_record() -> void:
 	check(old.has("runs_finished") and old.has("endings"), "an older profile gains the new keys")
 
 
+## Dec 31 2026: the player's choices open the endings, never corruption. Every mix of clauses, secrets and Furfur
+## being there or not leaves something on the desk, and each ending can be reached.
+func test_choices_open_the_endings() -> void:
+	var data := GameData.load_json("endings")
+	var fur := GameData.load_json("furfur")
+	var p := LairRules.blank()
+	var ids := func() -> Array: return EndingRules.desk(p, data, fur).filter(func(r): return r[1] == "").map(func(r): return r[0].id)
+	var seen := {}
+	for stage: String in ["none", "invading", "caged", "released"]:
+		for c in 5:
+			for l in 7:
+				for corruption: int in [0, 50, 100]:
+					p.furfur = stage
+					p.clauses_read = c
+					p.furfur_lore = l
+					p.corruption = corruption
+					var open: Array = ids.call()
+					var want := ["the_devil_you_owe"]
+					if c >= 2: want.append("new_partner")
+					if c >= 3: want.append("paid_in_full")
+					if c >= 4 and l >= 6 and stage == "caged": want.append("killing_the_unkillable")
+					if open != want:
+						check(false, "%s, %d clauses, %d secrets, corruption %d: %s on the desk, not %s" % [stage, c, l, corruption, open, want])
+					for id in open: seen[id] = true
+	check(seen.size() == 4 and data.endings.size() == 4, "all four can be reached")
+	# What the desk says about the ones still closed. Not a word about the hidden one.
+	p = LairRules.blank()
+	p.clauses_read = 2
+	var rows: Array = EndingRules.desk(p, data, fur)
+	check(rows.size() == 3 and rows[2][1] == "FURFUR NEVER READ YOU CLAUSE 9(c)", "a closed one names its clause: %s" % rows[2][1])
+	check(rows.all(func(r): return r[0].id != "killing_the_unkillable"), "the hidden one isn't mentioned")
+	check(EndingRules.clause(EndingRules.by_id("paid_in_full", data), fur).begins_with("9(c)"), "tearing it up quotes the clause that voids it")
+	# The hidden one costs Furfur, for good.
+	p.furfur = "caged"
+	p.clauses_read = 4
+	p.furfur_lore = 6
+	p.cash = 100
+	p.failures_unvented = 1
+	p.vent_unlocks = 1
+	EndingRules.record(p, "killing_the_unkillable")
+	const FR = preload("res://scripts/furfur_rules.gd")
+	check(not FR.caged(p) and FR.vent(p, fur).is_empty() and FR.talk(p, fur) == "" and FR.mercy(p, fur) == "", "with Furfur gone: no VENT, no TALK, no mercies")
+	check(FR.light_extras(p, fur).size() == 1, "what he already taught Cain stays in his hands")
+	p.hunts = 9
+	check(not FR.arrive(p, true, fur) and p.furfur == "released", "he never comes back, not after a lost hunt either")
+	check(ids.call() == ["the_devil_you_owe", "new_partner", "paid_in_full"], "the next run still has the other three")
+
+
+## The desk itself: walk there, see what's open, change your mind for free, pick, and the run is over.
+func test_price_desk_ends_the_run() -> void:
+	var prof := _fresh_profile("test_prof_desk")
+	prof.data.clauses_read = 2
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_desk.json"
+	# A save from the last build: Price is down and COLLECT was all there was.
+	save.write({"where": "price", "realm": {"phase": 3, "boss_hp": 0.0, "boss_defeated": true, "engaged": true, "hero_at": [3.0, 0.0, 4.0]}})
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	await process_frame
+	var ar: Node = g.arena
+	check(ar.at_the_end() and ar.has_node("DeskRing") and ar.context_label() == "" and ar.status_text().contains("DESK"),
+		"an older save with Price down opens in his office, with the desk lit: %s" % ar.status_text())
+	ar.hero.global_position = ar.objective_position()
+	check(ar.context_label() == ar.DESK, "standing at the desk offers it")
+	ar.context_action()
+	var desk := g.get_node_or_null("Desk")
+	check(desk != null, "it opens the last pick")
+	if desk == null:
+		return
+	check(not desk.find_child("Pick_the_devil_you_owe", true, false).disabled and not desk.find_child("Pick_new_partner", true, false).disabled
+		and desk.find_child("Pick_paid_in_full", true, false).disabled and desk.find_child("Pick_killing_the_unkillable", true, false) == null,
+		"two clauses: two endings to pick, one closed, nothing about the fourth")
+	desk.find_child("Pick_new_partner", true, false).pressed.emit()
+	g.get_node("DeskSure").find_child("Back", true, false).pressed.emit()
+	await process_frame
+	check(save.exists() and int(prof.data.runs_finished) == 0 and g.get_node_or_null("DeskSure") == null, "BACK costs nothing")
+	desk.find_child("Close", true, false).pressed.emit()
+	await process_frame
+	check(g.get_node_or_null("Desk") == null and ar.context_label() == ar.DESK, "CLOSE leaves the desk waiting")
+	g.end_run("new_partner")
+	g.end_run("paid_in_full")
+	check(prof.data.endings == ["new_partner"] and int(prof.data.runs_finished) == 1 and not save.exists() and EndingRules.pending == "new_partner",
+		"one pick counts, once: %s" % [prof.data.endings])
+	while root.get_node("Loader").busy():
+		await process_frame
+	if current_scene != null and current_scene.name == "Ending":
+		current_scene.queue_free()
+	EndingRules.pending = ""
+	g.queue_free()
+	await process_frame
+	save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
 func test_ending_scene_reaches_credits_and_title() -> void:
-	for id in ["paid_in_full", "the_devil_you_owe"]:
+	for id in GameData.load_json("endings").endings.map(func(e): return e.id):
 		EndingRules.pending = id
 		var scene: Control = (load("res://scenes/ending.tscn") as PackedScene).instantiate()
 		var vp := SubViewport.new()

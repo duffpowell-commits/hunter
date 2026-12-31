@@ -1,8 +1,7 @@
 extends Control
 ## The ending: the title of the ending you earned, its cards (tap to go on), then the credits
 ## roll, then the title screen (M8, Dec 16 2026). Built like the intro (scripts/intro.gd).
-## Which ending: EndingRules.pending, set by game.gd when you COLLECT at Price & Partners; opened
-## any other way it falls back to the profile's corruption band.
+## Which ending: EndingRules.pending, set by game.gd when you pick at Price's desk.
 ## Android back and SKIP jump to the credits, then to the title: never a dead end.
 
 const UI = preload("res://scripts/ui.gd")
@@ -31,7 +30,7 @@ func _ready() -> void:
 	ending = EndingRules.by_id(EndingRules.pending, data)
 	if ending.is_empty():
 		var prof := get_node_or_null("/root/Profile")
-		ending = EndingRules.pick(int(prof.data.corruption) if prof != null else 0, data)
+		ending = EndingRules.fallback(prof.data if prof != null else {}, data)
 	var bg := ColorRect.new()
 	bg.color = UI.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
