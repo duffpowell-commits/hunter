@@ -2535,16 +2535,131 @@ func test_pews_training_leftovers_gone() -> void:
 	await process_frame
 
 
-## M2 review: COLLECT PLATE and RETURN HOME were wider than the context button.
+## M2 review: COLLECT PLATE and RETURN HOME were wider than the context button. It's round since Dec 31 2026: every word
+## it ever says fits inside the circle at a size a phone can read, and none of them makes the button bigger.
 func test_context_labels_fit() -> void:
 	var g: Node = load("res://scenes/game.tscn").instantiate()
 	root.add_child(g)
 	await process_frame
-	for text in ["COLLECT PLATE", "RETURN HOME", "SCAVENGE", "AMBUSH", "TROPHY WALL", "WORKSHOP", "COLD ROOM", "MAP ROOM", "SET TRAP"]:
-		g.pick_btn.text = text
-		check(g.pick_btn.get_combined_minimum_size().x <= g.CONTEXT_W, "%s fits the context button" % text)
+	for text in ["COLLECT PLATE", "COLLECT", "RETURN HOME", "HOLD: SCAVENGE", "SEARCHING ●●●○○", "AMBUSH", "SILENT KILL", "TAKEDOWN", "FINISHER",
+			"FINISH", "EAT", "PICK UP", "SHATTER", "LOOPHOLE", "ROB VAULT", "SPIN SLOT", "TROPHY WALL", "WORKSHOP", "COLD ROOM", "VOICES", "FURFUR'S CAGE", "MAP ROOM", "SET TRAP"]:
+		_words_fit(g.pick_btn, text)
+	for text in ["COUNTER", "COUNTER\n> ! <"]:
+		_words_fit(g.counter_btn, text)
+	_words_fit(g.dodge_btn, "DODGE")
+	for text in ["SNEAK", "SNEAK: ON"]:
+		_words_fit(g.sneak_btn, text)
+	for text in ["SIGHT", "SIGHT: ON"]:
+		_words_fit(g.sight_btn, text)
 	g.queue_free()
 	await process_frame
+
+
+func _words_fit(b: Button, text: String) -> void:
+	b.say(text)
+	var ls: PackedStringArray = b.lines()
+	var n: int = b.letters(ls)
+	check(b._fits(ls, n) and n >= 20, "%s fits its round button at %d (%s)" % [text.replace("\n", " "), n, " / ".join(ls)])
+	check(b.get_combined_minimum_size().x <= b.radius * 2.0, "%s doesn't push its button wider" % text)
+
+
+## Duff, Dec 31 2026: "Buttons need spacing ... think of wrr and how its buttons work without losing the analog strike
+## feature that I like". COUNTER stood 12 units off the STRIKE ring and 18 over DODGE. Now everything a thumb presses
+## has GAP_ROUND of bare glass round it and is whole on the screen: both hands, the narrowest and the widest phone, a
+## tablet. STRIKE stands where it stood, as big as it was.
+func test_the_thumbs_buttons_have_room() -> void:
+	const Screens = preload("res://tests/wide_screens.gd")
+	check(SwipePad.HOME == Vector2(118, 146) and SwipePad.RING == 70.0, "STRIKE is where it was and as big")
+	var pad_ := SwipePad.new()
+	check([pad_.hold_time, pad_.double_tap, pad_.swipe_min] == [0.3, 0.25, 60.0], "and listens for the same tap, hold and swipe")
+	pad_.free()
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_room.json"
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540), Vector2i(1200, 540), Vector2i(960, 720)]:
+		for n in 2 * s.TEXT_SCALES.size():
+			var left: bool = n % 2 == 1
+			s.values["left_handed"] = left
+			s.values["text_size"] = n / 2
+			var v := SubViewport.new()
+			v.size = size
+			root.add_child(v)
+			var g := Screens.crowded(v)
+			await process_frame
+			await process_frame
+			var where := "%dx%d, text %d%s" % [size.x, size.y, n / 2, ", left-handed" if left else ""]
+			var round_: Array = [["STRIKE", g.pad.global_position + g.pad.home(), SwipePad.RING], ["MOVE", g.stick.global_position + g.stick.home(), 60.0]]
+			for b: Button in [g.pick_btn, g.counter_btn, g.dodge_btn, g.sneak_btn, g.sight_btn]:
+				round_.append([b.name, b.get_global_rect().get_center(), b.radius])
+			for i in round_.size():
+				var a: Array = round_[i]
+				check(Rect2(Vector2.ZERO, size).grow(-g.GAP_ROUND + 1.0).encloses(Rect2(a[1], Vector2.ZERO).grow(a[2])), "%s: %s is whole, off the edge of the phone" % [where, a[0]])
+				for j in i:
+					var b: Array = round_[j]
+					var gap: float = a[1].distance_to(b[1]) - a[2] - b[2]
+					check(gap >= g.GAP_ROUND, "%s: room between %s and %s (%.0f)" % [where, a[0], b[0], gap])
+				for plate: Button in [g.pause_btn, g.heal_btn]:
+					check(_circle_clear(plate.get_global_rect(), a[1], a[2] + g.GAP_ROUND), "%s: and between %s and %s" % [where, a[0], plate.text])
+				for l: Label in [g.hud, g.profile_label, g.combo_label, g.weapon_label]:
+					check(_circle_clear(g._ink(l).grow(-4.0), a[1], a[2]), "%s: no words under %s (%s)" % [where, a[0], l.text])
+			v.free()
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+
+
+## The round buttons answer like WRR's: a finger just outside still counts, the bare glass between them is still STRIKE's,
+## COUNTER and DODGE act the moment the finger lands, and they do it while the other thumb holds the stick.
+func test_round_buttons_answer_a_thumb() -> void:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_round.json"
+	save.clear()
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	await process_frame
+	g.set_process(false)
+	g.counter_btn.visible = true
+	g.dodge_btn.visible = true
+	await process_frame
+	var click := func(at: Vector2, down: bool) -> void:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = g.get_global_transform_with_canvas() * at
+		e.global_position = e.position
+		root.push_input(e, true)
+	var heard := []
+	g.pad.gesture.connect(func(k: String, _v: Vector2): heard.append(k))
+	var d: Button = g.dodge_btn
+	var mid: Vector2 = d.get_global_rect().get_center()
+	check(d._has_point(d.size / 2.0 + Vector2(-d.radius - 6.0, 0)) and not d._has_point(d.size / 2.0 + Vector2(-d.radius - 12.0, 0)), "6 outside the circle counts, 12 doesn't")
+	check(not d._has_point(Vector2(2, 2)), "and the corners of its square aren't the button")
+	var finger := InputEventScreenTouch.new()
+	finger.index = 3
+	finger.position = g.stick.get_global_transform_with_canvas() * g.stick.home()
+	finger.pressed = true
+	root.push_input(finger, true)
+	check(g.stick.held(), "the other thumb is on the stick")
+	click.call(mid, true)
+	check(g.arena.dodges == 1 and d.is_down(), "DODGE rolls when the finger lands, stick held or not (%d)" % g.arena.dodges)
+	click.call(mid, false)
+	check(g.arena.dodges == 1 and d.is_down(), "once, and a quick tap is still seen going down")
+	var tried: int = g.arena.counters_tried
+	click.call(g.counter_btn.get_global_rect().get_center(), true)
+	check(g.arena.counters_tried == tried + 1, "COUNTER too")
+	click.call(g.counter_btn.get_global_rect().get_center(), false)
+	check(heard.is_empty(), "and STRIKE heard none of it")
+	var bare: Vector2 = g.counter_btn.global_position + Vector2(3, 3)      # the corner of its square, outside the circle
+	click.call(bare, true)
+	click.call(bare, false)
+	check(heard == ["light"], "a tap on the glass between them is a strike %s" % [heard])
+	finger.pressed = false
+	root.push_input(finger, true)
+	g.queue_free()
+	await process_frame
+	save.clear()
+	save.path = "user://run.json"
 
 
 ## M2 review: minions walked straight into pews. Blocked straight ahead -> they turn round it.
@@ -4995,7 +5110,7 @@ func test_each_thumb_has_a_corner() -> void:
 	save.path = "user://test_thumbs.json"
 	var subs: Node = root.get_node("Subs")
 	for size: Vector2i in [Vector2i(960, 540), Vector2i(1200, 540)]:
-		for text: int in [1, 3]:
+		for text: int in [1, 2, 3]:
 			for left: bool in [false, true]:
 				s.values["text_size"] = text
 				s.values["left_handed"] = left
@@ -5059,7 +5174,7 @@ func test_prompts_keep_off_the_buttons() -> void:
 				var g := Screens.crowded(v)
 				g.tutor.set_process(false)
 				UI.set_fitted(g.pick_btn, "TAKEDOWN")
-				g.weapon_label.add_theme_font_size_override("font_size", UI.fit_size(g.weapon_label.text, UI.font_size(20), Vector2(g.CONTEXT_W, 60)))
+				g._fit_weapon()
 				for c in g.get_children():
 					if c is Coach:
 						c.free()

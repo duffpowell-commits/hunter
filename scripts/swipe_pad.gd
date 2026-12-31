@@ -107,14 +107,9 @@ func _draw() -> void:
 	var half := RING * 128.0 / 117.0
 	draw_texture_rect(UI.THUMBS.ring, Rect2(c - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, Color(1, 0.92, 0.8, 0.7))
 	draw_texture_rect(UI.THUMBS.fist, Rect2(c + Vector2(-37, -50), Vector2(74, 74)), false, Color(1, 1, 1, 0.85))
-	# Text size and high contrast apply here too (UI.font_size / UI.contrast).
-	var font := ThemeDB.fallback_font
-	var hc := UI.contrast()
 	# Nov 26 free-flow pass: the pad is STRIKE; COUNTER and DODGE are their own buttons.
-	draw_string(font, c + Vector2(-90, 40), "STRIKE", HORIZONTAL_ALIGNMENT_CENTER, 180, UI.font_size(20), Color(1, 1, 1, 1.0 if hc else 0.7))
-	var how := "TAP  ·  HOLD  ·  SWIPE"
-	var room := 2 * RING + 24                # clear of DODGE beside it
-	draw_string(font, c + Vector2(-room / 2, 102), how, HORIZONTAL_ALIGNMENT_CENTER, room, UI.fit_size(how, UI.font_size(15), Vector2(room, 60)), Color(1, 1, 1, 0.9 if hc else 0.45))
+	UI.write(self, c + Vector2(0, 40), "STRIKE", 23, 2 * RING - 28)
+	UI.write(self, c + Vector2(0, 103), "TAP · HOLD · SWIPE", 17, 2 * RING + 24)       # clear of DODGE beside it
 	if _finger != -1:
 		var held := (Time.get_ticks_msec() - _t0) / 1000.0
 		draw_arc(_start, 50, -PI / 2, -PI / 2 + TAU * clampf(held / hold_time, 0.0, 1.0), 40, Color(1, 1, 1, 0.5), 6.0)

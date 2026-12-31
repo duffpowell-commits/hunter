@@ -59,7 +59,7 @@ static func _trophies(game: Control, sh: VBoxContainer) -> void:
 		var text := "%s\n%s" % [row, "EMPTY" if id.is_empty() else str(tro.trophies.get(id, {}).get("name", id))]
 		var b := UI.button(text, func(): _pick_trophy(game, sh, i), 96)
 		b.name = "Slot%d" % i
-		b.add_theme_font_size_override("font_size", UI.font_size(16))
+		b.add_theme_font_size_override("font_size", UI.font_size(18))
 		if not id.is_empty():
 			UI.with_picture(b, "items", "trophy_" + id, 60)
 		grid.add_child(b)
@@ -124,7 +124,7 @@ static func _workshop(game: Control, sh: VBoxContainer) -> void:
 				_changed(game, sh, "workshop"))
 		b.name = "Craft_" + str(r.id)
 		b.disabled = not block.is_empty()
-		b.add_theme_font_size_override("font_size", UI.font_size(18))
+		b.add_theme_font_size_override("font_size", UI.font_size(20))
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cell.add_child(b)
 		list.add_child(cell)
@@ -167,14 +167,12 @@ static func _cold_room(game: Control, sh: VBoxContainer) -> void:
 		cell.custom_minimum_size = Vector2(104, UI.MIN_TOUCH)
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS     # a drag that starts on a slot still scrolls
-		cell.add_theme_font_size_override("font_size", UI.font_size(13))
 		cell.clip_text = true
 		if i < cells.size():
 			var id := str(cells[i].id)
 			var full: String = items.get(id, {}).get("name", preload("res://scripts/realms.gd").loot_name(id))
 			cell.text = short_name(full)
-			if Array(cell.text.split("\n")).any(func(w): return w.length() > 9):
-				cell.add_theme_font_size_override("font_size", UI.font_size(11))
+			cell.add_theme_font_size_override("font_size", UI.fit_size(cell.text, UI.font_size(16), Vector2(64, 52), UI.drawn))      # beside its picture, never cut off
 			var count := UI.label("x%d" % int(cells[i].count), 13, UI.ACCENT)      # on the picture's corner, never cut off
 			count.name = "Count"
 			count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -219,7 +217,7 @@ static func _voices(game: Control, sh: VBoxContainer) -> void:
 		var b := UI.button(text, func(): _pick_voice(game, sh, slot), 88)
 		b.name = "VoiceSlot%d" % slot
 		UI.with_picture(b, "faces", id, 60)
-		b.add_theme_font_size_override("font_size", UI.font_size(17))
+		b.add_theme_font_size_override("font_size", UI.font_size(20))
 		if not id.is_empty() and LairRules.voice_locked(p, id):
 			b.modulate = Color(0.7,0.7,0.7)
 		pair.add_child(b)
@@ -280,7 +278,7 @@ static func _map(game: Control, sh: VBoxContainer) -> void:
 		b.name = "Realm_" + str(r.id)
 		UI.with_picture(b, "faces", str(r.get("boss_short", "")).to_lower(), 56)
 		b.disabled = not open_ or pending
-		b.add_theme_font_size_override("font_size", UI.font_size(17))
+		b.add_theme_font_size_override("font_size", UI.font_size(20))
 		grid.add_child(b)
 
 
@@ -337,7 +335,7 @@ static func _cage(game: Control, sh: VBoxContainer) -> void:
 		game.call("checkpoint"), 80)
 	vent.name = "Vent"
 	vent.disabled = not block.is_empty()
-	vent.add_theme_font_size_override("font_size", UI.font_size(17))
+	vent.add_theme_font_size_override("font_size", UI.font_size(20))
 	grid.add_child(vent)
 	var c := UI.button("READ YOUR CONTRACT", func(): contract(game), 80)
 	c.name = "Contract"
