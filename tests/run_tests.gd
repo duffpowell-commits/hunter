@@ -615,6 +615,12 @@ func _hurry(on: bool) -> void:
 	Engine.max_fps = 0 if on else ProjectSettings.get_setting("application/run/max_fps", 0)
 
 
+## Layout tests await a frame so containers settle; nothing in them is timed, so don't wait out the 60 fps cap (CI gives
+## every test together two minutes). Say _uncap(false) before the test ends.
+func _uncap(on: bool) -> void:
+	Engine.max_fps = 0 if on else ProjectSettings.get_setting("application/run/max_fps", 0)
+
+
 ## A real press and release at a canvas point, through the viewport's own input.
 func _tap(at: Vector2) -> void:
 	for down in [true, false]:
@@ -5080,6 +5086,7 @@ func _check_fits(v: SubViewport, where: String) -> void:
 ## other, nothing of the pad's within reach of the stick's thumb, and captions, voice lines and explainers
 ## between the two. Both hands, narrowest and widest phone, normal and biggest text.
 func test_each_thumb_has_a_corner() -> void:
+	_uncap(true)
 	const Screens = preload("res://tests/wide_screens.gd")
 	const Voice = preload("res://scripts/voice_box.gd")
 	var s: Node = root.get_node("Settings")
@@ -5127,12 +5134,14 @@ func test_each_thumb_has_a_corner() -> void:
 	save.path = "user://run.json"
 	s.reset_for_tests()
 	subs._middle()
+	_uncap(false)
 
 
 ## Vig's play of build 142, still upright: TAP SNEAK TO CROUCH ran through the fight's buttons. On the wide
 ## screen every prompt keeps off every button, both thumbs' rings, HP and the combo: each hand, every text
 ## size, 16:9 to 20:9 and a 4:3 tablet.
 func test_prompts_keep_off_the_buttons() -> void:
+	_uncap(true)
 	const Screens = preload("res://tests/wide_screens.gd")
 	const Coach = preload("res://scripts/coach.gd")
 	const Hunt = preload("res://scripts/first_hunt.gd")
@@ -5180,12 +5189,14 @@ func test_prompts_keep_off_the_buttons() -> void:
 	save.clear()
 	save.path = "user://run.json"
 	s.reset_for_tests()
+	_uncap(false)
 
 
 ## Vig's review of build 133: with a keyboard or a pad the controls list came up over SNEAK and SIGHT. It
 ## keeps off every button, the ring, a voice line and the captions; both hands, normal and biggest text,
 ## narrowest and widest phone; and a finger on the glass puts it away.
 func test_controls_list_keeps_off_everything() -> void:
+	_uncap(true)
 	const Screens = preload("res://tests/wide_screens.gd")
 	var s: Node = root.get_node("Settings")
 	var save: Node = root.get_node("Save")
@@ -5230,6 +5241,7 @@ func test_controls_list_keeps_off_everything() -> void:
 	save.path = "user://run.json"
 	s.reset_for_tests()
 	subs._middle()
+	_uncap(false)
 
 
 ## Vig's play of build 133: TAP SNEAK TO CROUCH stayed up through both of Vesper's phases and after his
@@ -5964,6 +5976,7 @@ func _ink(l: Label) -> Rect2:
 ## Duff's lettering (Dec 30 2026): titles, names and warnings are drawn letters, never half drawn and half typed;
 ## everything small is in Grenze, whose numbers stand level and equally wide, so HP doesn't jump about.
 func test_the_lettering() -> void:
+	_uncap(true)
 	const UIx = preload("res://scripts/ui.gd")
 	var s: Node = root.get_node("Settings")
 	s.reset_for_tests()
@@ -6045,6 +6058,7 @@ func test_the_lettering() -> void:
 		var at := str(presets.get_value("preset.0.options", "launcher_icons/" + k, ""))
 		check(at.begins_with("res://assets/launcher/") and FileAccess.file_exists(at), "the phone's icon: %s" % k)
 	check(str(ProjectSettings.get_setting("application/config/icon")) == "res://assets/launcher/app_icon_192.png", "the web page's icon is the same chip")
+	_uncap(false)
 
 
 ## Codex's review of 4ed5a6d1: HIGH CONTRAST left small text in Grenze, and words already standing in the world kept
@@ -6115,6 +6129,7 @@ func _story_words(t: Control) -> Array[Rect2]:
 ## animation standard), nobody floats, sinks or walks through the desk, the lines stay in the bottom quarter and off every face,
 ## and each ending leaves its own mark.
 func test_ending_scenes() -> void:
+	_uncap(true)
 	const Marks = preload("res://scripts/ending_marks.gd")
 	var s: Node = root.get_node("Settings")
 	s.reset_for_tests()
@@ -6177,10 +6192,12 @@ func test_ending_scenes() -> void:
 	check(covered.is_empty(), "no words over a face: %s" % [covered])
 	check(marks == {"the_devil_you_owe": marks.the_devil_you_owe, "new_partner": marks.new_partner, "paid_in_full": marks.paid_in_full, "killing_the_unkillable": marks.killing_the_unkillable}
 		and marks.values().all(func(m): return m.all(func(x): return x == m[0])) and marks.values().map(func(m): return m[0]) == ["cracks", "shadow", "scars", "chain"], "four endings, four marks: %s" % [marks])
+	_uncap(false)
 
 
 ## The hidden one ends in the dark, by itself: no tap, no words, then the names.
 func test_the_last_ending_cuts_to_black() -> void:
+	_uncap(true)
 	EndingRules.pending = "killing_the_unkillable"
 	var t: Control = load("res://scenes/ending.tscn").instantiate()
 	root.add_child(t)
@@ -6199,12 +6216,14 @@ func test_the_last_ending_cuts_to_black() -> void:
 	t.queue_free()
 	await process_frame
 	EndingRules.pending = ""
+	_uncap(false)
 
 
 ## Vig's play of build 210: FIRST NAME ON THE LIST ran over Brother Vesper's face. No line of the introduction
 ## covers a face in the picture behind it, on a 16:9 screen or a wide phone, at any text size. (The endings: test_ending_scenes.)
 ## tools/render_cards.gd writes down where the faces are.
 func test_no_story_line_covers_a_face() -> void:
+	_uncap(true)
 	var s: Node = root.get_node("Settings")
 	s.reset_for_tests()
 	s.set_value("high_contrast", false)
@@ -6241,6 +6260,7 @@ func test_no_story_line_covers_a_face() -> void:
 	root.get_node("Subs").clear()
 	s.reset_for_tests()
 	check(covered.is_empty(), "no words over a face: %s" % [covered])
+	_uncap(false)
 
 
 ## Every boss's and voice's name, and every move he shouts, as they're printed.
@@ -6682,6 +6702,7 @@ func test_hero_starts_on_his_feet() -> void:
 ## the fist is on his body as drawn. (0.85 to 1.11 m off without the low strikes. 0.35 from the middle of him is his
 ## front, more on a bigger man.)
 func test_a_punch_after_the_hook_finds_him() -> void:
+	_hurry(true)
 	for size: float in [0.85, 1.0, 1.28]:
 		var a := Arena.new()
 		root.add_child(a)
@@ -6723,11 +6744,13 @@ func test_a_punch_after_the_hook_finds_him() -> void:
 		check(thrown >= 2, "size %.2f: some of them met him off his feet (%d)" % [size, thrown])
 		a.queue_free()
 		await process_frame
+	_hurry(false)
 
 
 ## The hook at a man on his feet lands on him too, from close in as much as at arm's length. The clip alone swung the
 ## fist 25 cm wide of Rook's painted side when the damage counted (Codex and Vig on #58, measured Dec 29 2026).
 func test_the_hook_lands_on_a_man_on_his_feet() -> void:
+	_hurry(true)
 	for row: Array in [[1.28, Vector3(-0.5, 0, -0.4)], [1.28, Vector3(0.4, 0, -0.5)], [1.0, Vector3(0, 0, -0.65)], [1.0, Vector3(0, 0, -1.2)]]:
 		var a := Arena.new()
 		root.add_child(a)
@@ -6762,6 +6785,7 @@ func test_the_hook_lands_on_a_man_on_his_feet() -> void:
 		check(near < 0.2 * float(row[0]), "size %.2f at %s: the fist is on him (%.2f m from the middle of him)" % [row[0], row[1], near])
 		a.queue_free()
 		await process_frame
+	_hurry(false)
 
 
 ## Vig's play of 604303d: the STUDY line named Vesper in Rook's quarry, a tip lay on the House Tax timer in the
