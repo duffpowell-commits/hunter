@@ -47,15 +47,18 @@ static func open(parent: Node) -> VBoxContainer:
 
 const FOX_CREDIT := "Vig the fox, model: PixelMannen (CC0). Rig and animation: tomkranis (CC-BY 4.0). glTF: AsoboStudio and scurest (CC-BY 4.0)."
 
+const FONT_CREDIT := "Small text: Grenze by Omnibus-Type (SIL Open Font License 1.1). Titles drawn for this game."
+
 
 static func _open_credits(parent: Node) -> void:
 	var box := UI.sheet(parent, 760)
-	box.add_child(UI.label("CREDITS", 28, UI.ACCENT))
+	box.add_child(UI.title("CREDITS", 28, UI.ACCENT))
 	box.add_child(UI.label("Published by " + StudioSplash.PUBLISHER))
 	# CC-BY 4.0 needs credit wherever the fox ships (assets/pets/SOURCES.md; Nov 26).
 	var fox := UI.label(FOX_CREDIT)
 	fox.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(fox)
+	box.add_child(UI.label(FONT_CREDIT))   # its licence ships beside it: assets/fonts/GRENZE_LICENSE.txt
 	box.add_child(UI.button("DONE", func(): UI.close_sheet(box)))
 
 
@@ -113,7 +116,7 @@ static func _slider(col: Control, s: Node, title: String, key: String, lo: float
 static func open_controls(parent: Node) -> VBoxContainer:
 	var c: Node = parent.get_node("/root/Controls")
 	var box := UI.sheet(parent, 840)
-	box.add_child(UI.label("CONTROLS", 28, UI.ACCENT))
+	box.add_child(UI.title("CONTROLS", 28, UI.ACCENT))
 	var hint := UI.label("Tap an action, then press a key or pad button", 18, UI.DIM)
 	box.add_child(hint)
 	var grid := UI.columns()

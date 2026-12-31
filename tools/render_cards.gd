@@ -7,19 +7,22 @@ extends SceneTree
 
 const CARDS := {
 	"1": ["nursery", {}, Vector3(3.2, 1.9, -0.6), Vector3(5.7, 0.35, -2.9), 34.0],
-	"2": ["price", {"boss": [0.0, -6.2, 0.10]}, Vector3(-1.15, 1.45, -3.2), Vector3(0.35, 1.25, -6.6), 34.0],
+	"2": ["price", {"boss": [0.0, -6.2, 0.10]}, Vector3(-1.2, 1.35, -2.75), Vector3(0.35, 0.66, -6.6), 36.0],
 	"3": ["casino", {"hero": [0.9, 0.6, 2.6], "fox": [1.75, 0.9]}, Vector3(-0.9, 1.5, 3.4), Vector3(0.5, 1.15, -1.0), 38.0],
-	"4": ["pews", {"boss": [0.0, -7.4, 0.0]}, Vector3(0.9, 1.1, -0.9), Vector3(-0.2, 1.35, -8.0), 36.0],
+	"4": ["pews", {"boss": [0.0, -7.4, 0.0]}, Vector3(0.8, 1.15, -2.2), Vector3(-0.15, 0.62, -8.0), 36.0],
 	"end_office": ["price", {}, Vector3(0.0, 1.7, 3.0), Vector3(0.0, 1.2, -8.0), 40.0],
 	"end_desk": ["price", {}, Vector3(1.5, 1.75, -4.9), Vector3(-0.1, 0.8, -7.2), 34.0],
 	"end_price": ["price", {"boss": [0.2, -6.0, 0.3], "hero": [-1.35, -3.7, 2.9]}, Vector3(-0.35, 1.6, -1.2), Vector3(-0.1, 1.2, -6.4), 34.0],
-	"end_down": ["price", {"boss": [0.5, -5.2, 0.3], "hero": [-0.7, -6.0, 0.35]}, Vector3(1.4, 1.25, -1.9), Vector3(-0.1, 0.75, -6.0), 36.0, {"boss": "die"}],
+	"end_down": ["price", {"boss": [-0.55, -5.0, 1.75], "hero": [0.35, -6.2, -0.1]}, Vector3(1.4, 1.35, -1.9), Vector3(-0.1, 0.62, -6.0), 36.0, {"boss": "die"}],
 	"end_partner": ["price", {"hero": [0.0, -8.15, 0.0]}, Vector3(-0.8, 1.35, -4.3), Vector3(0.1, 1.2, -8.2), 34.0],
-	"end_cain": ["price", {"hero": [0.35, -5.6, 0.25]}, Vector3(-0.35, 1.55, -3.9), Vector3(0.2, 1.52, -5.7), 30.0],
+	"end_cain": ["price", {"hero": [0.35, -5.6, 0.25]}, Vector3(-0.45, 1.45, -3.0), Vector3(0.12, 1.12, -5.7), 34.0],
 	"end_files": ["price", {"hero": [-3.1, -7.0, -2.75]}, Vector3(-1.2, 1.5, -4.6), Vector3(-3.6, 1.25, -7.8), 38.0],
-	"end_home": ["lair", {"hero": [0.5, 1.2, 0.5], "fox": [1.4, 1.5]}, Vector3(-1.6, 1.5, 4.6), Vector3(0.7, 0.9, 0.6), 38.0],
+	"end_home": ["lair", {"hero": [0.5, 1.2, 0.5], "fox": [1.4, 1.5]}, Vector3(-1.6, 1.5, 4.6), Vector3(0.7, 0.8, 0.6), 38.0],
 	"end_door": ["lair", {"hero": [0.2, -6.6, 3.1]}, Vector3(0.9, 1.5, -2.6), Vector3(0.0, 1.2, -8.6), 36.0],
 }
+
+
+const FACES := "res://assets/art/cards/faces.json"
 
 
 func _initialize() -> void:
@@ -28,6 +31,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var a := OS.get_cmdline_user_args()
+	var faces: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FACES)) if FileAccess.file_exists(FACES) else {}
 	DirAccess.make_dir_recursive_absolute("res://assets/art/cards")
 	var save: Node = root.get_node("Save")
 	save.path = "user://render_cards.json"
@@ -101,8 +105,20 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		var im := vp.get_texture().get_image()
 		im.save_jpg("res://assets/art/cards/%s.jpg" % id, 0.82)
+		# Where each face landed, as parts of the picture: [middle x, middle y, half height]. A test keeps the words off them.
+		var seen := []
+		for p: Node3D in [ar.hero, ar.dummy]:
+			if p.visible:
+				var i: int = p.skeleton.find_bone("Head")
+				var head: Vector3 = p.skeleton.global_transform * p.skeleton.get_bone_global_pose(i).origin + Vector3(0, 0.09, 0)
+				if (cam.global_position - head).dot(p.model.global_basis.z) > 0.0 and not cam.is_position_behind(head):      # facing us
+					var at := cam.unproject_position(head)
+					var tall := at.distance_to(cam.unproject_position(head + cam.global_basis.y * 0.17))
+					seen.append([snappedf(at.x / vp.size.x, 0.001), snappedf(at.y / vp.size.y, 0.001), snappedf(tall / vp.size.y, 0.001)])
+		faces[id] = seen
 		print("CARD ", id)
 		vp.free()
 		g.free()
 	save.clear()
+	FileAccess.open(FACES, FileAccess.WRITE).store_string(JSON.stringify(faces, "  ") + "\n")
 	quit()

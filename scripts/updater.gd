@@ -158,7 +158,7 @@ func _offer() -> void:
 	# Why (Nov 23 re-review): Android back frees sheets directly (title.gd, game.gd), skipping
 	# LATER; this runs the same bookkeeping however the sheet goes.
 	box.tree_exiting.connect(_on_sheet_gone)
-	box.add_child(UI.label("UPDATE AVAILABLE", 28, UI.ACCENT))
+	box.add_child(UI.title("UPDATE AVAILABLE", 28, UI.ACCENT))
 	line = UI.label("Build %d is out. You have build %d." % [new_code, my_code])
 	box.add_child(line)
 	go_btn = UI.button("UPDATE NOW", _go, 84)

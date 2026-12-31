@@ -16,6 +16,13 @@ in every PR**, not only at the end: the log at the bottom is the running record.
 - A new screen goes in `tests/wide_screens.gd`; the fit test and `tools/render_wide.gd` pick it up.
 - Play it at the shape of Duff's phone with `SIZE=1560x720 tools/autoplay.sh`.
 
+## Lettering and icon (Dec 30 2026)
+- A story card uses `UI.story()`, a new heading `UI.title()`, a new name or warning in the world
+  `UI.letter(Label3D.new())`, all else `UI.label()`.
+  A sign the drawn font lacks falls back to typed letters, and `test_the_lettering` fails: add its strokes to `G` in
+  `tools/gen_lettering.py` and run it. Why: docs/DECISIONS.md, 2026-12-30.
+- The icon is the chip in `assets/launcher/`, on Android and the web page.
+
 ## Current state (updated 2026-12-16)
 - Game: **The Devil You Owe**, hero **Cain Vantre**. Godot 4.8 (PR #45, Dec 15), GDScript,
   Compatibility renderer, widescreen 1280x720 since Dec 22 2026 (portrait before). Repo duffpowell-commits/hunter.

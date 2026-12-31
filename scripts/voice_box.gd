@@ -63,10 +63,11 @@ func _ready() -> void:
 	add_child(row)
 	row.add_child(disc(voice_id, voice, 64))
 	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(col)
-	var who := UI.label(str(voice.get("name", "")), 16, colour)
+	var who := UI.title(str(voice.get("name", "")), 19, colour)
 	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	who.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(who)

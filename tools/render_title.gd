@@ -2,8 +2,28 @@ extends SceneTree
 ## Takes the title picture: Cain close up in the painted Pews, with the full-detail model that never ships.
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 640x360 \
 ##     --script tools/render_title.gd -- OUT.png body.glb head.glb [w h]
+## He stands square to the camera with both arms a little out: in his fighting stance the far shoulder went behind
+## his collar, and it read as missing (Duff, Dec 30 2026).
 
 const Paint = preload("res://scripts/paint.gd")
+
+const FACING := 0.74
+## bone, axis (his own left, up, forward), radians. In order, each on top of the last.
+const POSE := [
+	["neck_01", Vector3.UP, -0.24], ["Head", Vector3.UP, -0.30],
+	["clavicle_l", Vector3.BACK, 0.05], ["clavicle_r", Vector3.BACK, -0.07],
+	["upperarm_l", Vector3.BACK, -0.01], ["upperarm_r", Vector3.BACK, 0.03],
+]
+
+
+## Turns one bone, and all that hangs from it, about an axis of the body.
+func _turn(sk: Skeleton3D, bone: String, axis: Vector3, angle: float) -> void:
+	var i := sk.find_bone(bone)
+	var to := sk.global_basis.orthonormalized().inverse() * (Basis(Vector3.UP, FACING) * axis)
+	var pose := sk.get_bone_global_pose(i)
+	pose.basis = Basis(to.normalized(), angle) * pose.basis
+	var up := sk.get_bone_parent(i)
+	sk.set_bone_pose_rotation(i, (sk.get_bone_global_pose(up).basis.inverse() * pose.basis).get_rotation_quaternion())
 
 
 func _initialize() -> void:
@@ -54,6 +74,24 @@ func _run() -> void:
 		mi.transform = Transform3D()
 		mi.layers = 3
 		mi.material_override = Paint.material(mi.mesh, {"amb": 0.5, "amb_up": "b8b2ac", "amb_dn": "2a221e", "rim": 1.5, "rim_color": "ffb45a"})
+	var sk: Skeleton3D = h.skeleton
+	var stood: Array = []                  # as he's drawn: the solvers' work is gone from the bones between frames
+	sk.skeleton_updated.connect(func(): stood.assign(range(sk.get_bone_count()).map(func(i): return sk.get_bone_pose(i))))
+	await process_frame
+	await process_frame
+	h.set_physics_process(false)
+	h.set_process(false)
+	for m in h.find_children("*", "AnimationMixer", true, false):
+		m.active = false
+	h.model.rotation.y = FACING
+	for m in sk.find_children("*", "SkeletonModifier3D", true, false):
+		m.active = false
+	for i in stood.size():
+		sk.set_bone_pose(i, stood[i])
+	for arm in ["upperarm_l", "upperarm_r"]:           # the collar is as wide as he is: his shoulders show past it
+		sk.set_bone_pose_position(sk.find_bone(arm), sk.get_bone_pose_position(sk.find_bone(arm)) * 1.1)
+	for t: Array in POSE:
+		_turn(sk, t[0], t[1], t[2])
 	var warm := OmniLight3D.new()
 	warm.light_color = Color("ffb45a")
 	warm.light_energy = 2.2
@@ -76,7 +114,7 @@ func _run() -> void:
 	cam.fov = 24
 	vp.add_child(cam)
 	cam.current = true
-	cam.look_at_from_position(h.global_position + Vector3(0.80, 1.42, 2.10), h.global_position + Vector3(0.42, 1.46, 0))
+	cam.look_at_from_position(h.global_position + Vector3(0.84, 1.42, 2.30), h.global_position + Vector3(0.47, 1.345, 0))
 	for i in 4:
 		await process_frame
 	await RenderingServer.frame_post_draw

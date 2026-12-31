@@ -44,7 +44,7 @@ static func issue_url(text: String) -> String:
 
 static func open(parent: Node) -> VBoxContainer:
 	var box := UI.sheet(parent, 760)
-	box.add_child(UI.label("REPORT A BUG", 28, UI.ACCENT))
+	box.add_child(UI.title("REPORT A BUG", 28, UI.ACCENT))
 	var note := TextEdit.new()
 	note.custom_minimum_size = Vector2(0, 130)   # near the top: a sideways keyboard takes the bottom half
 	note.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY

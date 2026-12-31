@@ -5122,7 +5122,7 @@ func test_controls_list_keeps_off_everything() -> void:
 				for b: Button in g.find_children("*", "Button", true, false):
 					if b.is_visible_in_tree():
 						check(not r.intersects(b.get_global_rect()), "%s: the list is off %s" % [where, b.name])
-				check(not r.intersects(box.get_global_rect()), "%s: the list is off a voice line" % where)
+				check(not r.intersects(box.get_global_rect()), "%s: the list is off a voice line %s %s" % [where, r, box.get_global_rect()])
 				check(_circle_clear(r, g.pad.global_position + g.pad.home(), 70.0), "%s: the list is off the ring" % where)
 				var room := Vector2(subs._bg.offset_left, size.x + subs._bg.offset_right)
 				check(room.y - room.x > 220.0 and (r.position.x >= room.y if left else r.end.x <= room.x), "%s: captions start past the list %s" % [where, room])
@@ -5356,7 +5356,8 @@ func _script(source: String) -> GDScript:
 
 ## A name's words on screen, measured here on purpose rather than with game.gd's own sum.
 func _drawn(cam: Camera3D, l: Label3D) -> Rect2:
-	var wide := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size) * l.pixel_size
+	var font: Font = l.font if l.font != null else ThemeDB.fallback_font
+	var wide := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size) * l.pixel_size
 	var at := cam.unproject_position(l.global_position)
 	var px := cam.unproject_position(l.global_position + cam.global_basis.x).distance_to(at)
 	return Rect2(at - wide * px / 2.0 + Vector2(l.offset.x * l.pixel_size * px, 0), wide * px)
@@ -5648,7 +5649,7 @@ func test_lines_step_off_the_fighters() -> void:
 			var where: Rect2 = g._name_rect(cam, warn)
 			where.position.x += warn.offset.x * g._name_scale(cam, warn)
 			check(where.position.x >= 0.0 and where.end.x <= 960.0, "a warning at %d px is whole (%s)" % [int(side), where])
-		check(warn.texture_filter == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and (ThemeDB.fallback_font as FontFile).generate_mipmaps, "small letters in the world keep their shape (Vig, build 179)")
+		check(warn.texture_filter == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and ((warn.font as FontVariation).base_font as FontFile).generate_mipmaps, "small letters in the world keep their shape (Vig, build 179)")
 		warn.global_position = cam.project_position(g.hud.get_global_rect().get_center(), 11.0)
 		check(g._name_rect(cam, warn).intersects(g._ink(g.hud)), "a warning over the HP line (control)")
 		g._clear_names()
@@ -5823,6 +5824,10 @@ func test_font_notices_ship() -> void:
 	for must in ["Copyright (c) 2003 by Bitstream, Inc.", "a trademark of Bitstream, Inc.", "Permission is hereby granted, free of charge",
 			"Copyright (c) 2006 by Tavmjong Bah.", "THE FONT SOFTWARE IS PROVIDED \"AS IS\""]:
 		check(text.contains(must), "the font's notices say: %s" % must)
+	text = FileAccess.get_file_as_string("res://assets/fonts/GRENZE_LICENSE.txt")
+	for must in ["The Grenze Project Authors", "SIL OPEN FONT LICENSE Version 1.1", "PERMISSION & CONDITIONS"]:
+		check(text.contains(must), "Grenze's notices say: %s" % must)
+	check(preload("res://scripts/settings_sheet.gd").FONT_CREDIT.contains("Grenze"), "the credits name it")
 	var presets := ConfigFile.new()
 	presets.load("res://export_presets.cfg")
 	for sec in ["preset.0", "preset.1"]:
@@ -5848,6 +5853,208 @@ func test_every_symbol_has_a_glyph() -> void:
 					if c > 126 and not own.has_char(c) and not backup.has_char(c):
 						missing[String.chr(c)] = f
 	check(missing.is_empty(), "symbols no shipped font can draw: %s" % [missing])
+
+
+## Duff's lettering (Dec 30 2026): titles, names and warnings are drawn letters, never half drawn and half typed;
+## everything small is in Grenze, whose numbers stand level and equally wide, so HP doesn't jump about.
+func test_the_lettering() -> void:
+	const UIx = preload("res://scripts/ui.gd")
+	var s: Node = root.get_node("Settings")
+	s.reset_for_tests()
+	s.set_value("high_contrast", false)
+	var drawn: FontFile = load("res://assets/fonts/owed_pen.ttf")
+	var small: Font = load("res://assets/fonts/text_grenze.ttf")
+	check(ThemeDB.fallback_font == UIx.small and UIx.small.base_font == small, "small text is Grenze")
+	check(UIx.drawn.base_font == drawn, "titles are drawn")
+	var words := ["THE DEVIL YOU OWE", "PAUSED", "GAME OVER", "THEY RANSACKED THE COLD ROOM", "UPDATE AVAILABLE", "MAP ROOM: NEXT HUNT", "+30", "10 HITS"]
+	for dir: String in ["res://data", "res://data/realms", "res://data/voices"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".json"):
+				_names_in(JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(f))), words)
+	check(words.size() > 40, "found the names and moves (%d)" % words.size())
+	var typed := {}
+	for w: String in words:
+		for i in w.length():
+			if w[i] != " " and not drawn.has_char(w.unicode_at(i)):
+				typed[w[i]] = w
+	check(typed.is_empty(), "every letter of a name or a warning is drawn: %s" % [typed])
+	var wide := {}
+	for d in "0123456789":
+		wide[snappedf(small.get_string_size(d, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x, 0.1)] = d
+	check(wide.size() == 1, "numbers are equally wide %s" % [wide])
+	for card: Array in load("res://scripts/intro.gd").CARDS:
+		words.append(str(card[0]).to_upper().replace("\n", " "))
+	for l: Array in GameData.load_json("endings").endings.map(func(e): return e.cards).reduce(func(a, b): return a + b):
+		words.append(str(l[0]).to_upper())
+	# The name of the game: a picture, whole on a 960x540 screen and a wide phone, clear of the menu, at every text size.
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
+		for text: int in [1, 2, 3]:
+			s.values["text_size"] = text
+			var v := SubViewport.new()
+			v.size = size
+			root.add_child(v)
+			var t: Control = load("res://scenes/title.tscn").instantiate()
+			v.add_child(t)
+			for i in 3:
+				await process_frame
+			var logo: TextureRect = t.get_node_or_null("Logo/Name")
+			check(logo != null and logo.texture != null, "the title is drawn")
+			if logo != null:
+				var r := logo.get_global_rect()
+				check(Rect2(Vector2.ZERO, size).encloses(r) and r.size.y >= 190.0 and r.position.y > 225.0, "%s text %d: on screen, below his shoulders %s" % [size, text, r])
+				for b: Button in t.find_children("*", "Button", true, false):
+					check(not b.get_global_rect().intersects(r), "%s text %d: clear of %s" % [size, text, b.text])
+			v.free()
+	# The story's lines, whole at every size, clear of SKIP and of the TAP TO GO ON line.
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
+		for text: int in [1, 2, 3]:
+			s.values["text_size"] = text
+			for scene: String in ["intro", "ending"]:
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var t: Control = load("res://scenes/%s.tscn" % scene).instantiate()
+				v.add_child(t)
+				for i in (t.CARDS.size() if scene == "intro" else t.cards().size()):
+					t.i = i
+					t._show()
+					for k in 3:
+						await process_frame
+					var r: Rect2 = t.get_node("Story").get_global_rect()
+					var at := "%s %d, %s text %d %s" % [scene, i + 1, size, text, r]
+					check(Rect2(Vector2.ZERO, size).encloses(r) and r.end.y <= t.dots.get_global_rect().position.y, "%s: on screen, over TAP TO GO ON" % at)
+					check(t.text.get_theme_font("font") == UIx.drawn, "%s: lettered like the title" % at)
+					var ink := t.text.get_theme_font("font").get_multiline_string_size(t.text.text, HORIZONTAL_ALIGNMENT_CENTER, t.text.size.x, t.text.get_theme_font_size("font_size")) as Vector2
+					for b: Button in t.find_children("*", "Button", true, false):
+						check(not b.get_global_rect().intersects(Rect2(r.get_center().x - ink.x / 2.0, r.position.y, ink.x, r.size.y)), "%s: clear of %s" % [at, b.text])
+				v.free()
+	root.get_node("Subs").clear()
+	s.reset_for_tests()
+	# The icon Duff picked, on the phone and the web page.
+	var presets := ConfigFile.new()
+	presets.load("res://export_presets.cfg")
+	for k in ["main_192x192", "adaptive_foreground_432x432", "adaptive_background_432x432", "adaptive_monochrome_432x432"]:
+		var at := str(presets.get_value("preset.0.options", "launcher_icons/" + k, ""))
+		check(at.begins_with("res://assets/launcher/") and FileAccess.file_exists(at), "the phone's icon: %s" % k)
+	check(str(ProjectSettings.get_setting("application/config/icon")) == "res://assets/launcher/app_icon_192.png", "the web page's icon is the same chip")
+
+
+## Codex's review of 4ed5a6d1: HIGH CONTRAST left small text in Grenze, and words already standing in the world kept
+## their drawn letters. It has to turn every word plain, the ones already up included, and back again.
+func test_high_contrast_turns_live_words_plain() -> void:
+	const UIx = preload("res://scripts/ui.gd")
+	var s: Node = root.get_node("Settings")
+	s.reset_for_tests()
+	s.set_value("high_contrast", false)
+	var plain: Font = root.get_node("Fonts").plain
+	check(root.get_node("Fonts").get_index() > s.get_index(), "the saved setting is read before the fonts look at it")
+	check(plain != null and plain.resource_path != "res://assets/fonts/text_grenze.ttf", "Godot's own letters are kept")
+	var line := UIx.label("HP 100/115 HEAT 14", 40)
+	var button := UIx.button("CONTINUE")
+	var head := UIx.title("BATTERING RAM", 40)
+	var sign := UIx.letter(Label3D.new())
+	sign.text = "BATTERING RAM"
+	for n: Node in [line, button, head, sign]:
+		root.add_child(n)
+	line.autowrap_mode = TextServer.AUTOWRAP_OFF
+	head.autowrap_mode = TextServer.AUTOWRAP_OFF
+	await process_frame
+	var width := func() -> Array:
+		return [line.get_minimum_size().x, button.get_minimum_size().x, head.get_minimum_size().x, sign.get_aabb().size.x]
+	var inside := func(c: Object) -> Font:
+		return ((c.font if c is Label3D else c.get_theme_font("font")) as FontVariation).base_font
+	var lettered: Array = width.call()
+	for turn in 2:                         # there and back, twice: nothing is rebuilt in between
+		s.set_value("high_contrast", true)
+		await process_frame
+		for n: Object in [line, button, head, sign]:
+			check(inside.call(n) == plain, "turn %d: %s is plain now" % [turn, n.get_class()])
+		var now: Array = width.call()
+		for i in 4:
+			check(absf(now[i] - lettered[i]) > 0.001, "turn %d: word %d is drawn again in the plain letters %s %s" % [turn, i, lettered, now])
+		s.set_value("high_contrast", false)
+		await process_frame
+		check(inside.call(line) != plain and inside.call(button) != plain and inside.call(head) != plain and inside.call(sign) != plain, "turn %d: and back" % turn)
+		check(width.call() == lettered, "turn %d: the same as before" % turn)
+	for n: Node in [line, button, head, sign]:
+		n.free()
+	# Vig, build 210: PAUSED was still up in painted plates after HIGH CONTRAST came on over it.
+	var over := Control.new()
+	root.add_child(over)
+	var sheet: VBoxContainer = UIx.sheet(over)
+	var resume := UIx.button("RESUME")
+	sheet.add_child(resume)
+	check(resume.get_theme_stylebox("normal") is StyleBoxTexture, "painted plates")
+	s.set_value("high_contrast", true)
+	check(resume.get_theme_stylebox("normal") is StyleBoxFlat, "an open sheet's buttons change at once")
+	s.set_value("high_contrast", false)
+	check(resume.get_theme_stylebox("normal") is StyleBoxTexture, "and back")
+	over.free()
+	s.reset_for_tests()
+
+
+## Vig's play of build 210: FIRST NAME ON THE LIST ran over Brother Vesper's face. No line of the introduction or of
+## any ending covers a face in the picture behind it, on a 16:9 screen or a wide phone, at any text size.
+## tools/render_cards.gd writes down where the faces are.
+func test_no_story_line_covers_a_face() -> void:
+	var s: Node = root.get_node("Settings")
+	s.reset_for_tests()
+	s.set_value("high_contrast", false)
+	var faces: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/cards/faces.json"))
+	check(faces.values().any(func(f): return not f.is_empty()), "there are faces to keep off")
+	var endings: Array = GameData.load_json("endings").endings
+	var covered := {}
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
+		for text: int in [1, 2, 3]:
+			s.values["text_size"] = text
+			for story: Variant in ["intro"] + endings:
+				var v := SubViewport.new()
+				v.size = size
+				root.add_child(v)
+				var t: Control = load("res://scenes/%s.tscn" % ("intro" if story is String else "ending")).instantiate()
+				v.add_child(t)
+				if story is Dictionary:
+					t.ending = story
+				for i in range(0 if story is String else -1, t.CARDS.size() if story is String else t.cards().size()):
+					t.i = i
+					t._show()
+					for k in 3:
+						await process_frame
+					var card: String = t.picture.texture.resource_path.get_file().get_basename()
+					check(faces.has(card), "%s's faces are written down" % card)
+					var full: Vector2 = t.picture.texture.get_size()
+					var fit := maxf(size.x / full.x, size.y / full.y)
+					var words: Array[Rect2] = [t.get_node("Story/Stroke").get_global_rect().grow_individual(-290, 0, -290, 0)]
+					for l: Label in [t.text, t.sub]:
+						if not l.text.is_empty():
+							var wide: float = l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, l.size.x, l.get_theme_font_size("font_size")).x
+							words.append(Rect2(l.get_global_rect().get_center().x - wide / 2.0, l.global_position.y, wide, l.size.y))
+					for f: Array in faces.get(card, []):
+						var tall: float = f[2] * full.y * fit
+						var at := Vector2(size) / 2.0 + (Vector2(f[0], f[1]) - Vector2(0.5, 0.5)) * full * fit
+						var face := Rect2(at - Vector2(tall * 0.75, tall), Vector2(tall * 1.5, tall * 2.0))
+						for w: Rect2 in words:
+							if w.intersects(face):
+								covered["%s %s text %d" % [card, size, text]] = "%d under" % int(face.end.y - w.position.y)
+				v.free()
+	root.get_node("Subs").clear()
+	s.reset_for_tests()
+	check(covered.is_empty(), "no words over a face: %s" % [covered])
+
+
+## Every boss's and voice's name, and every move he shouts, as they're printed.
+func _names_in(o: Variant, out: Array) -> void:
+	if o is Dictionary:
+		for k: String in o:
+			if k == "moves" and o[k] is Dictionary:
+				for m: String in o[k]:
+					out.append(str(o[k][m].get("label", m.replace("_", " ")) if o[k][m] is Dictionary else m.replace("_", " ")).to_upper())
+			elif k == "name" and o[k] is String:
+				out.append(str(o[k]).to_upper())
+			_names_in(o[k], out)
+	elif o is Array:
+		for x: Variant in o:
+			_names_in(x, out)
 
 
 func _circle_clear(r: Rect2, c: Vector2, radius: float) -> bool:

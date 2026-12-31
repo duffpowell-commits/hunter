@@ -1,5 +1,32 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-30: the game's own lettering and its icon (Claude; Duff: "Mix 1 2 and 4", then "1 and the chip")
+
+**Looks only. No rule, timing, number or save changed.** Duff saw four styles, asked for three of them mixed, and picked
+the first of three mixes ("More pen"). The small text and where each goes are Claude's calls.
+
+1. *Titles, names and warnings are drawn for this game* by `tools/gen_lettering.py`: every letter is pen strokes in that
+   file, none is taken from a font. It writes `assets/fonts/owed_pen.ttf` (small letters print as capitals) and the
+   title picture. In code: `UI.title()` for a heading, `UI.letter()` for words in the world.
+2. *Everything small is Grenze* (SIL OFL 1.1, notice in `assets/fonts/GRENZE_LICENSE.txt`, named in both credits), cut to
+   the letters the game can show. Its numbers are swapped for its level, equally wide ones, so HP doesn't jump about.
+3. *HIGH CONTRAST makes every word plain*, the title included, at once and without rebuilding anything (Codex on 4ed5a6d1:
+   small text stayed in Grenze, and words already standing in the world kept their drawn letters). Every label shares one
+   of two fonts, `UI.small` and `UI.drawn`; `scripts/fonts.gd` changes what's inside them. It has to load after Settings.
+   A sheet that's already open (PAUSED under SETTINGS) changes its plates in the same moment (Vig, build 210).
+4. *The introduction is lettered like the title* (Duff on build 208: "match the title fonts and keep that same kind of
+   design"): `UI.story()` = gold drawn letters, the title's pen stroke, a plain small line. The endings' cards get the same.
+   Words never cover a face (Vig, build 210: FIRST NAME ON THE LIST ran over Vesper's). Five pictures were shot again with the
+   people higher up. `tools/render_cards.gd` writes where each face is (`assets/art/cards/faces.json`), and a test checks
+   every card at every text size.
+5. *The icon* is the red and gold casino chip from #41, art unchanged. It's the web page's icon too, which #41 left out.
+   #41 can close once this is in.
+6. *Cain's title picture was shot again.* Duff on build 208: "it looks like his left shoulder vanished". The model was
+   whole: his fighting stance turned that shoulder back, and from the camera his wide collar hid it. `tools/render_title.gd`
+   now stands him square with both arms clear, in the picture only, and the title sits below his shoulders.
+   Looking for more of the same: Price lay with his head behind his chest in one ending's picture, so he read as headless.
+   That one was shot again too.
+
 ## 2026-12-24: Cain's four boss kills (Claude; Duff's note of Dec 23, relayed by Torque: "clean kills and brutal kills")
 
 Duff on the first film (Dec 24): "the brutal kill needs blood, gore etc but the animation is cool, he should have more
