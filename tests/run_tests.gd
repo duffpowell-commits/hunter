@@ -5949,6 +5949,18 @@ func test_every_symbol_has_a_glyph() -> void:
 	check(missing.is_empty(), "symbols no shipped font can draw: %s" % [missing])
 
 
+## Where a label's own letters are, not its box.
+func _ink(l: Label) -> Rect2:
+	var r := l.get_global_rect()
+	var w := minf(r.size.x, l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
+	var x := r.position.x
+	if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+		x += (r.size.x - w) / 2.0
+	elif l.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+		x += r.size.x - w
+	return Rect2(x, r.position.y, w, r.size.y)
+
+
 ## Duff's lettering (Dec 30 2026): titles, names and warnings are drawn letters, never half drawn and half typed;
 ## everything small is in Grenze, whose numbers stand level and equally wide, so HP doesn't jump about.
 func test_the_lettering() -> void:
@@ -6016,7 +6028,9 @@ func test_the_lettering() -> void:
 						await process_frame
 					var r: Rect2 = t.get_node("Story").get_global_rect()
 					var at := "%s %d, %s text %d %s" % [scene, i + 1, size, text, r]
-					check(Rect2(Vector2.ZERO, size).encloses(r) and r.end.y <= t.dots.get_global_rect().position.y, "%s: on screen, over TAP TO GO ON" % at)
+					check(Rect2(Vector2.ZERO, size).encloses(r), "%s: on screen" % at)
+					for l: Label in [t.text, t.sub]:
+						check(not _ink(l).intersects(_ink(t.dots)), "%s: clear of TAP TO GO ON: %s, %s" % [at, _ink(l), _ink(t.dots)])
 					check(t.text.get_theme_font("font") == UIx.drawn, "%s: lettered like the title" % at)
 					var ink := t.text.get_theme_font("font").get_multiline_string_size(t.text.text, HORIZONTAL_ALIGNMENT_CENTER, t.text.size.x, t.text.get_theme_font_size("font_size")) as Vector2
 					for b: Button in t.find_children("*", "Button", true, false):

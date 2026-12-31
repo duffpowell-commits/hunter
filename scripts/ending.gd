@@ -67,6 +67,7 @@ func _ready() -> void:
 	sub = words[1]
 	_low_words()
 	dots = UI.label("", 16, UI.DIM)
+	dots.add_theme_font_size_override("font_size", mini(UI.font_size(16), 16))      # it shares the words' last row on a short phone
 	dots.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT      # out of the words' way, and of the names' later
 	dots.anchor_top = 1.0
 	dots.anchor_bottom = 1.0
