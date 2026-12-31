@@ -19,16 +19,17 @@ check() {  # FILE debug|release
   local badging perms certs signer kind=release
   test -s "$1" || bad "$1 is missing or empty"
   badging=$("$AAPT" dump badging "$1") || bad "$1: aapt can't read it"
-  grep -q "^package: name='$package' versionCode='$code' " <<<"$badging" || bad "$1: not $package build $code: $(grep '^package:' <<<"$badging" || true)"
+  # Letter for letter: in a grep pattern the dots would match anything (Codex on bf2b539).
+  [[ $badging == "package: name='$package' versionCode='$code' "* ]] || bad "$1: not $package build $code: $(grep '^package:' <<<"$badging" || true)"
   perms=$("$AAPT" dump permissions "$1") || bad "$1: aapt can't read its permissions"
   for p in android.permission.REQUEST_INSTALL_PACKAGES android.permission.INTERNET android.permission.VIBRATE; do
-    grep -q "'$p'" <<<"$perms" || bad "$1: $p is missing"
+    grep -qxF "uses-permission: name='$p'" <<<"$perms" || bad "$1: $p is missing"
   done
   certs=$("$APKSIGNER" verify --print-certs "$1") || bad "$1: its signature doesn't verify"
   signer=$(sed -n 's/^.*certificate SHA-256 digest: *\([0-9a-f]\{64\}\).*$/\1/p' <<<"$certs" | sort -u)
   [ -n "$signer" ] || bad "$1: no signer certificate in what apksigner says"
   [ "$signer" = "$want" ] || bad "$1: signed with $signer, but installed apps have $want"
-  if grep -q "^application-debuggable" <<<"$badging"; then kind=debug; fi
+  if grep -qxF "application-debuggable" <<<"$badging"; then kind=debug; fi
   [ "$kind" = "$2" ] || bad "$1 is a $kind build and has to be a $2 one (only a debug build has the DEV MENU)"
   echo "APK PASS $1: $package build $code, $kind, signer $signer, $(stat -c %s "$1") bytes, sha256 $(sha256sum "$1" | cut -d' ' -f1)"
 }

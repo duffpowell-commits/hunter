@@ -15,7 +15,7 @@ if [ "$2" = badging ]; then
   case $3 in *-dev.apk) d=1;; *) d=0;; esac
   [ "$(v "$3" DEBUG $d)" = 1 ] && echo application-debuggable
 else
-  for p in $(v "$3" PERMS "REQUEST_INSTALL_PACKAGES INTERNET VIBRATE"); do echo "uses-permission: name='android.permission.$p'"; done
+  for p in $(v "$3" PERMS "REQUEST_INSTALL_PACKAGES INTERNET VIBRATE"); do echo "uses-permission: name='android.permission$(v "$3" PERM_DOT .)$p'"; done
 fi
 exit 0
 S
@@ -46,8 +46,13 @@ for app in PLAYERS DEV; do
   try stop "$app: no certificate in the answer" ${app}_CERT=
   try stop "$app: another key" ${app}_CERT="$OTHER"
   try stop "$app: another package" ${app}_PACKAGE=com.x.other
+  try stop "$app: a package one letter off, where a dot goes" ${app}_PACKAGE=com.xxhunter
+  try stop "$app: a package that only starts the same" ${app}_PACKAGE=com.x.hunter2
   try stop "$app: another build number" ${app}_CODE=70
+  try stop "$app: a build number that only ends the same" ${app}_CODE=17
   try stop "$app: can't update itself" ${app}_PERMS="INTERNET VIBRATE"
+  try stop "$app: a permission that only starts the same" ${app}_PERMS="REQUEST_INSTALL_PACKAGES INTERNETS VIBRATE"
+  try stop "$app: a permission with another letter for a dot" ${app}_PERM_DOT=x
   try stop "$app: aapt can't read it" ${app}_AAPT_FAILS=1
 done
 try stop "both with the same wrong key" PLAYERS_CERT="$OTHER" DEV_CERT="$OTHER"
