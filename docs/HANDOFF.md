@@ -30,6 +30,11 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   `tools/gen_lettering.py` and run it. Why: docs/DECISIONS.md, 2026-12-30.
 - The icon is the chip in `assets/launcher/`, on Android and the web page.
 
+## The thumbs' buttons (Dec 31 2026)
+- A round fight button = `scripts/thumb_button.gd`, placed by `_round()` in `scripts/game.gd`. Set its words with `say()`,
+  its state with `glow`, `lit`, `dull`, `fill`. Moving one: change its centre and run the tests, they measure every gap.
+- Don't move STRIKE or change its timing: Duff likes how it feels. Why the rest is as it is: docs/DECISIONS.md, 2026-12-31.
+
 ## Current state (updated 2026-12-16)
 - Game: **The Devil You Owe**, hero **Cain Vantre**. Godot 4.8 (PR #45, Dec 15), GDScript,
   Compatibility renderer, widescreen 1280x720 since Dec 22 2026 (portrait before). Repo duffpowell-commits/hunter.

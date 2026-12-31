@@ -75,6 +75,7 @@ static func crowded(v: Node) -> Control:
 	g.combo_label.visible = true
 	g.weapon_label.text = "ROULETTE DUSTER 14/20"
 	g.weapon_label.visible = true
+	g._fit_weapon()
 	return g
 
 

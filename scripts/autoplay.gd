@@ -1612,6 +1612,7 @@ func _arena_checks(game: Node) -> void:
 		"DODGE PASS (the DODGE button rolled away from the dummy's own swing: %s, %.1f m off, HP %d)" % [
 		"missed in the i-frames" if a.dodged > dodged0 else "out of reach", clear, a.hp])
 	await _secs(0.8)
+	await _two_thumbs(game)
 	# Weapon: pick up the pipe, 4 hits spend it, the 5th snaps it (x2.5, big knockback) and KOs.
 	# Since the free-flow pass the pipe lasts 8; the TUNE slider sets 4 here so the break still
 	# lands inside one dummy's HP.
@@ -2365,6 +2366,61 @@ func _sheet_touch_checks() -> void:
 	st.set_value("text_size", keep[0])
 	st.set_value("left_handed", keep[1])
 	await _frames(4)
+
+
+## The round buttons under two real fingers: one holds the stick from start to end, the other presses DODGE, SIGHT (just
+## outside its edge), STRIKE and COUNTER.
+func _two_thumbs(game: Node) -> void:
+	var a: Node = game.arena
+	Input.emulate_touch_from_mouse = true      # only so Godot counts this computer as having a touchscreen
+	var heard: Array[String] = []
+	var hear := func(kind: String, _v: Vector2): heard.append(kind)
+	game.pad.gesture.connect(hear)
+	var walk: Vector2 = game.stick.global_position + game.stick.home()
+	_finger_at(0, walk, true)
+	await _frames(2)
+	var dodge0: int = a.dodges
+	var at: Vector2 = game.dodge_btn.get_global_rect().get_center()
+	_finger_at(1, at, true)
+	await _frames(1)
+	var landed: bool = a.dodges == dodge0 + 1
+	await _shot("two_thumbs")
+	_finger_at(1, at, false)
+	await _secs(0.8)
+	var side: Vector2 = game.sight_btn.get_global_rect().get_center() + Vector2(game.sight_btn.radius + 6.0, 0)
+	var seen: Array[bool] = []
+	for i in 2:
+		_finger_at(1, side, true)
+		await _frames(2)
+		_finger_at(1, side, false)
+		await _frames(2)
+		seen.append(a.demon_sight)
+	_finger_at(1, _pad_point(game), true)
+	await _frames(2)
+	_finger_at(1, _pad_point(game), false)
+	await _frames(2)
+	var tried: int = a.counters_tried
+	_finger_at(1, game.counter_btn.get_global_rect().get_center(), true)
+	await _frames(1)
+	var countered: bool = a.counters_tried == tried + 1
+	_finger_at(1, game.counter_btn.get_global_rect().get_center(), false)
+	await _frames(2)
+	var held: bool = game.stick.held()
+	_finger_at(0, walk, false)
+	Input.emulate_touch_from_mouse = false
+	game.pad.gesture.disconnect(hear)
+	_check(landed and countered and seen == ([true, false] as Array[bool]) and heard == (["light"] as Array[String]) and held and a.dodges == dodge0 + 1,
+		"TWO THUMBS PASS (stick held: DODGE and COUNTER on landing, SIGHT on and off from just outside it, STRIKE heard %s)" % [heard])
+	await _secs(0.8)
+
+
+func _finger_at(finger: int, p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = finger
+	e.position = get_viewport().get_final_transform() * p
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
 
 
 ## A finger tap, and a finger drag, at canvas points.

@@ -25,6 +25,26 @@ mark (docs/FULL_GAME_SCOPE.md section 4, item 6). So corruption no longer decide
    about one extra hunt in the church and KILLING THE UNKILLABLE about two or three.
 The words are drafts: Torque or Blitzo reviews them, Duff sees the lines.
 
+## 2026-12-31: round buttons with room between them, lettered like the title (Claude; Duff: "Buttons need spacing and font love ..think of wrr and how its buttons work without losing the analog strike feature that I like")
+
+Duff right after: "Keep the art style as is and add that specific games fonts and stylings to the buttons please". So the
+layout and the behaviour come from Wash, Rinse, Regret, and every bit of the look is this game's own.
+
+1. *Round, in an arc about each thumb.* DODGE, COUNTER and the context button go round STRIKE; SNEAK and SIGHT sit over MOVE.
+   Every gap is at least 24 units (COUNTER stood 12 off the ring). `scripts/thumb_button.gd`; the centres are at the foot of
+   the layout constants in `scripts/game.gd`; `test_the_thumbs_buttons_have_room` holds the gaps.
+2. *STRIKE hasn't changed*: same place, same size, same tap, hold and swipe, same timing. Only its words are lettered.
+3. *How WRR's buttons answer:* a finger 8 units outside still counts, the button goes down under the thumb and stays down
+   long enough to see, it glows when now is the time (COUNTER on "!"), it's lit while it's on (SNEAK, SIGHT) and dull when it
+   would do nothing. DODGE and COUNTER act when the finger lands; before, they waited for it to lift. That's the one change
+   to the feel of a fight (Claude's call). The others still act on lifting, so a finger can slide off. The glass between
+   the round buttons is STRIKE's, corners of their squares included.
+4. *The game's lettering is on every button there is*, menus too (`UI.theme()`), a little bigger than the plain letters were.
+   HIGH CONTRAST turns it plain, and the round ones flat black and white.
+5. *HP, money and the goal stand on a dark strip*, and STRIKE, MOVE and TAP · HOLD · SWIPE have a dark edge: thin and
+   see-through, they were lost over pews and candles. SCAVENGE's hold fills a ring on its button. The strip is measured
+   every frame, after the words change: a line can grow without its box growing (Codex on 1d81b2c).
+
 ## 2026-12-30: the game's own lettering and its icon (Claude; Duff: "Mix 1 2 and 4", then "1 and the chip")
 
 **Looks only. No rule, timing, number or save changed.** Duff saw four styles, asked for three of them mixed, and picked

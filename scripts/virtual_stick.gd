@@ -74,7 +74,7 @@ func _draw() -> void:
 		var c := home()
 		_painted("ring", c, 60, Color(1, 0.92, 0.8, 0.45))
 		_painted("knob_dim", c, 26, Color(1, 1, 1, 0.6))
-		draw_string(ThemeDB.fallback_font, c + Vector2(-60, 92), "MOVE", HORIZONTAL_ALIGNMENT_CENTER, 120, UI.font_size(20), Color(1, 1, 1, 1.0 if UI.contrast() else 0.55))
+		UI.write(self, c + Vector2(0, 92), "MOVE", 23, 120)
 		return
 	_painted("ring", _origin, RADIUS, Color(1, 0.92, 0.8, 0.6))
 	_painted("knob", _origin + vec * RADIUS, 36, Color(1, 1, 1, 0.9))

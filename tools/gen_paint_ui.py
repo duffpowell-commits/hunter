@@ -196,6 +196,10 @@ if __name__ == "__main__":
     plate("button", 224, 96, 13, "3b2f29", "c79a66", 11)
     plate("button_down", 224, 96, 13, "6a4526", "f0b667", 11, light=0.5)
     plate("button_off", 224, 96, 13, "241e1c", "5d5048", 11, light=0.16, grain=0.07)
+    # The thumbs' buttons in a fight are round, so the gaps between them stay even all the way round STRIKE (Dec 31 2026).
+    plate("disc", 160, 160, 73, "41342d", "c79a66", 12, light=0.5)
+    plate("disc_down", 160, 160, 73, "6a4526", "f0b667", 12, light=0.5)
+    plate("disc_off", 160, 160, 73, "2b2320", "9a7a58", 12, light=0.36, grain=0.08)
     plate("sheet", 320, 320, 20, "1d1714", "8f6d49", 31, grain=0.09, light=0.26, sheen=0.22)
     plate("strip", 224, 80, 9, "120e0c", "6d543a", 47, grain=0.10, light=0.16, alpha=0.90, pad=4, shadow=0.5)
     plate("track", 96, 24, 7, "0d0a09", "4f4030", 53, light=0.10, pad=2, shadow=0.3)
