@@ -23,6 +23,10 @@ mark (docs/FULL_GAME_SCOPE.md section 4, item 6). So corruption no longer decide
    the contract whole and torn, the chain. Price's desk was baked again: its paper stacks were bent out of shape close up.
 7. *Left as it is*: a mercy costs $10, and only the church's plate and the Casino's slot give cash, so PAID IN FULL takes
    about one extra hunt in the church and KILLING THE UNKILLABLE about two or three.
+8. *A pick that can't be saved costs nothing* (Codex on 71a48ab): the ending is written to a copy of the profile first
+   (`Profile.commit`). If the phone is full, nothing changes and the sure card says so; the same button tries again. The
+   profile also remembers which run ended (`finished_run`, a print of the run's file), so a run file that couldn't be
+   deleted is never offered as CONTINUE and an ending can't count twice. New profile key, filled in for old profiles.
 The words are drafts: Torque or Blitzo reviews them, Duff sees the lines.
 
 ## 2026-12-31: round buttons with room between them, lettered like the title (Claude; Duff: "Buttons need spacing and font love ..think of wrr and how its buttons work without losing the analog strike feature that I like")

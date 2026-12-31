@@ -1018,17 +1018,19 @@ func _on_finale() -> void:
 
 
 ## Picked: the run is over. The profile remembers the ending, the run save is cleared (there is nothing to
-## CONTINUE), and the ending plays into the credits.
-func end_run(id: String) -> void:
+## CONTINUE), and the ending plays into the credits. False = the phone couldn't save it: nothing has changed, the desk
+## and the run are still here, and the player can try again.
+func end_run(id: String) -> bool:
 	if leaving:
-		return
+		return true
+	var run: String = _save.id()
+	if not get_node("/root/Profile").commit(func(p): EndingRules.record(p, id, run)):
+		return false
 	leaving = true
-	var prof := get_node("/root/Profile")
-	EndingRules.record(prof.data, id)
-	prof.save()
 	EndingRules.pending = id
 	_save.clear()
 	get_node("/root/Loader").go("res://scenes/ending.tscn")
+	return true
 
 
 ## Map room: a fresh hunt in that realm. The profile goes along; the run starts at full HP.

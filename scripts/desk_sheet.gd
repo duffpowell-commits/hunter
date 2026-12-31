@@ -9,7 +9,11 @@ const GameData = preload("res://scripts/game_data.gd")
 const EndingRules = preload("res://scripts/ending_rules.gd")
 
 
-## `picked` is called with the ending's id once the player is sure.
+## In the clause's place when the pick couldn't be saved. Everything is still there, so the same button tries again.
+const NOT_SAVED := "NOT SAVED. Your phone may be full. Free some space, then tap again. Nothing is lost."
+
+
+## `picked` is called with the ending's id once the player is sure. It answers false when the pick couldn't be saved.
 static func open(game: Control, p: Dictionary, picked: Callable) -> VBoxContainer:
 	var sh := UI.sheet(game, 860)
 	sh.get_meta("sheet").name = "Desk"
@@ -36,13 +40,18 @@ static func _sure(game: Control, e: Dictionary, furfur: Dictionary, picked: Call
 	var sh := UI.sheet(game, 760)
 	sh.get_meta("sheet").name = "DeskSure"
 	sh.add_child(UI.title(str(e.pick.button), 30, UI.ACCENT))
-	sh.add_child(UI.label(EndingRules.clause(e, furfur), 16, UI.DIM))
+	var clause := UI.label(EndingRules.clause(e, furfur), 16, UI.DIM)
+	clause.name = "Clause"
+	sh.add_child(clause)
 	sh.add_child(UI.label(str(e.pick.sure), 21))
 	var pair := UI.columns()
 	sh.add_child(pair)
 	var back := UI.button("BACK", func(): UI.close_sheet(sh), 88)
 	back.name = "Back"
 	pair.add_child(back)
-	var yes := UI.button(str(e.pick.do), func(): picked.call(str(e.id)), 88)
+	var yes := UI.button(str(e.pick.do), func():
+		if not picked.call(str(e.id)):
+			clause.text = NOT_SAVED
+			clause.add_theme_color_override("font_color", UI.ACCENT), 88)
 	yes.name = "Yes"
 	pair.add_child(yes)

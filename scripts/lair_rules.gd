@@ -26,6 +26,8 @@ static func blank() -> Dictionary:
 		# M8 (Dec 16): how many times the credits rolled, and which endings were seen (ids from
 		# data/endings.json). NEW GAME never clears them (Duff: a second run keeps the profile).
 		"runs_finished": 0, "endings": [],
+		# Dec 31: which run that was (Save.id), so its file can't be played on if it couldn't be deleted.
+		"finished_run": "",
 		# Dec 23: ids of the old v3 runs whose rewards are in here already (save_game.gd _hand_over).
 		"carried": []}
 

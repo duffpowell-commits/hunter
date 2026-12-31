@@ -4697,6 +4697,106 @@ func test_price_desk_ends_the_run() -> void:
 	_restore_profile(prof)
 
 
+## Codex on 71a48ab: a full phone at Price's desk lost the ending and the run with it. Whatever fails, and whenever the
+## game is closed, the pick either counts once or leaves everything as it was.
+func test_a_pick_that_cannot_save_costs_nothing() -> void:
+	var prof := _fresh_profile("test_prof_pick")
+	var save: Node = root.get_node("Save")
+	var broken := _faulty_storage()
+	var files := [save.file, prof.file]
+	save.path = "user://test_pick.json"
+	var restart := func() -> void:      # what a closed app leaves: only the two files
+		prof.load_profile()
+		save._owed = {}
+		save._cleared = false
+	var at_the_desk := func(id: String) -> Array:
+		save.file = broken.new()
+		prof.file = broken.new()
+		prof.reset()
+		prof.data.merge({"clauses_read": 4, "furfur_lore": 6, "furfur": "caged", "cash": 7}, true)
+		check(prof.save(), "the profile saves")
+		save.write({"where": "price", "realm": {"phase": 3, "boss_hp": 0.0, "boss_defeated": true, "engaged": true, "hero_at": [3.0, 0.0, 4.0]}})
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		root.add_child(g)
+		await process_frame
+		g._on_finale()
+		g.get_node("Desk").find_child("Pick_" + id, true, false).pressed.emit()
+		return [g, g.get_node("DeskSure").find_child("Yes", true, false), g.get_node("DeskSure").find_child("Clause", true, false)]
+	var away := func(g: Node) -> void:
+		while root.get_node("Loader").busy():
+			await process_frame
+		if current_scene != null and current_scene.name == "Ending":
+			current_scene.queue_free()
+		EndingRules.pending = ""
+		g.free()
+		await process_frame
+	for id: String in ["new_partner", "killing_the_unkillable"]:
+		for fault: String in ["short", "shut", "swap"]:
+			for reopen in [false, true]:
+				var what := "%s, %s, %s" % [id, fault, "game closed" if reopen else "same card"]
+				var row: Array = await at_the_desk.call(id)
+				var kept := FileAccess.get_file_as_string(prof.path)
+				var run := FileAccess.get_file_as_string(save.path)
+				var before: Dictionary = prof.data.duplicate(true)
+				prof.file.fault = fault
+				row[1].pressed.emit()
+				row[1].pressed.emit()
+				check(not row[0].leaving and not root.get_node("Loader").busy() and row[2].text.contains("NOT SAVED"), what + ": still at the desk, and it says why")
+				check(prof.data == before and FileAccess.get_file_as_string(prof.path) == kept, what + ": the profile is as it was")
+				check(save.exists() and FileAccess.get_file_as_string(save.path) == run, what + ": the run is still there")
+				prof.file.fault = ""
+				if reopen:
+					row[0].free()
+					restart.call()
+					check(save.exists() and prof.data.furfur == "caged" and prof.data.endings.is_empty(), what + ": CONTINUE is still there")
+					var g: Control = load("res://scenes/game.tscn").instantiate()
+					root.add_child(g)
+					await process_frame
+					check(g.arena.at_the_end(), what + ": and opens at the desk")
+					row[0] = g
+					g.end_run(id)
+				else:
+					row[1].pressed.emit()
+				check(prof.data.endings == [id] and int(prof.data.runs_finished) == 1 and not save.exists() and EndingRules.pending == id, what + ": with room, the same button finishes it, once")
+				check(prof.data.furfur == ("released" if id == "killing_the_unkillable" else "caged"), what + ": Furfur's fate goes with it")
+				await away.call(row[0])
+	# The pick is safe but the run's file can't be deleted, or the game is closed just before it would be.
+	for how: String in ["stuck", "closed"]:
+		var row: Array = await at_the_desk.call("killing_the_unkillable")
+		if how == "stuck":
+			save.file.fault = "stuck"
+			row[1].pressed.emit()
+			check(row[0].leaving and not save.exists(), "stuck: the ending plays and there's no CONTINUE")
+		else:
+			var run: String = save.id()
+			check(prof.commit(func(p): EndingRules.record(p, "killing_the_unkillable", run)), "closed: the pick is safe")
+		await away.call(row[0])
+		restart.call()
+		check(FileAccess.file_exists(save.path) and not save.exists() and save.read().is_empty(), how + ": the old file is still on the phone, and the run is over all the same")
+		check(prof.data.endings == ["killing_the_unkillable"] and int(prof.data.runs_finished) == 1 and prof.data.furfur == "released", how + ": counted once, Furfur is gone")
+		var t: Control = load("res://scenes/title.tscn").instantiate()
+		root.add_child(t)
+		check(not t.find_children("*", "Button", true, false).any(func(b): return b.text.begins_with("CONTINUE")), how + ": the title doesn't offer it")
+		t.free()
+		save.file.fault = ""
+		check(save.write({"where": "pews", "hp": 90}) and save.exists() and int(save.read().hp) == 90, how + ": the next run takes its place")
+		save.clear()
+	# An ended run that still carries an old build's rewards hands them over instead of taking them with it.
+	prof.reset()
+	var f := FileAccess.open(save.path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"_version": 6, "where": "price", "carry": {"cash": 10}, "carry_id": "old"}))
+	f.close()
+	prof.data.finished_run = save.id()
+	prof.save()
+	restart.call()
+	check(not save.exists() and save.write({"where": "pews"}) and int(prof.data.cash) == 10, "rewards an ended run was still carrying arrive")
+	save.clear()
+	save.file = files[0]
+	prof.file = files[1]
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
 func test_ending_scene_reaches_credits_and_title() -> void:
 	for id in GameData.load_json("endings").endings.map(func(e): return e.id):
 		EndingRules.pending = id
@@ -6536,7 +6636,8 @@ func _faulty_storage() -> GDScript:
 		"func _rename(a: String, b: String) -> Error:", "\tif fault == \"swap\":", "\t\tskip -= 1", "\t\tif skip < 0:",
 		"\t\t\treturn ERR_CANT_CREATE", "\treturn super(a, b)",
 		"func _write(to: String, text: String) -> bool:", "\tif fault == \"shut\":", "\t\treturn false",
-		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)", ""])
+		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)",
+		"func _remove(path: String) -> Error:", "\treturn ERR_CANT_OPEN if fault == \"stuck\" else super(path)", ""])
 	check(broken.reload() == OK, "the stand-in compiles")
 	return broken
 

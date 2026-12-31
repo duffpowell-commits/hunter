@@ -139,6 +139,11 @@ static func all() -> Dictionary:
 			var g := game(v, "price")
 			g._on_finale()
 			g.get_node("Desk").find_child("Pick_paid_in_full", true, false).pressed.emit(),
+		"the pick didn't save": func(v):
+			var g := game(v, "price")
+			g._on_finale()
+			g.get_node("Desk").find_child("Pick_paid_in_full", true, false).pressed.emit()
+			g.get_node("DeskSure").find_child("Clause", true, false).text = preload("res://scripts/desk_sheet.gd").NOT_SAVED,
 		"voice eaten": func(v): game(v)._on_voice_unlocked(),
 		"pause": func(v): game(v).pause(),
 		"game over": func(v): game(v).game_over(),

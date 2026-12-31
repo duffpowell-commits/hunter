@@ -61,8 +61,10 @@ static func fallback(p: Dictionary, data: Dictionary) -> Dictionary:
 
 
 ## Picked: count the run and remember the ending (once each). The hidden one costs Furfur: his cage is empty from
-## then on, so no TALK, no VENT and no more clauses. What Cain already learned from him, he keeps.
-static func record(p: Dictionary, id: String) -> void:
+## then on, so no TALK, no VENT and no more clauses. What Cain already learned from him, he keeps. `run` is the run
+## this ends (Save.id): the profile remembers it, so that run is over even if its file can't be deleted.
+static func record(p: Dictionary, id: String, run := "") -> void:
+	p["finished_run"] = run
 	p["runs_finished"] = int(p.get("runs_finished", 0)) + 1
 	var seen: Array = p.get("endings", [])
 	if not id.is_empty() and not seen.has(id):
