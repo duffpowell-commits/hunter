@@ -2608,6 +2608,36 @@ func test_the_thumbs_buttons_have_room() -> void:
 	s.reset_for_tests()
 
 
+## The dark strip under HP and money follows the words, longer and shorter, whether or not their box changes size
+## (Codex on 1d81b2c: from $9 to $10000 it stayed as it was). In a running game, both hands.
+func test_the_readouts_strip_follows_its_words() -> void:
+	var s: Node = root.get_node("Settings")
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_strip.json"
+	var prof := _fresh_profile("test_strip_profile")
+	for left: bool in [false, true]:
+		s.values["left_handed"] = left
+		save.clear()
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		root.add_child(g)
+		var wide := []
+		for cash: int in [9, 10000000, 9]:
+			prof.data.cash = cash
+			for i in 4:
+				await process_frame
+			check(("$%d " % cash) in g.profile_label.text, "the line says $%d (%s)" % [cash, g.profile_label.text])
+			for l: Label in [g.hud, g.profile_label]:
+				check(g._back_painted.encloses(g._ink(l)), "%s$%d: the painted strip holds %s %s %s" % ["left-handed, " if left else "", cash, l.name, g._back_painted, g._ink(l)])
+			wide.append(g._back_painted.size.x)
+		check(wide[1] > wide[0] + 30.0 and is_equal_approx(wide[2], wide[0]), "it grew and went back %s" % [wide])
+		g.queue_free()
+		await process_frame
+	_restore_profile(prof)
+	save.clear()
+	save.path = "user://run.json"
+	s.reset_for_tests()
+
+
 ## The round buttons answer like WRR's: a finger just outside still counts, the bare glass between them is still STRIKE's,
 ## COUNTER and DODGE act the moment the finger lands, and they do it while the other thumb holds the stick.
 func test_round_buttons_answer_a_thumb() -> void:
@@ -2622,12 +2652,11 @@ func test_round_buttons_answer_a_thumb() -> void:
 	g.counter_btn.visible = true
 	g.dodge_btn.visible = true
 	await process_frame
-	var click := func(at: Vector2, down: bool) -> void:
-		var e := InputEventMouseButton.new()
-		e.button_index = MOUSE_BUTTON_LEFT
+	var touch := func(finger: int, at: Vector2, down: bool) -> void:
+		var e := InputEventScreenTouch.new()
+		e.index = finger
 		e.pressed = down
 		e.position = g.get_global_transform_with_canvas() * at
-		e.global_position = e.position
 		root.push_input(e, true)
 	var heard := []
 	g.pad.gesture.connect(func(k: String, _v: Vector2): heard.append(k))
@@ -2635,27 +2664,39 @@ func test_round_buttons_answer_a_thumb() -> void:
 	var mid: Vector2 = d.get_global_rect().get_center()
 	check(d._has_point(d.size / 2.0 + Vector2(-d.radius - 6.0, 0)) and not d._has_point(d.size / 2.0 + Vector2(-d.radius - 12.0, 0)), "6 outside the circle counts, 12 doesn't")
 	check(not d._has_point(Vector2(2, 2)), "and the corners of its square aren't the button")
-	var finger := InputEventScreenTouch.new()
-	finger.index = 3
-	finger.position = g.stick.get_global_transform_with_canvas() * g.stick.home()
-	finger.pressed = true
-	root.push_input(finger, true)
-	check(g.stick.held(), "the other thumb is on the stick")
-	click.call(mid, true)
-	check(g.arena.dodges == 1 and d.is_down(), "DODGE rolls when the finger lands, stick held or not (%d)" % g.arena.dodges)
-	click.call(mid, false)
+	# Two fingers from here on: 3 holds the stick the whole time, 1 does the rest.
+	var walk: Vector2 = g.stick.global_position + g.stick.home()
+	touch.call(3, walk, true)
+	check(g.stick.held(), "one thumb is on the stick")
+	touch.call(1, mid, true)
+	check(g.arena.dodges == 1 and d.is_down(), "DODGE rolls when the other lands (%d)" % g.arena.dodges)
+	touch.call(1, mid, false)
 	check(g.arena.dodges == 1 and d.is_down(), "once, and a quick tap is still seen going down")
+	g.arena._dodge_cd = 0.0
+	touch.call(1, mid + Vector2(-d.radius - 6.0, 0), true)
+	touch.call(1, mid + Vector2(-d.radius - 6.0, 0), false)
+	check(g.arena.dodges == 2, "a near miss rolls too (%d)" % g.arena.dodges)
 	var tried: int = g.arena.counters_tried
-	click.call(g.counter_btn.get_global_rect().get_center(), true)
-	check(g.arena.counters_tried == tried + 1, "COUNTER too")
-	click.call(g.counter_btn.get_global_rect().get_center(), false)
-	check(heard.is_empty(), "and STRIKE heard none of it")
+	var c: Vector2 = g.counter_btn.get_global_rect().get_center()
+	touch.call(1, c, true)
+	check(g.arena.counters_tried == tried + 1, "COUNTER acts when it lands")
+	touch.call(1, c, false)
+	check(heard.is_empty(), "and STRIKE heard none of it %s" % [heard])
+	var see: Vector2 = g.sight_btn.get_global_rect().get_center()
+	touch.call(1, see, true)
+	check(not g.arena.demon_sight, "SIGHT waits for the finger to lift")
+	touch.call(1, see, false)
+	check(g.arena.demon_sight, "then it's on")
 	var bare: Vector2 = g.counter_btn.global_position + Vector2(3, 3)      # the corner of its square, outside the circle
-	click.call(bare, true)
-	click.call(bare, false)
+	touch.call(1, bare, true)
+	touch.call(1, bare, false)
 	check(heard == ["light"], "a tap on the glass between them is a strike %s" % [heard])
-	finger.pressed = false
-	root.push_input(finger, true)
+	touch.call(1, bare, true)
+	touch.call(1, bare + Vector2(0, -90), false)
+	check(heard == ["light", "swipe"], "and a swipe from there is a special %s" % [heard])
+	check(g.arena.counters_tried == tried + 1 and g.stick.held(), "neither pressed COUNTER, and the stick never let go")
+	touch.call(3, walk, false)
+	check(not g.stick.held(), "till its thumb lifts")
 	g.queue_free()
 	await process_frame
 	save.clear()

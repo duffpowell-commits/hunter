@@ -49,6 +49,8 @@ var pick_btn: ThumbButton
 var counter_btn: ThumbButton     # pad side, in an arc round STRIKE with DODGE and pick_btn (Dec 31 2026)
 var dodge_btn: ThumbButton
 var sneak_btn: ThumbButton       # stick side, over MOVE; the hunt before the fight
+var _back := Rect2()              # the dark strip under HP and money: where it belongs, and where it was last painted
+var _back_painted := Rect2()
 var sight_btn: ThumbButton       # stick side: Demon Sight
 var sight_tint: ColorRect
 var tutor: Node                  # the guided first hunt, Pews only
@@ -114,6 +116,7 @@ func _ready() -> void:
 		explainer.add_to_group("keep")
 		add_child(explainer)
 	var last := Last.new(func():
+		_fit_back()
 		if paused or over:
 			return
 		if explainer != null and arena.get("encounter_started") == true:
@@ -670,14 +673,28 @@ func _fit_weapon() -> void:
 
 ## The dark strip under HP, money and the goal: over pews and candles the thin lines got lost (Dec 31 2026).
 func _back_readout(read: Control) -> void:
+	if _back.size != Vector2.ZERO:
+		read.draw_style_box(UI.strip(Vector2.ZERO, Color(1, 1, 1, 0.82)), Rect2(_back.position - read.global_position, _back.size))
+	_back_painted = _back
+
+
+## Where that strip belongs right now, on the screen. Asked every frame, after the words have changed: a line that grows
+## without growing its box doesn't redraw what's behind it (Codex on 1d81b2c: $9 to $10000 ran off the end).
+func _fit_back() -> void:
+	var read := get_node_or_null("Readout") as Container
+	if read == null:
+		return
+	read.notification(Container.NOTIFICATION_SORT_CHILDREN)
 	var all := Rect2()
 	for l: Label in read.get_children():
 		if l.text != "":
 			var r := _ink(l)
-			r.position -= read.global_position
 			all = r if all.size == Vector2.ZERO else all.merge(r)
 	if all.size != Vector2.ZERO:
-		read.draw_style_box(UI.strip(Vector2.ZERO, Color(1, 1, 1, 0.82)), all.grow_individual(8, 0, 8, 2))
+		all = all.grow_individual(8, 0, 8, 2)
+	if not all.is_equal_approx(_back) or not _back_painted.is_equal_approx(_back):
+		_back = all
+		read.queue_redraw()
 
 
 # The wide layout, in UI units on a canvas 540 tall and 960 to 1200 wide.

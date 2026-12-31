@@ -17,7 +17,8 @@ layout and the behaviour come from Wash, Rinse, Regret, and every bit of the loo
 4. *The game's lettering is on every button there is*, menus too (`UI.theme()`), a little bigger than the plain letters were.
    HIGH CONTRAST turns it plain, and the round ones flat black and white.
 5. *HP, money and the goal stand on a dark strip*, and STRIKE, MOVE and TAP · HOLD · SWIPE have a dark edge: thin and
-   see-through, they were lost over pews and candles. SCAVENGE's hold fills a ring on its button.
+   see-through, they were lost over pews and candles. SCAVENGE's hold fills a ring on its button. The strip is measured
+   every frame, after the words change: a line can grow without its box growing (Codex on 1d81b2c).
 
 ## 2026-12-30: the game's own lettering and its icon (Claude; Duff: "Mix 1 2 and 4", then "1 and the chip")
 
