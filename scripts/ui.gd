@@ -128,6 +128,7 @@ static func theme() -> Theme:
 			if state == "hover":
 				(sb as StyleBoxTexture).modulate_color = Color(1.18, 1.14, 1.08)
 		t.set_stylebox(state, "Button", sb)
+	t.set_font("font", "Button", drawn)             # the lettering Duff picked, on every button (Dec 31 2026)
 	t.set_color("font_color", "Button", ink())
 	t.set_color("font_pressed_color", "Button", ACCENT if hc else Color("fff0d6"))
 	t.set_color("font_hover_color", "Button", ink())
@@ -160,7 +161,7 @@ static func button(text: String, on_press: Callable = Callable(), h: int = MIN_T
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_filter = Control.MOUSE_FILTER_PASS   # a finger drag that starts on a button still scrolls its list
 	b.custom_minimum_size = Vector2(0, h)
-	b.add_theme_font_size_override("font_size", font_size(24))
+	b.add_theme_font_size_override("font_size", font_size(26))
 	if on_press.is_valid():
 		b.pressed.connect(func():
 			var a: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Audio")
@@ -272,18 +273,20 @@ static func columns(n: int = 2, wrap := true) -> GridContainer:
 ## A button whose size is fixed by where it sits (the fight's corner buttons): the words shrink to fit it,
 ## so a longer label or bigger text never pushes it over the button next door.
 static func set_fitted(b: Button, text: String, base: int = 24) -> void:
+	if b.has_method("say"):               # a round one fits its own words
+		b.call("say", text)
+		return
 	var want := font_size(base)
 	if b.text == text and b.get_meta("fitted", 0) == want:
 		return
 	b.text = text
 	b.set_meta("fitted", want)
 	var room := Vector2(absf(b.offset_right - b.offset_left) - 40, b.custom_minimum_size.y - 20)
-	b.add_theme_font_size_override("font_size", fit_size(text, want, room))
+	b.add_theme_font_size_override("font_size", fit_size(text, want, room, drawn))
 
 
 ## The biggest font size, up to `want`, at which `text` (one line per line break) fits `room`.
-static func fit_size(text: String, want: int, room: Vector2) -> int:
-	var f := ThemeDB.fallback_font
+static func fit_size(text: String, want: int, room: Vector2, f: Font = ThemeDB.fallback_font) -> int:
 	var n := want
 	while n > 12:
 		var s := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, n)
@@ -293,20 +296,35 @@ static func fit_size(text: String, want: int, room: Vector2) -> int:
 	return n
 
 
+## A word painted straight onto the glass, centred on `at` (its foot) and dark-edged, so it reads over a candle as well
+## as over the dark: STRIKE, MOVE and the line under them.
+static func write(on: CanvasItem, at: Vector2, text: String, base: int, room: float) -> void:
+	var n := fit_size(text, font_size(base), Vector2(room, 200), drawn)
+	var from := at - Vector2(drawn.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x / 2.0, 0)
+	on.draw_string_outline(drawn, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, n, 6, Color(0.04, 0.03, 0.02, 0.9))
+	on.draw_string(drawn, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, n, ink())
+
+
 ## In the fight: a strip across the top between the two columns of buttons, under the HP readout. The pad
 ## side keeps more room (combo and weapon sit there), and it mirrors with LEFT-HANDED CONTROLS.
 const STICK_SIDE := 192
 const PAD_SIDE := 302
+## With LARGE or HUGE text it reaches down beside the round buttons, so it keeps between SIGHT and COUNTER.
+const STICK_SIDE_BIG := 254
+const PAD_SIDE_BIG := 316
 
 static func top_strip(c: Control) -> void:
 	var s := _s()
 	var left: bool = s != null and s.get_value("left_handed")
 	c.anchor_left = 0.0
 	c.anchor_right = 1.0
-	c.offset_left = PAD_SIDE if left else STICK_SIDE
-	c.offset_right = -(STICK_SIDE if left else PAD_SIDE)
+	var big := font_size(100) > 100
+	var by_stick := STICK_SIDE_BIG if big else STICK_SIDE
+	var by_pad := PAD_SIDE_BIG if big else PAD_SIDE
+	c.offset_left = by_pad if left else by_stick
+	c.offset_right = -(by_stick if left else by_pad)
 	var read := c.get_parent().get_node_or_null("Readout") as Control
-	c.offset_top = maxf(96.0, read.get_rect().end.y + 4.0 if read != null else 0.0)
+	c.offset_top = maxf(96.0, read.get_rect().end.y + 9.0 if read != null else 0.0)
 	c.offset_bottom = c.offset_top
 
 ## The other place for a line in a box: along the bottom, between the buttons. `slot` = left edge, right edge, lowest line.

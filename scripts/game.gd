@@ -28,6 +28,7 @@ const VoiceBox = preload("res://scripts/voice_box.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const VirtualStick = preload("res://scripts/virtual_stick.gd")
 const SwipePad = preload("res://scripts/swipe_pad.gd")
+const ThumbButton = preload("res://scripts/thumb_button.gd")
 
 var level := 1               # the round: +1 for every knockout
 var score := 0               # knockouts
@@ -44,11 +45,13 @@ var limped := false          # M4: came home from a lost hunt (LIMP HOME): Furfu
 var combo_label: Label
 var weapon_label: Label
 var pause_btn: Button
-var pick_btn: Button
-var counter_btn: Button          # free-flow (Nov 26): pad side, above the strike ring
-var dodge_btn: Button            # pad side, under the strike ring
-var sneak_btn: Button            # stick side, Pews before the fight
-var sight_btn: Button            # stick side: Demon Sight
+var pick_btn: ThumbButton
+var counter_btn: ThumbButton     # pad side, in an arc round STRIKE with DODGE and pick_btn (Dec 31 2026)
+var dodge_btn: ThumbButton
+var sneak_btn: ThumbButton       # stick side, over MOVE; the hunt before the fight
+var _back := Rect2()              # the dark strip under HP and money: where it belongs, and where it was last painted
+var _back_painted := Rect2()
+var sight_btn: ThumbButton       # stick side: Demon Sight
 var sight_tint: ColorRect
 var tutor: Node                  # the guided first hunt, Pews only
 var explainer: Node              # one-line explainers for the HUD numbers (8.5 pass)
@@ -113,6 +116,7 @@ func _ready() -> void:
 		explainer.add_to_group("keep")
 		add_child(explainer)
 	var last := Last.new(func():
+		_fit_back()
 		if paused or over:
 			return
 		if explainer != null and arena.get("encounter_started") == true:
@@ -225,11 +229,12 @@ func _build() -> void:
 	read.add_theme_constant_override("separation", 0)
 	read.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(read)
+	read.draw.connect(_back_readout.bind(read))
 	hud = UI.label("", 24)
 	hud.name = "Hud"
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	read.add_child(hud)
-	profile_label = UI.label("", 17, UI.DIM)
+	profile_label = UI.label("", 18, UI.ink())
 	profile_label.name = "Profile"
 	profile_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	read.add_child(profile_label)
@@ -239,6 +244,7 @@ func _build() -> void:
 		l.add_theme_constant_override("outline_size", 6)
 	combo_label = UI.title("", 36, UI.ACCENT)
 	combo_label.name = "Combo"
+	combo_label.add_theme_font_size_override("font_size", mini(UI.font_size(36), 40))      # it stands between HEAL and the context button
 	combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Combo and weapon: the pocket on the pad side between HEAL and the context button.
 	var tally := VBoxContainer.new()
@@ -265,42 +271,26 @@ func _build() -> void:
 	add_child(legend)
 	pause_btn = UI.button("PAUSE", pause)
 	_corner(pause_btn, left, true, SIDE_W)
+	UI.set_fitted(pause_btn, "PAUSE", 29)
 	# A crafted poultice, in the field or a raid (hidden when there's none or HP is full).
 	heal_btn = UI.button("HEAL", heal)
 	heal_btn.name = "Heal"
 	# The pad side's top corner: opposite PAUSE, and beside the voice box, never under it (it ate the tap).
 	_corner(heal_btn, not left, true, SIDE_W)
-	# Context button on the pad side (BUILD_SPEC: INTERACT / SCAVENGE / FINISH go here).
-	pick_btn = UI.button("PICK UP", _context_pressed, ACTION_H)
-	pick_btn.name = "PickUp"
+	UI.set_fitted(heal_btn, "HEAL", 29)
+	# The fight's buttons (Dec 31 2026, Duff: "Buttons need spacing and font love ... think of wrr and how its
+	# buttons work"): round ones in an arc about each thumb's ring, so every gap is GAP_ROUND or more. Pad side,
+	# round STRIKE from its foot to its head: DODGE, COUNTER, then the context button (INTERACT / SCAVENGE /
+	# FINISH go there). Stick side, over MOVE: SNEAK and SIGHT. STRIKE itself hasn't moved.
+	# DODGE and COUNTER act when the finger lands: a "!" doesn't wait for it to lift.
+	pick_btn = _round("PickUp", "PICK UP", _context_pressed, not left, CONTEXT_AT, CONTEXT_R)
 	# M9: SCAVENGE is a hold (BUILD_SPEC: "a 1 s hold-to-search ring"). Every other action is a tap.
 	pick_btn.button_down.connect(_search_begin)
 	pick_btn.button_up.connect(_search_cancel)
-	# 260 wide: COLLECT PLATE and RETURN HOME didn't fit in 200 (M2 review).
-	# Nov 26 (8.5 pass): it sat right over the middle of the attack pad, so a first-timer's
-	# attack taps in the lair opened station sheets. It sits above the ring, a finger clear of it.
-	_corner(pick_btn, not left, false, CONTEXT_W)
-	_lift(pick_btn, SwipePad.HOME.y + SwipePad.RING + UI.GAP)
-	# Nov 26 free-flow pass (Duff tapped "Buttons + swipe specials"): COUNTER, DODGE, SNEAK and SIGHT are
-	# buttons; the pad itself stays STRIKE: tap, hold, swipe.
-	# Wide (Dec 22 2026): each thumb has a corner. Pad side: the ring in the corner, DODGE beside it,
-	# COUNTER over DODGE, the context button over the ring. Stick side: the stick in the corner, SNEAK
-	# and SIGHT in a column over it.
-	counter_btn = UI.button("COUNTER", _counter, ACTION_H)
-	counter_btn.name = "Counter"
-	_corner(counter_btn, not left, false, ACTION_W, RING_SIDE)
-	_lift(counter_btn, BOTTOM + ACTION_H + UI.GAP)
-	dodge_btn = UI.button("DODGE", _dodge, ACTION_H)
-	dodge_btn.name = "Dodge"
-	_corner(dodge_btn, not left, false, ACTION_W, RING_SIDE)
-	sneak_btn = UI.button("SNEAK", _sneak)
-	sneak_btn.name = "Sneak"
-	_corner(sneak_btn, left, true, SIDE_W)
-	_drop(sneak_btn, COLUMN_TOP)
-	sight_btn = UI.button("SIGHT", _sight)
-	sight_btn.name = "Sight"
-	_corner(sight_btn, left, true, SIDE_W)
-	_drop(sight_btn, COLUMN_TOP + UI.MIN_TOUCH + UI.GAP)
+	counter_btn = _round("Counter", "COUNTER", _counter, not left, COUNTER_AT, COUNTER_R, true)
+	dodge_btn = _round("Dodge", "DODGE", _dodge, not left, DODGE_AT, DODGE_R, true)
+	sneak_btn = _round("Sneak", "SNEAK", _sneak, left, SNEAK_AT, SNEAK_R)
+	sight_btn = _round("Sight", "SIGHT", _sight, left, SIGHT_AT, SNEAK_R)
 	_fit_captions()
 	sight_tint = ColorRect.new()
 	sight_tint.name = "SightTint"
@@ -320,7 +310,7 @@ func _fit_captions() -> void:
 	var left: bool = _settings.get_value("left_handed")
 	var legend := get_node_or_null("Legend") as Control
 	var keys := legend != null and legend.visible
-	var pad_room: float = RING_SIDE + ACTION_W + UI.GAP
+	var pad_room: float = COUNTER_AT.x + COUNTER_R + UI.GAP
 	var stick_room: float = maxf(VirtualStick.HOME.x + 80, legend.size.x + 24.0 if keys else 0.0)
 	stick.quiet = keys
 	stick.queue_redraw()
@@ -666,17 +656,45 @@ func _corner(b: Button, right: bool, top: bool, w: int, inset: int = EDGE) -> vo
 	add_child(b)
 
 
-## Move a bottom button so its lower edge is `up` above the bottom of the screen.
-func _lift(b: Button, up: float) -> void:
-	var h := b.custom_minimum_size.y
-	b.offset_top = -up - h
-	b.offset_bottom = -up
+## One of the thumbs' round buttons, centred `at` in from its side and up from the bottom.
+func _round(name_: String, words: String, does: Callable, right: bool, at: Vector2, radius: float, at_once := false) -> ThumbButton:
+	var b := ThumbButton.new()
+	b.name = name_
+	b.setup(words, radius, does, at_once)
+	b.dock(right, at)
+	add_child(b)
+	return b
 
 
-## Move a top button so its upper edge is `down` below the top of the screen.
-func _drop(b: Button, down: float) -> void:
-	b.offset_top = down
-	b.offset_bottom = down + b.custom_minimum_size.y
+## The weapon count on one line, however big the text is: the context button is right under it.
+func _fit_weapon() -> void:
+	weapon_label.add_theme_font_size_override("font_size", UI.fit_size(weapon_label.text, mini(UI.font_size(20), 23), Vector2(CONTEXT_W, 60)))
+
+
+## The dark strip under HP, money and the goal: over pews and candles the thin lines got lost (Dec 31 2026).
+func _back_readout(read: Control) -> void:
+	if _back.size != Vector2.ZERO:
+		read.draw_style_box(UI.strip(Vector2.ZERO, Color(1, 1, 1, 0.82)), Rect2(_back.position - read.global_position, _back.size))
+	_back_painted = _back
+
+
+## Where that strip belongs right now, on the screen. Asked every frame, after the words have changed: a line that grows
+## without growing its box doesn't redraw what's behind it (Codex on 1d81b2c: $9 to $10000 ran off the end).
+func _fit_back() -> void:
+	var read := get_node_or_null("Readout") as Container
+	if read == null:
+		return
+	read.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	var all := Rect2()
+	for l: Label in read.get_children():
+		if l.text != "":
+			var r := _ink(l)
+			all = r if all.size == Vector2.ZERO else all.merge(r)
+	if all.size != Vector2.ZERO:
+		all = all.grow_individual(8, 0, 8, 2)
+	if not all.is_equal_approx(_back) or not _back_painted.is_equal_approx(_back):
+		_back = all
+		read.queue_redraw()
 
 
 # The wide layout, in UI units on a canvas 540 tall and 960 to 1200 wide.
@@ -684,12 +702,21 @@ const EDGE := 24                  # in from the side
 const TOP := 14
 const BOTTOM := 24
 const SIDE_W := 150               # PAUSE, HEAL, SNEAK, SIGHT
-const COLUMN_TOP := 122           # SNEAK, under PAUSE with room to miss
-const CONTEXT_W := 260
-const ACTION_W := 152             # COUNTER, DODGE
-const ACTION_H := 86
-const LEGEND_ROOM := Vector2(280, 190)     # the controls list: between SIGHT and the bottom edge
-const RING_SIDE := 206            # in from the side to COUNTER and DODGE: past the ring, plus a gap
+const COLUMN_TOP := 122           # the thumbs' halves start under PAUSE
+const CONTEXT_W := 260            # the hits and the weapon count
+const LEGEND_ROOM := Vector2(280, 176)     # the controls list: between SIGHT and the bottom edge
+# The round ones: centres, in from their side and up from the bottom. STRIKE is SwipePad.HOME (118, 146), 70 round;
+# MOVE is VirtualStick.HOME (130, 146), 60 round. test_the_thumbs_buttons_have_room holds the gaps.
+const GAP_ROUND := 24.0
+const CONTEXT_AT := Vector2(118, 300)
+const CONTEXT_R := 58.0
+const COUNTER_AT := Vector2(250, 224)
+const COUNTER_R := 54.0
+const DODGE_AT := Vector2(252, 84)
+const DODGE_R := 52.0
+const SNEAK_AT := Vector2(72, 280)
+const SIGHT_AT := Vector2(194, 280)
+const SNEAK_R := 48.0
 
 
 func _refresh_hud() -> void:
@@ -734,22 +761,23 @@ func _refresh_hud() -> void:
 	var w_max: int = arena.combat.durability_max if arena.combat.durability_max > 0 else int(arena.weapon_data[w].durability) if w != "" else 0
 	weapon_label.visible = w != ""
 	weapon_label.text = "%s %d/%d" % [arena.weapon_data[w].name, arena.combat.durability, w_max] if w != "" else ""
-	weapon_label.add_theme_font_size_override("font_size", UI.fit_size(weapon_label.text, UI.font_size(20), Vector2(CONTEXT_W, 60)))
+	_fit_weapon()
 	_refresh_actions()
+	pick_btn.fill = search_t / maxf(float(arena.get("search_hold")), 0.01) if searching and _is_search() else 0.0
 	if arena.has_method("context_label"):
 		var label := str(arena.call("context_label"))
 		pick_btn.visible = bool(arena.call("context_visible"))
 		if _is_search():
-			# The ring, as text a phone can read: SEARCHING ●●●○○ while held, HOLD TO SCAVENGE before.
+			# The button's own ring fills while it's held (the dots say the same in its label), HOLD: SCAVENGE before.
 			var dots := int(5.0 * search_t / maxf(float(arena.get("search_hold")), 0.01))
 			label = "SEARCHING " + "●".repeat(dots) + "○".repeat(5 - dots) if searching else "HOLD: SCAVENGE"
-		UI.set_fitted(pick_btn, label)
+		pick_btn.say(label)
 	else:
-		UI.set_fitted(pick_btn, "PICK UP")
+		pick_btn.say("PICK UP")
 		pick_btn.visible = arena.can_pick_up
 
 
-## The free-flow buttons: COUNTER lights up (colour + "> ! <" under the word) while an enemy shows "!".
+## The free-flow buttons: COUNTER glows (a ring round it, and "> ! <" under the word) while an enemy shows "!".
 func _refresh_actions() -> void:
 	if counter_btn == null:
 		return
@@ -758,13 +786,15 @@ func _refresh_actions() -> void:
 	counter_btn.visible = fight
 	dodge_btn.visible = fight
 	var ready: bool = arena.counter_ready()
-	UI.set_fitted(counter_btn, "COUNTER\n> ! <" if ready else "COUNTER")
-	UI.set_fitted(dodge_btn, "DODGE")
-	counter_btn.modulate = UI.key("warn") if ready else Color(1, 1, 1, 0.75)
+	counter_btn.say("COUNTER\n> ! <" if ready else "COUNTER")
+	counter_btn.glow = ready
+	counter_btn.dull = not ready
 	sneak_btn.visible = alive and arena.has_method("stealth_allowed") and arena.call("stealth_allowed") == true
-	UI.set_fitted(sneak_btn, "SNEAK: ON" if arena.sneak else "SNEAK")
+	sneak_btn.say("SNEAK: ON" if arena.sneak else "SNEAK")
+	sneak_btn.lit = arena.sneak
 	sight_btn.visible = alive
-	UI.set_fitted(sight_btn, "SIGHT: ON" if arena.demon_sight else "SIGHT")
+	sight_btn.say("SIGHT: ON" if arena.demon_sight else "SIGHT")
+	sight_btn.lit = arena.demon_sight
 	sight_tint.visible = arena.demon_sight
 
 
