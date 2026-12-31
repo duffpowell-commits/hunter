@@ -18,8 +18,8 @@ mark (docs/FULL_GAME_SCOPE.md section 4, item 6). So corruption no longer decide
    The nine still pictures behind the old cards are gone. The desk stands half a metre nearer than in the fight, so someone can sit behind it.
 5. *The marks* (`scripts/ending_marks.gd`): cracks on the hand that signed; a shadow with horns (he casts his transition's);
    two scars at his hairline; Furfur's chain round his wrist. They show in the endings only. A new run starts without them.
-6. *New models, all made here, no paid tool*: Ruth Vantre (Cain's own painted face moved into a woman near sixty: his eyes, his
-   curls going grey, a plain dress and a cardigan; no costume, no tell), Price's chair (in the fight too, behind his desk), files,
+6. *New models, all made here, no paid tool*: Ruth Vantre (Cain's own painted face moved into a woman near sixty: his eyes, a
+   grey bob to the jaw, a plain dress and a cardigan; no costume, no tell), Price's chair (in the fight too, behind his desk), files,
    the contract whole and torn, the chain. Price's desk was baked again: its paper stacks were bent out of shape close up.
 7. *Left as it is*: a mercy costs $10, and only the church's plate and the Casino's slot give cash, so PAID IN FULL takes
    about one extra hunt in the church and KILLING THE UNKILLABLE about two or three.
