@@ -4409,8 +4409,8 @@ func test_objection_voids_specials_and_a_loophole_answers() -> void:
 func test_endings_and_record() -> void:
 	var data := GameData.load_json("endings")
 	for e: Dictionary in data.endings:
-		check(e.cards.size() >= 1 and not str(e.title).is_empty(), "%s has a title and cards" % e.id)
-		for card: Array in e.cards:
+		check(e.shots.size() >= 2 and not e.shots[0].has("say") and not str(e.title).is_empty(), "%s has a title and a scene" % e.id)
+		for card: Array in e.shots.slice(1).map(func(x): return x.say):
 			check(card.size() == 2 and str(card[0]).length() <= 70, "%s: a card is two short lines" % e.id)
 	var credits := JSON.stringify(data.credits)
 	for word in ["Claude", "Grok", "ChatGPT", "Codex", "Gemini", "Anthropic", "OpenAI", " AI"]:
@@ -5658,9 +5658,11 @@ func test_everything_has_its_paint() -> void:
 			check(UIx.picture("faces", v.get_basename()) != null, "%s has a face" % v.get_basename())
 	var ends: Dictionary = GameData.load_json("endings")
 	for e: Dictionary in ends.endings:
-		check(e.get("art", []).size() == e.cards.size() + 1, "ending %s: one picture for the title and each card" % e.id)
-		for p: String in e.get("art", []):
-			check(ResourceLoader.exists("res://assets/art/cards/%s.jpg" % p), "ending %s: %s is there" % [e.id, p])
+		for shot: Dictionary in e.shots:
+			for who: String in shot.get("who", {}):
+				check(ResourceLoader.exists(str(GameData.load_json("people").people[who].human.mesh)), "ending %s: %s is painted" % [e.id, who])
+			for p: Dictionary in shot.get("props", []):
+				check(ResourceLoader.exists("res://assets/models/%s.glb" % p.mesh), "ending %s: %s is painted" % [e.id, p.mesh])
 	for piece: String in PaintX.MARK_EDGE:
 		var mark := PaintX.ground(piece, 2.0, Color.WHITE)
 		var half: float = (mark.mesh as QuadMesh).size.x / 2.0
@@ -5976,7 +5978,7 @@ func test_the_lettering() -> void:
 	check(wide.size() == 1, "numbers are equally wide %s" % [wide])
 	for card: Array in load("res://scripts/intro.gd").CARDS:
 		words.append(str(card[0]).to_upper().replace("\n", " "))
-	for l: Array in GameData.load_json("endings").endings.map(func(e): return e.cards).reduce(func(a, b): return a + b):
+	for l: Array in GameData.load_json("endings").endings.map(func(e): return e.shots.slice(1).map(func(x): return x.say)).reduce(func(a, b): return a + b):
 		words.append(str(l[0]).to_upper())
 	# The name of the game: a picture, whole on a 960x540 screen and a wide phone, clear of the menu, at every text size.
 	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
@@ -6085,8 +6087,108 @@ func test_high_contrast_turns_live_words_plain() -> void:
 	s.reset_for_tests()
 
 
-## Vig's play of build 210: FIRST NAME ON THE LIST ran over Brother Vesper's face. No line of the introduction or of
-## any ending covers a face in the picture behind it, on a 16:9 screen or a wide phone, at any text size.
+## Where a story card's words stand on the screen.
+func _story_words(t: Control) -> Array[Rect2]:
+	var words: Array[Rect2] = [t.get_node("Story/Stroke").get_global_rect().grow_individual(-290, 0, -290, 0)]
+	for l: Label in [t.text, t.sub]:
+		if not l.text.is_empty():
+			var wide: float = l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, l.size.x, l.get_theme_font_size("font_size")).x
+			words.append(Rect2(l.get_global_rect().get_center().x - wide / 2.0, l.global_position.y, wide, l.size.y))
+	return words
+
+
+## The four endings, played (Dec 31 2026). In every shot, at every moment: whoever is in it is moving (Duff's
+## animation standard), nobody floats, sinks or walks through the desk, the lines stay in the bottom quarter and off every face,
+## and each ending leaves its own mark.
+func test_ending_scenes() -> void:
+	const Marks = preload("res://scripts/ending_marks.gd")
+	var s: Node = root.get_node("Settings")
+	s.reset_for_tests()
+	var covered := {}
+	var marks := {}
+	for e: Dictionary in GameData.load_json("endings").endings:
+		for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
+			var v := SubViewport.new()
+			v.size = size
+			root.add_child(v)
+			EndingRules.pending = e.id
+			var t: Control = load("res://scenes/ending.tscn").instantiate()
+			v.add_child(t)
+			t.set_process(false)
+			t.stage.set_process(false)
+			for n in e.shots.size():
+				t.i = n - 1
+				t._show()
+				var shot: Dictionary = e.shots[n]
+				for who: String in shot.who:
+					if shot.who[who].has("mark"):
+						marks[e.id] = marks.get(e.id, []) + [shot.who[who].mark]
+						check(who == "cain" and t.stage.actors[who].skeleton.get_children().any(func(k): return k.is_in_group(Marks.GROUP)), "%s: Cain wears the %s" % [e.id, shot.who[who].mark])
+				var rects := {}
+				for text: int in [1, 2, 3]:
+					s.values["text_size"] = text
+					t._show()
+					t._low_words()
+					await process_frame
+					await process_frame
+					rects[text] = _story_words(t)
+					check(rects[text].all(func(w): return w.position.y >= size.y * 0.72 and w.end.y <= size.y), "%s shot %d, text %d: the words stay along the bottom" % [e.id, n + 1, text])
+				var secs: float = maxf(4.0, float(shot.cam[5]) if shot.cam.size() > 5 else 0.0)
+				for moment in 33:
+					t.stage._step(secs / 32.0 if moment > 0 else 0.0)
+					for who: String in shot.who:
+						var c: Node3D = t.stage.actors[who]
+						var what := "%s shot %d, %s at %.1f s" % [e.id, n + 1, who, t.stage.t]
+						c.anim.advance(secs / 32.0)
+						c.skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+						check(c.anim.is_playing() or c.anim.assigned_animation in ["Death01", "Sitting_Enter"], what + ": moving")
+						check(absf(c.position.y) < 0.01, what + ": on the floor")
+						if str(shot.get("place", "price")) == "price":
+							check(not Rect2(-1.75, -7.42, 3.5, 0.84).has_point(Vector2(c.position.x, c.position.z)), what + ": not in the desk")
+						var head: Transform3D = c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone("Head"))
+						var at: Vector3 = head * Vector3(0, 0.09, 0.05)
+						var cam: Camera3D = t.stage.cam
+						if cam.is_position_behind(at) or head.basis.z.dot(cam.global_position - at) < 0.0:
+							continue                          # his back, or he isn't in it
+						var px: Vector2 = cam.unproject_position(at)
+						var tall: float = px.distance_to(cam.unproject_position(at + cam.global_basis.y * 0.12))
+						var face := Rect2(px - Vector2(tall * 0.75, tall), Vector2(tall * 1.5, tall * 2.0))
+						for text: int in rects:
+							for w: Rect2 in rects[text]:
+								if w.intersects(face):
+									covered["%s %d %s %s text %d" % [e.id, n + 1, who, size, text]] = "%d under" % int(face.end.y - w.position.y)
+			v.free()
+	EndingRules.pending = ""
+	s.reset_for_tests()
+	check(covered.is_empty(), "no words over a face: %s" % [covered])
+	check(marks == {"the_devil_you_owe": marks.the_devil_you_owe, "new_partner": marks.new_partner, "paid_in_full": marks.paid_in_full, "killing_the_unkillable": marks.killing_the_unkillable}
+		and marks.values().all(func(m): return m.all(func(x): return x == m[0])) and marks.values().map(func(m): return m[0]) == ["cracks", "shadow", "scars", "chain"], "four endings, four marks: %s" % [marks])
+
+
+## The hidden one ends in the dark, by itself: no tap, no words, then the names.
+func test_the_last_ending_cuts_to_black() -> void:
+	EndingRules.pending = "killing_the_unkillable"
+	var t: Control = load("res://scenes/ending.tscn").instantiate()
+	root.add_child(t)
+	await process_frame
+	t.set_process(false)
+	t.stage.set_process(false)
+	for n in t.cards().size():
+		t.next()
+	t._process(0.1)
+	check(not t.black.visible and not t.in_credits, "she's still in the chair")
+	t.stage._step(float(t.ending.shots[-1].dark) + 0.01)
+	t._process(0.1)
+	check(t.black.visible and not t.get_node("Story").visible and not t.skip.visible and not t.in_credits, "black, and nothing is said about why")
+	t._process(t.BLACK)
+	check(t.in_credits and t.black.visible and t.skip.visible, "then the names, over the black")
+	t.queue_free()
+	await process_frame
+	EndingRules.pending = ""
+
+
+## Vig's play of build 210: FIRST NAME ON THE LIST ran over Brother Vesper's face. No line of the introduction
+## covers a face in the picture behind it, on a 16:9 screen or a wide phone, at any text size. (The endings: test_ending_scenes.)
 ## tools/render_cards.gd writes down where the faces are.
 func test_no_story_line_covers_a_face() -> void:
 	var s: Node = root.get_node("Settings")
@@ -6094,20 +6196,17 @@ func test_no_story_line_covers_a_face() -> void:
 	s.set_value("high_contrast", false)
 	var faces: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/cards/faces.json"))
 	check(faces.values().any(func(f): return not f.is_empty()), "there are faces to keep off")
-	var endings: Array = GameData.load_json("endings").endings
 	var covered := {}
 	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
 		for text: int in [1, 2, 3]:
 			s.values["text_size"] = text
-			for story: Variant in ["intro"] + endings:
+			for story: String in ["intro"]:
 				var v := SubViewport.new()
 				v.size = size
 				root.add_child(v)
-				var t: Control = load("res://scenes/%s.tscn" % ("intro" if story is String else "ending")).instantiate()
+				var t: Control = load("res://scenes/%s.tscn" % story).instantiate()
 				v.add_child(t)
-				if story is Dictionary:
-					t.ending = story
-				for i in range(0 if story is String else -1, t.CARDS.size() if story is String else t.cards().size()):
+				for i in t.CARDS.size():
 					t.i = i
 					t._show()
 					for k in 3:
@@ -6116,11 +6215,7 @@ func test_no_story_line_covers_a_face() -> void:
 					check(faces.has(card), "%s's faces are written down" % card)
 					var full: Vector2 = t.picture.texture.get_size()
 					var fit := maxf(size.x / full.x, size.y / full.y)
-					var words: Array[Rect2] = [t.get_node("Story/Stroke").get_global_rect().grow_individual(-290, 0, -290, 0)]
-					for l: Label in [t.text, t.sub]:
-						if not l.text.is_empty():
-							var wide: float = l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, l.size.x, l.get_theme_font_size("font_size")).x
-							words.append(Rect2(l.get_global_rect().get_center().x - wide / 2.0, l.global_position.y, wide, l.size.y))
+					var words := _story_words(t)
 					for f: Array in faces.get(card, []):
 						var tall: float = f[2] * full.y * fit
 						var at := Vector2(size) / 2.0 + (Vector2(f[0], f[1]) - Vector2(0.5, 0.5)) * full * fit

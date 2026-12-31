@@ -22,6 +22,7 @@ KayKit sources (not shipped, `kaykit_src/` has `.gdignore`):
 | `people/{gus,rook,ines,hollis,loan_shark,dealer,stone_brute,chiseler,duelist,nanny,clerk,security,raider,furfur}.glb` + textures | The rest of the cast (the bosses' and Furfur's heads redone Dec 24, 2026, same method), same skeleton and bone lengths | 3 Eyed Fox Studios, not CC0 |
 | `people/grub.glb`, `casino/slot.glb`, `casino/roulette.glb`, `ballroom/chandelier.glb`, `nursery/crib.glb`, `nursery/cribb.glb` + textures | Shapes generated with Meshy (Duff's plan and credits, Dec 23, 2026), then cut down, reshaped and repainted in code by Claude to match the rest | Made with Duff's own Meshy credits |
 | `lair/*.glb`, `casino/*.glb`, `quarry/*.glb`, `ballroom/*.glb`, `nursery/*.glb`, `price/*.glb` + textures (all but the Meshy shapes above) | Cain's apartment and the five other realms: rooms, furniture, weapons, pickups, trophies, traps. Built and painted by hand in code by Claude for this game | 3 Eyed Fox Studios, not CC0 |
+| `people/ruth.glb`, `cain/cain_hand.glb`, `cain/cain_scars.glb`, `price/{chair,contract,torn_l,torn_r,file,file_open,cuff}.glb` + textures | The endings (Dec 31, 2026): Ruth Vantre, the marks on Cain, what lies on Price's desk. Built and painted by hand in code by Claude for this game | 3 Eyed Fox Studios, not CC0 |
 
 List every new model or clip pack here.
 

@@ -16,6 +16,13 @@ in every PR**, not only at the end: the log at the bottom is the running record.
 - A new screen goes in `tests/wide_screens.gd`; the fit test and `tools/render_wide.gd` pick it up.
 - Play it at the shape of Duff's phone with `SIZE=1560x720 tools/autoplay.sh`.
 
+## The endings (Dec 31 2026)
+- The player picks one at Price's desk; what he did for Furfur decides which are there. Why and how: docs/DECISIONS.md, 2026-12-31.
+- A shot is one line in `data/endings.json` "shots"; the format is at the top of `scripts/ending_stage.gd`. Look at it with
+  `tools/render_endings.gd` (stills or a film's frames). `test_ending_scenes` plays every shot: everyone moving, no face under words.
+- `tools/fullrun.sh --ending new_partner` (or any of the four) plays from NEW GAME, earns it in the cage and picks it.
+- Still open from M12: choices that lower corruption, ERASE EVERYTHING.
+
 ## Lettering and icon (Dec 30 2026)
 - A story card uses `UI.story()`, a new heading `UI.title()`, a new name or warning in the world
   `UI.letter(Label3D.new())`, all else `UI.label()`.
@@ -118,16 +125,12 @@ No new content; it makes the next four realms cheap and gives a way to prove the
 - LOOPHOLE: with one contract clause read in Furfur's cage, the context button throws out an
   objection and hurts him. Without one the fight is still winnable with plain strikes.
 - Price is the finale (`"finale": true`): no FINISH or EAT, he is never a voice. COLLECT calls
-  `game.gd _on_finale`: picks the ending by corruption band (`scripts/ending_rules.gd`,
-  `data/endings.json`), records it in the profile (`runs_finished`, `endings`), clears the run
+  `game.gd _on_finale`: picked the ending by corruption band until Dec 31 (now: his desk, above), records it in the profile (`runs_finished`, `endings`), clears the run
   save and opens `scenes/ending.tscn` (`scripts/ending.gd`: title card, cards, credits roll, title).
 - Voice `data/voices/hollis.json`, trophy in `data/trophies.json`. Every trophy and voice special
   now gets TUNE sliders automatically (`lair_tuning.gd generated()`).
 - Checks: 8 rule tests for M8, 9 autoplay lines (`NURSERY ...`, `PRICE ...`, `ENDING CREDITS PASS`),
   and `tools/fullrun.sh` reaches credits on seeds 1-5 (seed 1 twice, identical).
-- **Known gap, by design until M10-M12:** a run that finishes every boss CLEAN ends at corruption
-  80, so every run today gets the third ending (THE DEVIL YOU OWE). The other two need the
-  corruption-lowering mercy choices (grudge quests, Wren). The band rule itself is tested.
 - Writing in the realm files, voices and endings is placeholder: Torque or Blitzo reviews it, Duff signs it off.
 
 ## Milestone 9: realm depth (2026-12-16)
@@ -241,6 +244,7 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-31 Claude: the four endings. A pick at Price's desk in place of the corruption bands, a live scene and a mark for each, Ruth.
 - 2026-12-30 Claude: #57 joined with main 46265922 (#58, the painted game). A kill now also switches off `hook_reach`: a new
   solver on Cain's skeleton has to go in both lists in `kill_scene.gd` (`_seat`, `finish`), or it bends him mid-kill. And a
   HUD button held down before a kill is dropped with the thumbs (HEAL fired when it was let go afterwards).
