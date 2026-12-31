@@ -140,6 +140,7 @@ jobs:
           grep -nE "^(version|package)/" export_presets.cfg
           echo "APK=$REPO_NAME.apk" >> $GITHUB_ENV
           echo "DEV_APK=$REPO_NAME-dev.apk" >> $GITHUB_ENV
+          echo "PACKAGE=com.duffpowell.$SLUG" >> $GITHUB_ENV
       - name: Import
         run: timeout 300 godot --headless --path . --import || true
       - name: Export both Android APKs
@@ -153,31 +154,20 @@ jobs:
           GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/debug.keystore
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        shell: bash                        # with pipefail, so a failed export isn't hidden by tee
         run: |
           mkdir -p build/android
           godot --headless --path . --export-release "Android" build/android/$APK 2>&1 | tee export.log
           godot --headless --path . --export-debug "Android" build/android/$DEV_APK 2>&1 | tee -a export.log
           grep -A8 "configuration errors" export.log || true
-          test -f build/android/$APK && test -f build/android/$DEV_APK
+          test -f build/android/$APK
+          test -f build/android/$DEV_APK
           ls -la build/android
-      - name: Check both APKs can update themselves, and only one is a dev build
+      - name: Check both APKs (package, number, key, permissions, and only one is a dev build)
+        shell: bash
         run: |
-          TOOLS=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
-          for A in $APK $DEV_APK; do
-            echo "== $A"
-            ${TOOLS}aapt dump badging build/android/$A > badging.txt
-            grep -E "^package:" badging.txt
-            grep -q "versionCode='${{ github.run_number }}'" badging.txt
-            ${TOOLS}aapt dump permissions build/android/$A | tee perms.txt
-            grep -q "REQUEST_INSTALL_PACKAGES" perms.txt
-            grep -q "android.permission.INTERNET" perms.txt
-            grep -q "android.permission.VIBRATE" perms.txt
-            ${TOOLS}apksigner verify --print-certs build/android/$A | grep "Signer.*SHA-256" | tee $A.cert
-            grep -c "^application-debuggable" badging.txt > $A.debuggable || true
-          done
-          test -s $APK.cert && cmp $APK.cert $DEV_APK.cert
-          test "$(cat $APK.debuggable)" = 0 || { echo "::error::the players' app is a debug build: it has the DEV MENU"; exit 1; }
-          test "$(cat $DEV_APK.debuggable)" = 1 || { echo "::error::the dev app isn't a debug build: its DEV MENU won't open"; exit 1; }
+          bash tools/test_check_apks.sh
+          bash tools/check_apks.sh build/android/$APK build/android/$DEV_APK $PACKAGE ${{ github.run_number }} "$(cat signing/keystone.sha256)"
       - uses: actions/upload-artifact@v4
         with:
           name: apk

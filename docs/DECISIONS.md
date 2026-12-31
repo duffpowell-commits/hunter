@@ -11,7 +11,11 @@ or five taps on the version. Three fingers happens by itself when two thumbs are
 2. *`hunter-dev.apk` is Duff's*, the debug export with the menu. Same package, build number and key, so it goes over the
    other and keeps the save. Duff's app before this one also asks for `hunter.apk`, so the dev one has to be put on by
    hand once; from then on it asks for its own kind (`Config.apk_name()`).
-3. *CI checks it*: the build fails if the players' app is debuggable, if the dev one isn't, or if their keys differ.
+3. *CI checks it* with `tools/check_apks.sh`: both apps have our package, this build number, the update permissions and the
+   keystone's certificate (`signing/keystone.sha256`, the one every installed app has), and only the dev one is debuggable.
+   `tools/test_check_apks.sh` breaks each of those on purpose first. A build with a throwaway key fails now, because
+   its app couldn't go over an installed one. (Codex on ecc6ef2: written straight into `build.yml`, a failed signer
+   check was hidden by the pipe after it.)
 
 ## 2026-12-31: the four endings, picked at Price's desk (Claude; Duff, Dec 31: "Build the endings")
 
