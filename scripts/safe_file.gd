@@ -27,6 +27,11 @@ func move(from: String, to: String) -> bool:
 	return _rename(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to)) == OK
 
 
+## True when it's gone.
+func remove(path: String) -> bool:
+	return _remove(ProjectSettings.globalize_path(path)) == OK
+
+
 func _write(to: String, text: String) -> bool:
 	var f := FileAccess.open(to, FileAccess.WRITE)
 	if f == null:
@@ -38,3 +43,7 @@ func _write(to: String, text: String) -> bool:
 
 func _rename(from: String, to: String) -> Error:
 	return DirAccess.rename_absolute(from, to)
+
+
+func _remove(path: String) -> Error:
+	return DirAccess.remove_absolute(path)

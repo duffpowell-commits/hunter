@@ -30,7 +30,21 @@ var _cleared := false
 
 
 func exists() -> bool:
-	return FileAccess.file_exists(path) and not _cleared
+	return FileAccess.file_exists(path) and not _cleared and not _finished()
+
+
+## Which run is on the phone: a print of the file as it is now ("" = none). Every save stamps the time, so no two are
+## alike.
+func id() -> String:
+	return FileAccess.get_file_as_string(path).sha256_text() if FileAccess.file_exists(path) else ""
+
+
+## The profile says this run reached its ending: only its file is left, because it couldn't be deleted or the game was
+## closed first. Never offered again, so an ending can't count twice; the next save takes its place.
+func _finished() -> bool:
+	var profile := get_node_or_null("/root/Profile")
+	var done := str(profile.data.get("finished_run", "")) if profile != null else ""
+	return done != "" and done == id()
 
 
 func write(state: Dictionary) -> bool:
@@ -67,7 +81,7 @@ func clear() -> bool:
 		return true
 	var here := ProjectSettings.globalize_path(path)
 	if _owed.is_empty():
-		_cleared = DirAccess.remove_absolute(here) != OK
+		_cleared = not file.remove(path)
 		return not _cleared
 	var left := path + LEFT
 	if FileAccess.file_exists(left) or DirAccess.rename_absolute(here, ProjectSettings.globalize_path(left)) != OK:
@@ -98,6 +112,11 @@ func _take_carry(d: Dictionary, text: String) -> Dictionary:
 ## that holds them is safely on the phone, and the profile takes each id once: never lost, never twice.
 func _hand_over() -> void:
 	var left := path + LEFT
+	if _owed.is_empty() and _finished():       # an ended run nobody will read again: whatever it still carries comes along
+		var text := FileAccess.get_file_as_string(path)
+		var d := _parse(text)
+		if d.has("carry"):
+			_owed = _take_carry(d, text)
 	if not _owed.is_empty() and _give(_owed):
 		_owed = {}
 	if FileAccess.file_exists(left):

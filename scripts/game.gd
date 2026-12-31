@@ -17,6 +17,7 @@ const ControlsLegend = preload("res://scripts/controls_legend.gd")
 const Arena = preload("res://scripts/arena.gd")
 const Realms = preload("res://scripts/realms.gd")
 const EndingRules = preload("res://scripts/ending_rules.gd")
+const DeskSheet = preload("res://scripts/desk_sheet.gd")
 const FirstHunt = preload("res://scripts/first_hunt.gd")
 const Explainer = preload("res://scripts/explainer.gd")
 const Coach = preload("res://scripts/coach.gd")
@@ -1008,21 +1009,28 @@ func _on_portal_opened() -> void:
 	get_node("/root/Loader").go("res://scenes/game.tscn")
 
 
-## COLLECT at Price & Partners: the run is over. The ending is chosen by corruption band
-## (scripts/ending_rules.gd), the profile remembers it, the run save is cleared (there is nothing
-## to CONTINUE), and the ending scene plays into the credits.
+## At Price's desk with him on the floor: the last pick (scripts/desk_sheet.gd). Closing it costs nothing.
 func _on_finale() -> void:
 	if leaving:
 		return
+	get_node("/root/Subs").cue("[drawers full of names]")
+	DeskSheet.open(self, get_node("/root/Profile").data, end_run)
+
+
+## Picked: the run is over. The profile remembers the ending, the run save is cleared (there is nothing to
+## CONTINUE), and the ending plays into the credits. False = the phone couldn't save it: nothing has changed, the desk
+## and the run are still here, and the player can try again.
+func end_run(id: String) -> bool:
+	if leaving:
+		return true
+	var run: String = _save.id()
+	if not get_node("/root/Profile").commit(func(p): EndingRules.record(p, id, run)):
+		return false
 	leaving = true
-	var prof := get_node("/root/Profile")
-	var e := EndingRules.pick(int(prof.data.corruption), GameData.load_json("endings"))
-	EndingRules.record(prof.data, str(e.get("id", "")))
-	prof.save()
-	EndingRules.pending = str(e.get("id", ""))
+	EndingRules.pending = id
 	_save.clear()
-	get_node("/root/Subs").cue("[the debt is collected]")
 	get_node("/root/Loader").go("res://scenes/ending.tscn")
+	return true
 
 
 ## Map room: a fresh hunt in that realm. The profile goes along; the run starts at full HP.

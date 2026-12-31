@@ -1,5 +1,34 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-31: the four endings, picked at Price's desk (Claude; Duff, Dec 31: "Build the endings")
+
+**What decides, and why.** Duff, Dec 21 to 30: his choices pick the ending, with no meter; four endings; each leaves its own
+mark (docs/FULL_GAME_SCOPE.md section 4, item 6). So corruption no longer decides anything at the end, and neither do CLEAN or BRUTAL.
+
+1. *The desk.* With Price down a ring lights up at his desk. PRICE'S DESK there opens the last pick (`scripts/desk_sheet.gd`):
+   every open ending is a button, a closed one says which clause was never read, the hidden one isn't mentioned until it's
+   open. A second sheet quotes the clause and asks again. CLOSE and BACK cost nothing. COLLECT has no needs, so every run can end;
+   `test_choices_open_the_endings` walks every mix of clauses, secrets and Furfur. Rules: `scripts/ending_rules.gd`.
+2. *Old saves* open as before. One made with Price already down (when COLLECT was all there was) comes back to a lit desk.
+3. *The hidden ending costs Furfur for good* (Claude's reading of "It costs VENT and his lore"): his stage becomes `released`,
+   the cage stays empty in the next run, no TALK, VENT or mercies. What Cain already learned from VENT stays in his hands,
+   and clauses already read stay read, so the next run still has the other three endings.
+4. *The scenes are live*, not pictures: the game's people on the shared library's clips, in the game's rooms
+   (`scripts/ending_stage.gd`; how to write a shot is at the top of it, the shots are in `data/endings.json`).
+   The nine still pictures behind the old cards are gone. The desk stands half a metre nearer than in the fight, so someone can sit behind it.
+5. *The marks* (`scripts/ending_marks.gd`): cracks on the hand that signed; a shadow with horns (he casts his transition's);
+   two scars at his hairline; Furfur's chain round his wrist. They show in the endings only. A new run starts without them.
+6. *New models, all made here, no paid tool*: Ruth Vantre (Cain's own painted face moved into a woman near sixty: his eyes, a
+   grey bob to the jaw, a plain dress and a cardigan; no costume, no tell), Price's chair (in the fight too, behind his desk), files,
+   the contract whole and torn, the chain. Price's desk was baked again: its paper stacks were bent out of shape close up.
+7. *Left as it is*: a mercy costs $10, and only the church's plate and the Casino's slot give cash, so PAID IN FULL takes
+   about one extra hunt in the church and KILLING THE UNKILLABLE about two or three.
+8. *A pick that can't be saved costs nothing* (Codex on 71a48ab): the ending is written to a copy of the profile first
+   (`Profile.commit`). If the phone is full, nothing changes and the sure card says so; the same button tries again. The
+   profile also remembers which run ended (`finished_run`, a print of the run's file), so a run file that couldn't be
+   deleted is never offered as CONTINUE and an ending can't count twice. New profile key, filled in for old profiles.
+The words are drafts: Torque or Blitzo reviews them, Duff sees the lines.
+
 ## 2026-12-31: round buttons with room between them, lettered like the title (Claude; Duff: "Buttons need spacing and font love ..think of wrr and how its buttons work without losing the analog strike feature that I like")
 
 Duff right after: "Keep the art style as is and add that specific games fonts and stylings to the buttons please". So the

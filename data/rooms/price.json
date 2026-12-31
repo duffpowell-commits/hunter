@@ -388,6 +388,18 @@
    }
   },
   {
+   "mesh": "chair",
+   "at": [
+    [
+     0,
+     0,
+     -8.5,
+     0
+    ]
+   ],
+   "shadow": true
+  },
+  {
    "mesh": "cabinet",
    "at": [
     [

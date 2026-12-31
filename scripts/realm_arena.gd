@@ -6,8 +6,8 @@ extends "res://scripts/pews_arena.gd"
 ## Why it extends the Pews: pews_arena.gd holds the whole tested hunt (stalk, ambush, boss phases,
 ## CLEAN/BRUTAL, EAT, voice, portal home, save and resume) behind hooks. The Casino overrode those
 ## hooks in 465 lines of its own; this class overrides them once, from data, for every later realm.
-## `"finale": true` (M8, Price & Partners): there is no FINISH or EAT. The fallen boss offers
-## COLLECT, which ends the run (`finale_reached`; game.gd opens the ending).
+## `"finale": {"desk": [x, y, z], "reach": m}` (Price & Partners): there is no FINISH or EAT. With the boss down a
+## ring lights up at his desk; standing there offers PRICE'S DESK (`finale_reached`; game.gd opens the last pick).
 ##
 ## The Pews and the Casino keep their own scripts (they work and are tested); they join through the
 ## registry (scripts/realms.gd).
@@ -39,6 +39,8 @@ extends "res://scripts/pews_arena.gd"
 const RealmTuning = preload("res://scripts/realm_tuning.gd")
 
 signal finale_reached
+
+const DESK := "PRICE'S DESK"
 
 var realm_id := ""
 var config_data := {}            # tests hand a realm in directly; else it is read from data/realms/
@@ -673,13 +675,51 @@ func shatter_mirror(i: int) -> bool:
 	return true
 
 
+## The last boss is down and only the desk is left.
+func at_the_end() -> bool:
+	return rules != null and boss_defeated and rules.config.has("finale")
+
+
+func at_desk() -> bool:
+	var to := _v3(rules.config.finale.desk) - hero.global_position
+	return Vector2(to.x, to.z).length() <= float(rules.config.finale.reach)
+
+
+## Where to go when there's nothing left to fight (the full-run bot walks here).
+func objective_position() -> Variant:
+	return _v3(rules.config.finale.desk) if at_the_end() else null
+
+
+## The ring at his desk: "stand here", like the lair's stations. Comes up when he goes down, and on a save made after.
+func _light_desk() -> void:
+	if not at_the_end() or has_node("DeskRing"):
+		return
+	var ring := Paint.ground("loop", 0.8, Color("e8a33d"))
+	ring.name = "DeskRing"
+	add_child(ring)
+	ring.position = _v3(rules.config.finale.desk) + Vector3(0, 0.03, 0)
+	var l := UI.letter(Label3D.new())
+	l.name = "DeskSign"
+	l.text = DESK
+	l.font_size = 60
+	l.outline_size = 18
+	l.modulate = UI.key("warn")
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.add_to_group("place_name")
+	l.add_to_group("place_first")
+	add_child(l)
+	l.position = _v3(rules.config.finale.desk) + Vector3(0, 2.6, 0)
+
+
 func context_label() -> String:
 	if in_kill_scene():
 		return ""
 	if hero.dead or asleep > 0.0:
 		return ""                      # nothing is offered to a corpse (M7 review) or a sleeper (M8 review)
-	if rules != null and rules.config.get("finale", false) == true and boss_defeated:
-		return "COLLECT"
+	if at_the_end():
+		return DESK if at_desk() else ""
 	if loophole_ready():
 		return "LOOPHOLE"
 	var base := super.context_label()
@@ -692,7 +732,7 @@ func context_label() -> String:
 
 
 func context_action() -> void:
-	if context_label() == "COLLECT":
+	if context_label() == DESK:
 		finale_reached.emit()
 		return
 	if context_label() == "LOOPHOLE":
@@ -751,8 +791,8 @@ func status_text() -> String:
 	var who := boss_short().to_upper()
 	if portal_ready:
 		return "RETURN HOME"
-	if boss_defeated and rules.config.get("finale", false) == true:
-		return "COLLECT WHAT YOU ARE OWED"
+	if at_the_end():
+		return "HE'S DOWN. GO TO HIS DESK."
 	var extra := ""
 	if asleep > 0.0:
 		extra = "\nASLEEP"
@@ -1009,6 +1049,7 @@ func _process(dt: float) -> void:
 	super._process(dt)
 	_tick_powers(dt)
 	_tick_hazards(dt)
+	_light_desk()
 
 
 ## Everything a power leaves in the air: flurries, zones, shots, the charge, armor.

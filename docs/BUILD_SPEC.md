@@ -99,9 +99,9 @@ Lair (hub) -> map room: pick a realm and a target -> realm: explore, scavenge, s
 - At 70+, the next return home triggers a LAIR RAID: a wave fight in the lair where your placed traps fire. Lose and you lose some stored parts, not the save.
 
 ### Corruption
-- 0-100. Rises with brutal finishers, eating bosses (+10 each) and venting on Furfur. Falls only through story choices (TBD with endings).
+- 0-100. Rises with brutal finishers, eating bosses (+10 each) and venting on Furfur. Falls only through story choices.
 - It visibly changes the lair (3 looks: 0-33, 34-66, 67-100) and the player model's tint and horns.
-- It decides the ending band (see Endings, TBD).
+- It doesn't decide the ending (Duff, Dec 21, 2026): the player picks at Price's desk (docs/FULL_GAME_SCOPE.md section 4, item 6).
 
 ### Lair (hub)
 - One screen, scrolling vertically. Rooms unlock over the game: Trophy wall (start), Furfur's cage (after his intro), Workshop, Cold room (stored parts), Map room (realm portals).
@@ -129,6 +129,5 @@ Lair (hub) -> map room: pick a realm and a target -> realm: explore, scavenge, s
 ## Still open (Duff decides; use the placeholder until then)
 - Protagonist name: **Cain Vantre** (Duff, Nov 26, 2026; "Cain Mercer" was dropped because it echoes Alex Mercer of Prototype, whose powers also come from eating enemies). Use it in text; the title is "The Devil You Owe".
 - Mom's name and past, the detective and the endings: approved defaults in docs/FULL_GAME_SCOPE.md
-  section 4 (Duff, Dec 16, 2026): Ruth Vantre; Detective Dana Wren; three endings by corruption band
-  plus the hidden Furfur ending.
+  section 4 (Duff, Dec 16, 2026): Ruth Vantre; Detective Dana Wren. The endings are settled and built (Dec 31): four, picked at Price's desk.
 - Game title: **The Devil You Owe**.

@@ -57,6 +57,23 @@ func save() -> bool:
 	return ok
 
 
+## For a step that can't be taken back: the change is made on a copy, and only counts once that copy is safely on the
+## phone. False = nothing changed, in the file or here (Codex, Dec 31: a full phone at Price's desk lost the ending).
+func commit(change: Callable) -> bool:
+	if unreadable:
+		return false
+	var next := data.duplicate(true)
+	change.call(next)
+	next["_version"] = VERSION
+	if not file.put(path, JSON.stringify(next)):
+		return false
+	for k in next:
+		if not data.has(k) or data[k] != next[k]:
+			data[k] = next[k]
+	changed.emit()
+	return true
+
+
 ## The player's own choice, never ours: the damaged file is set aside under a name nothing else uses. The new file
 ## is written first, so on a full phone this fails with nothing changed. False = still not done, try again.
 func start_fresh() -> bool:

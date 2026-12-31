@@ -130,6 +130,20 @@ static func all() -> Dictionary:
 		"voice line": func(v): crowded(v).add_child(VoiceBox.make("vesper", "Kneel, little ledger. Let the congregation see what the Devil keeps on his payroll these days.")),
 		"controls list": func(v): press_key(crowded(v)),
 		"finisher": func(v): game(v)._on_finish_requested(),
+		"price's desk": func(v): game(v, "price")._on_finale(),
+		"price's desk, all four": func(v):
+			var g := game(v, "price")
+			_root().get_node("Profile").data.furfur = "caged"
+			g._on_finale(),
+		"sure about it": func(v):
+			var g := game(v, "price")
+			g._on_finale()
+			g.get_node("Desk").find_child("Pick_paid_in_full", true, false).pressed.emit(),
+		"the pick didn't save": func(v):
+			var g := game(v, "price")
+			g._on_finale()
+			g.get_node("Desk").find_child("Pick_paid_in_full", true, false).pressed.emit()
+			g.get_node("DeskSure").find_child("Clause", true, false).text = preload("res://scripts/desk_sheet.gd").NOT_SAVED,
 		"voice eaten": func(v): game(v)._on_voice_unlocked(),
 		"pause": func(v): game(v).pause(),
 		"game over": func(v): game(v).game_over(),

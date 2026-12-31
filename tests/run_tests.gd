@@ -615,6 +615,12 @@ func _hurry(on: bool) -> void:
 	Engine.max_fps = 0 if on else ProjectSettings.get_setting("application/run/max_fps", 0)
 
 
+## Layout tests await a frame so containers settle; nothing in them is timed, so don't wait out the 60 fps cap (CI gives
+## every test together two minutes). Say _uncap(false) before the test ends.
+func _uncap(on: bool) -> void:
+	Engine.max_fps = 0 if on else ProjectSettings.get_setting("application/run/max_fps", 0)
+
+
 ## A real press and release at a canvas point, through the viewport's own input.
 func _tap(at: Vector2) -> void:
 	for down in [true, false]:
@@ -823,6 +829,7 @@ func test_kick_and_block_keep_the_guard() -> void:
 ## script has its own cancel), a minion and the training dummy, called off on the same tick the early
 ## swing was asked for and again once it shows; the next warning must start a fresh swing.
 func test_cancelled_swing_leaves_nothing() -> void:
+	_hurry(true)
 	var prof := _fresh_profile("test_prof_cancel")
 	var arenas := {"arena": Arena.new(), "pews": Realms.make("pews"), "casino": Realms.make("casino")}
 	for r: Dictionary in _data_realms():
@@ -871,6 +878,7 @@ func test_cancelled_swing_leaves_nothing() -> void:
 		a.queue_free()
 		await process_frame
 	_restore_profile(prof)
+	_hurry(false)
 
 
 ## The flurry's next blow starts early too, so clearing the air must stop it.
@@ -947,6 +955,7 @@ func test_actions_end_cleanly() -> void:
 ## Codex review of 9f95c91: the real arena, not the character alone. On the frame a strike's damage is
 ## counted his fist is out, and on the frame he loses HP the enemy's arm is.
 func test_damage_and_blow_together() -> void:
+	_hurry(true)
 	var a := Arena.new()
 	root.add_child(a)
 	await process_frame
@@ -976,11 +985,13 @@ func test_damage_and_blow_together() -> void:
 	check(a.hp < hp and _bone(a.dummy, "hand_r").z > 0.5, "enemy: arm out %.2f m on the frame Cain loses HP" % _bone(a.dummy, "hand_r").z)
 	a.queue_free()
 	await process_frame
+	_hurry(false)
 
 
 ## Dec 23, Vig's play of build 146: the fist went over a floored enemy at head height when the damage counted.
 ## Now it goes down to him, on the same clock, and a light hit doesn't stand him up.
 func test_strikes_go_down_to_a_floored_enemy() -> void:
+	_hurry(true)
 	const Shown = preload("res://scripts/character3d.gd")
 	var a := Arena.new()
 	root.add_child(a)
@@ -1047,6 +1058,7 @@ func test_strikes_go_down_to_a_floored_enemy() -> void:
 	await _free_fighter(c)
 	a.queue_free()
 	await process_frame
+	_hurry(false)
 
 
 ## Codex review of babe9f4: a punch goes down only to the one it will really hurt. In a hunt the boss is
@@ -1674,6 +1686,7 @@ func test_kill_scene_gives_way_to_pause() -> void:
 ## of the old punch (the steering letting go, the old pose fading) would hang there for all to see. Real ticks and the
 ## skeleton's own update; the wrist is read after every modifier has run.
 func test_a_late_change_is_whole_when_it_lands() -> void:
+	_hurry(true)
 	var prof := _fresh_profile("test_late_profile")
 	var a: Node = preload("res://scripts/pews_arena.gd").new()
 	root.add_child(a)
@@ -1749,6 +1762,7 @@ func test_a_late_change_is_whole_when_it_lands() -> void:
 	ground.queue_free()
 	await process_frame
 	_restore_profile(prof)
+	_hurry(false)
 
 
 ## Codex review of babe9f4: calling the punch off has to let go of the body too, or a dodge, a counter's
@@ -2568,6 +2582,7 @@ func _words_fit(b: Button, text: String) -> void:
 ## has GAP_ROUND of bare glass round it and is whole on the screen: both hands, the narrowest and the widest phone, a
 ## tablet. STRIKE stands where it stood, as big as it was.
 func test_the_thumbs_buttons_have_room() -> void:
+	_uncap(true)
 	const Screens = preload("res://tests/wide_screens.gd")
 	check(SwipePad.HOME == Vector2(118, 146) and SwipePad.RING == 70.0, "STRIKE is where it was and as big")
 	var pad_ := SwipePad.new()
@@ -2606,11 +2621,13 @@ func test_the_thumbs_buttons_have_room() -> void:
 	save.clear()
 	save.path = "user://run.json"
 	s.reset_for_tests()
+	_uncap(false)
 
 
 ## The dark strip under HP and money follows the words, longer and shorter, whether or not their box changes size
 ## (Codex on 1d81b2c: from $9 to $10000 it stayed as it was). In a running game, both hands.
 func test_the_readouts_strip_follows_its_words() -> void:
+	_uncap(true)
 	var s: Node = root.get_node("Settings")
 	var save: Node = root.get_node("Save")
 	save.path = "user://test_strip.json"
@@ -2636,6 +2653,7 @@ func test_the_readouts_strip_follows_its_words() -> void:
 	save.clear()
 	save.path = "user://run.json"
 	s.reset_for_tests()
+	_uncap(false)
 
 
 ## The round buttons answer like WRR's: a finger just outside still counts, the bare glass between them is still STRIKE's,
@@ -4280,7 +4298,7 @@ func test_data_realms_are_complete() -> void:
 		check(c.foes.size() >= 1 and c.hazards.size() >= 1, "%s: an enemy type and a hazard" % id)
 		if r.get("finale", false) == true:
 			# Price & Partners: three phases, no loot, no voice (you're there to collect).
-			check(c.boss.phase_hp.size() == 3 and c.loot.is_empty() and c.get("finale", false) == true, "%s: three phases, no loot, marked as the finale in both files" % id)
+			check(c.boss.phase_hp.size() == 3 and c.loot.is_empty() and c.has("finale"), "%s: three phases, no loot, marked as the finale in both files" % id)
 			continue
 		for item: Dictionary in c.loot:
 			check(c.field.loot_at.has(str(item.id)), "%s: loot '%s' has a place in the room" % [id, item.id])
@@ -4324,9 +4342,10 @@ func test_realms_build_and_run() -> void:
 		if r.get("finale", false) == true:
 			var reached := [false]
 			arena.finale_reached.connect(func(): reached[0] = true)
-			check(arena.context_label() == "COLLECT" and arena.status_text() == "COLLECT WHAT YOU ARE OWED", "%s: the fallen boss offers COLLECT, not FINISH or EAT" % r.id)
+			arena.hero.global_position = arena.objective_position()
+			check(arena.context_label() == arena.DESK, "%s: the fallen boss leaves his desk, not FINISH or EAT" % r.id)
 			arena.context_action()
-			check(reached[0] and not prof.data.voices.has("price") and not arena.portal_ready, "%s: COLLECT ends the run; Price is never a voice" % r.id)
+			check(reached[0] and not prof.data.voices.has("price") and not arena.portal_ready, "%s: the desk ends the run; Price is never a voice" % r.id)
 		else:
 			arena.choose_finisher("CLEAN")
 			arena.context_action()
@@ -4561,16 +4580,11 @@ func test_objection_voids_specials_and_a_loophole_answers() -> void:
 	_restore_profile(prof)
 
 
-func test_ending_bands_and_record() -> void:
+func test_endings_and_record() -> void:
 	var data := GameData.load_json("endings")
-	var want := {0: "paid_in_full", 33: "paid_in_full", 34: "new_partner", 66: "new_partner", 67: "the_devil_you_owe", 100: "the_devil_you_owe"}
-	for c in want:
-		check(str(EndingRules.pick(c, data).id) == want[c], "corruption %d -> %s" % [c, want[c]])
-	for c in range(0, 101):
-		check(not EndingRules.pick(c, data).is_empty(), "every corruption value has an ending (%d)" % c) if c % 10 == 0 else null
 	for e: Dictionary in data.endings:
-		check(e.cards.size() >= 1 and not str(e.title).is_empty(), "%s has a title and cards" % e.id)
-		for card: Array in e.cards:
+		check(e.shots.size() >= 2 and not e.shots[0].has("say") and not str(e.title).is_empty(), "%s has a title and a scene" % e.id)
+		for card: Array in e.shots.slice(1).map(func(x): return x.say):
 			check(card.size() == 2 and str(card[0]).length() <= 70, "%s: a card is two short lines" % e.id)
 	var credits := JSON.stringify(data.credits)
 	for word in ["Claude", "Grok", "ChatGPT", "Codex", "Gemini", "Anthropic", "OpenAI", " AI"]:
@@ -4587,8 +4601,204 @@ func test_ending_bands_and_record() -> void:
 	check(old.has("runs_finished") and old.has("endings"), "an older profile gains the new keys")
 
 
+## Dec 31 2026: the player's choices open the endings, never corruption. Every mix of clauses, secrets and Furfur
+## being there or not leaves something on the desk, and each ending can be reached.
+func test_choices_open_the_endings() -> void:
+	var data := GameData.load_json("endings")
+	var fur := GameData.load_json("furfur")
+	var p := LairRules.blank()
+	var ids := func() -> Array: return EndingRules.desk(p, data, fur).filter(func(r): return r[1] == "").map(func(r): return r[0].id)
+	var seen := {}
+	for stage: String in ["none", "invading", "caged", "released"]:
+		for c in 5:
+			for l in 7:
+				for corruption: int in [0, 50, 100]:
+					p.furfur = stage
+					p.clauses_read = c
+					p.furfur_lore = l
+					p.corruption = corruption
+					var open: Array = ids.call()
+					var want := ["the_devil_you_owe"]
+					if c >= 2: want.append("new_partner")
+					if c >= 3: want.append("paid_in_full")
+					if c >= 4 and l >= 6 and stage == "caged": want.append("killing_the_unkillable")
+					if open != want:
+						check(false, "%s, %d clauses, %d secrets, corruption %d: %s on the desk, not %s" % [stage, c, l, corruption, open, want])
+					for id in open: seen[id] = true
+	check(seen.size() == 4 and data.endings.size() == 4, "all four can be reached")
+	# What the desk says about the ones still closed. Not a word about the hidden one.
+	p = LairRules.blank()
+	p.clauses_read = 2
+	var rows: Array = EndingRules.desk(p, data, fur)
+	check(rows.size() == 3 and rows[2][1] == "FURFUR NEVER READ YOU CLAUSE 9(c)", "a closed one names its clause: %s" % rows[2][1])
+	check(rows.all(func(r): return r[0].id != "killing_the_unkillable"), "the hidden one isn't mentioned")
+	check(EndingRules.clause(EndingRules.by_id("paid_in_full", data), fur).begins_with("9(c)"), "tearing it up quotes the clause that voids it")
+	# The hidden one costs Furfur, for good.
+	p.furfur = "caged"
+	p.clauses_read = 4
+	p.furfur_lore = 6
+	p.cash = 100
+	p.failures_unvented = 1
+	p.vent_unlocks = 1
+	EndingRules.record(p, "killing_the_unkillable")
+	const FR = preload("res://scripts/furfur_rules.gd")
+	check(not FR.caged(p) and FR.vent(p, fur).is_empty() and FR.talk(p, fur) == "" and FR.mercy(p, fur) == "", "with Furfur gone: no VENT, no TALK, no mercies")
+	check(FR.light_extras(p, fur).size() == 1, "what he already taught Cain stays in his hands")
+	p.hunts = 9
+	check(not FR.arrive(p, true, fur) and p.furfur == "released", "he never comes back, not after a lost hunt either")
+	check(ids.call() == ["the_devil_you_owe", "new_partner", "paid_in_full"], "the next run still has the other three")
+
+
+## The desk itself: walk there, see what's open, change your mind for free, pick, and the run is over.
+func test_price_desk_ends_the_run() -> void:
+	var prof := _fresh_profile("test_prof_desk")
+	prof.data.clauses_read = 2
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_desk.json"
+	# A save from the last build: Price is down and COLLECT was all there was.
+	save.write({"where": "price", "realm": {"phase": 3, "boss_hp": 0.0, "boss_defeated": true, "engaged": true, "hero_at": [3.0, 0.0, 4.0]}})
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	await process_frame
+	var ar: Node = g.arena
+	check(ar.at_the_end() and ar.has_node("DeskRing") and ar.context_label() == "" and ar.status_text().contains("DESK"),
+		"an older save with Price down opens in his office, with the desk lit: %s" % ar.status_text())
+	ar.hero.global_position = ar.objective_position()
+	check(ar.context_label() == ar.DESK, "standing at the desk offers it")
+	ar.context_action()
+	var desk := g.get_node_or_null("Desk")
+	check(desk != null, "it opens the last pick")
+	if desk == null:
+		return
+	check(not desk.find_child("Pick_the_devil_you_owe", true, false).disabled and not desk.find_child("Pick_new_partner", true, false).disabled
+		and desk.find_child("Pick_paid_in_full", true, false).disabled and desk.find_child("Pick_killing_the_unkillable", true, false) == null,
+		"two clauses: two endings to pick, one closed, nothing about the fourth")
+	desk.find_child("Pick_new_partner", true, false).pressed.emit()
+	g.get_node("DeskSure").find_child("Back", true, false).pressed.emit()
+	await process_frame
+	check(save.exists() and int(prof.data.runs_finished) == 0 and g.get_node_or_null("DeskSure") == null, "BACK costs nothing")
+	desk.find_child("Close", true, false).pressed.emit()
+	await process_frame
+	check(g.get_node_or_null("Desk") == null and ar.context_label() == ar.DESK, "CLOSE leaves the desk waiting")
+	g.end_run("new_partner")
+	g.end_run("paid_in_full")
+	check(prof.data.endings == ["new_partner"] and int(prof.data.runs_finished) == 1 and not save.exists() and EndingRules.pending == "new_partner",
+		"one pick counts, once: %s" % [prof.data.endings])
+	while root.get_node("Loader").busy():
+		await process_frame
+	if current_scene != null and current_scene.name == "Ending":
+		current_scene.queue_free()
+	EndingRules.pending = ""
+	g.queue_free()
+	await process_frame
+	save.clear()
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
+## Codex on 71a48ab: a full phone at Price's desk lost the ending and the run with it. Whatever fails, and whenever the
+## game is closed, the pick either counts once or leaves everything as it was.
+func test_a_pick_that_cannot_save_costs_nothing() -> void:
+	var prof := _fresh_profile("test_prof_pick")
+	var save: Node = root.get_node("Save")
+	var broken := _faulty_storage()
+	var files := [save.file, prof.file]
+	save.path = "user://test_pick.json"
+	var restart := func() -> void:      # what a closed app leaves: only the two files
+		prof.load_profile()
+		save._owed = {}
+		save._cleared = false
+	var at_the_desk := func(id: String) -> Array:
+		save.file = broken.new()
+		prof.file = broken.new()
+		prof.reset()
+		prof.data.merge({"clauses_read": 4, "furfur_lore": 6, "furfur": "caged", "cash": 7}, true)
+		check(prof.save(), "the profile saves")
+		save.write({"where": "price", "realm": {"phase": 3, "boss_hp": 0.0, "boss_defeated": true, "engaged": true, "hero_at": [3.0, 0.0, 4.0]}})
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		root.add_child(g)
+		await process_frame
+		g._on_finale()
+		g.get_node("Desk").find_child("Pick_" + id, true, false).pressed.emit()
+		return [g, g.get_node("DeskSure").find_child("Yes", true, false), g.get_node("DeskSure").find_child("Clause", true, false)]
+	var away := func(g: Node) -> void:
+		while root.get_node("Loader").busy():
+			await process_frame
+		if current_scene != null and current_scene.name == "Ending":
+			current_scene.queue_free()
+		EndingRules.pending = ""
+		g.free()
+		await process_frame
+	for id: String in ["new_partner", "killing_the_unkillable"]:
+		for fault: String in ["short", "shut", "swap"]:
+			for reopen in [false, true]:
+				var what := "%s, %s, %s" % [id, fault, "game closed" if reopen else "same card"]
+				var row: Array = await at_the_desk.call(id)
+				var kept := FileAccess.get_file_as_string(prof.path)
+				var run := FileAccess.get_file_as_string(save.path)
+				var before: Dictionary = prof.data.duplicate(true)
+				prof.file.fault = fault
+				row[1].pressed.emit()
+				row[1].pressed.emit()
+				check(not row[0].leaving and not root.get_node("Loader").busy() and row[2].text.contains("NOT SAVED"), what + ": still at the desk, and it says why")
+				check(prof.data == before and FileAccess.get_file_as_string(prof.path) == kept, what + ": the profile is as it was")
+				check(save.exists() and FileAccess.get_file_as_string(save.path) == run, what + ": the run is still there")
+				prof.file.fault = ""
+				if reopen:
+					row[0].free()
+					restart.call()
+					check(save.exists() and prof.data.furfur == "caged" and prof.data.endings.is_empty(), what + ": CONTINUE is still there")
+					var g: Control = load("res://scenes/game.tscn").instantiate()
+					root.add_child(g)
+					await process_frame
+					check(g.arena.at_the_end(), what + ": and opens at the desk")
+					row[0] = g
+					g.end_run(id)
+				else:
+					row[1].pressed.emit()
+				check(prof.data.endings == [id] and int(prof.data.runs_finished) == 1 and not save.exists() and EndingRules.pending == id, what + ": with room, the same button finishes it, once")
+				check(prof.data.furfur == ("released" if id == "killing_the_unkillable" else "caged"), what + ": Furfur's fate goes with it")
+				await away.call(row[0])
+	# The pick is safe but the run's file can't be deleted, or the game is closed just before it would be.
+	for how: String in ["stuck", "closed"]:
+		var row: Array = await at_the_desk.call("killing_the_unkillable")
+		if how == "stuck":
+			save.file.fault = "stuck"
+			row[1].pressed.emit()
+			check(row[0].leaving and not save.exists(), "stuck: the ending plays and there's no CONTINUE")
+		else:
+			var run: String = save.id()
+			check(prof.commit(func(p): EndingRules.record(p, "killing_the_unkillable", run)), "closed: the pick is safe")
+		await away.call(row[0])
+		restart.call()
+		check(FileAccess.file_exists(save.path) and not save.exists() and save.read().is_empty(), how + ": the old file is still on the phone, and the run is over all the same")
+		check(prof.data.endings == ["killing_the_unkillable"] and int(prof.data.runs_finished) == 1 and prof.data.furfur == "released", how + ": counted once, Furfur is gone")
+		var t: Control = load("res://scenes/title.tscn").instantiate()
+		root.add_child(t)
+		check(not t.find_children("*", "Button", true, false).any(func(b): return b.text.begins_with("CONTINUE")), how + ": the title doesn't offer it")
+		t.free()
+		save.file.fault = ""
+		check(save.write({"where": "pews", "hp": 90}) and save.exists() and int(save.read().hp) == 90, how + ": the next run takes its place")
+		save.clear()
+	# An ended run that still carries an old build's rewards hands them over instead of taking them with it.
+	prof.reset()
+	var f := FileAccess.open(save.path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"_version": 6, "where": "price", "carry": {"cash": 10}, "carry_id": "old"}))
+	f.close()
+	prof.data.finished_run = save.id()
+	prof.save()
+	restart.call()
+	check(not save.exists() and save.write({"where": "pews"}) and int(prof.data.cash) == 10, "rewards an ended run was still carrying arrive")
+	save.clear()
+	save.file = files[0]
+	prof.file = files[1]
+	save.path = "user://run.json"
+	_restore_profile(prof)
+
+
 func test_ending_scene_reaches_credits_and_title() -> void:
-	for id in ["paid_in_full", "the_devil_you_owe"]:
+	for id in GameData.load_json("endings").endings.map(func(e): return e.id):
 		EndingRules.pending = id
 		var scene: Control = (load("res://scenes/ending.tscn") as PackedScene).instantiate()
 		var vp := SubViewport.new()
@@ -5144,6 +5354,7 @@ func _check_fits(v: SubViewport, where: String) -> void:
 ## other, nothing of the pad's within reach of the stick's thumb, and captions, voice lines and explainers
 ## between the two. Both hands, narrowest and widest phone, normal and biggest text.
 func test_each_thumb_has_a_corner() -> void:
+	_uncap(true)
 	const Screens = preload("res://tests/wide_screens.gd")
 	const Voice = preload("res://scripts/voice_box.gd")
 	var s: Node = root.get_node("Settings")
@@ -5191,12 +5402,14 @@ func test_each_thumb_has_a_corner() -> void:
 	save.path = "user://run.json"
 	s.reset_for_tests()
 	subs._middle()
+	_uncap(false)
 
 
 ## Vig's play of build 142, still upright: TAP SNEAK TO CROUCH ran through the fight's buttons. On the wide
 ## screen every prompt keeps off every button, both thumbs' rings, HP and the combo: each hand, every text
 ## size, 16:9 to 20:9 and a 4:3 tablet.
 func test_prompts_keep_off_the_buttons() -> void:
+	_uncap(true)
 	const Screens = preload("res://tests/wide_screens.gd")
 	const Coach = preload("res://scripts/coach.gd")
 	const Hunt = preload("res://scripts/first_hunt.gd")
@@ -5244,12 +5457,14 @@ func test_prompts_keep_off_the_buttons() -> void:
 	save.clear()
 	save.path = "user://run.json"
 	s.reset_for_tests()
+	_uncap(false)
 
 
 ## Vig's review of build 133: with a keyboard or a pad the controls list came up over SNEAK and SIGHT. It
 ## keeps off every button, the ring, a voice line and the captions; both hands, normal and biggest text,
 ## narrowest and widest phone; and a finger on the glass puts it away.
 func test_controls_list_keeps_off_everything() -> void:
+	_uncap(true)
 	const Screens = preload("res://tests/wide_screens.gd")
 	var s: Node = root.get_node("Settings")
 	var save: Node = root.get_node("Save")
@@ -5294,6 +5509,7 @@ func test_controls_list_keeps_off_everything() -> void:
 	save.path = "user://run.json"
 	s.reset_for_tests()
 	subs._middle()
+	_uncap(false)
 
 
 ## Vig's play of build 133: TAP SNEAK TO CROUCH stayed up through both of Vesper's phases and after his
@@ -5722,9 +5938,11 @@ func test_everything_has_its_paint() -> void:
 			check(UIx.picture("faces", v.get_basename()) != null, "%s has a face" % v.get_basename())
 	var ends: Dictionary = GameData.load_json("endings")
 	for e: Dictionary in ends.endings:
-		check(e.get("art", []).size() == e.cards.size() + 1, "ending %s: one picture for the title and each card" % e.id)
-		for p: String in e.get("art", []):
-			check(ResourceLoader.exists("res://assets/art/cards/%s.jpg" % p), "ending %s: %s is there" % [e.id, p])
+		for shot: Dictionary in e.shots:
+			for who: String in shot.get("who", {}):
+				check(ResourceLoader.exists(str(GameData.load_json("people").people[who].human.mesh)), "ending %s: %s is painted" % [e.id, who])
+			for p: Dictionary in shot.get("props", []):
+				check(ResourceLoader.exists("res://assets/models/%s.glb" % p.mesh), "ending %s: %s is painted" % [e.id, p.mesh])
 	for piece: String in PaintX.MARK_EDGE:
 		var mark := PaintX.ground(piece, 2.0, Color.WHITE)
 		var half: float = (mark.mesh as QuadMesh).size.x / 2.0
@@ -6011,9 +6229,22 @@ func test_every_symbol_has_a_glyph() -> void:
 	check(missing.is_empty(), "symbols no shipped font can draw: %s" % [missing])
 
 
+## Where a label's own letters are, not its box.
+func _ink(l: Label) -> Rect2:
+	var r := l.get_global_rect()
+	var w := minf(r.size.x, l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
+	var x := r.position.x
+	if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+		x += (r.size.x - w) / 2.0
+	elif l.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+		x += r.size.x - w
+	return Rect2(x, r.position.y, w, r.size.y)
+
+
 ## Duff's lettering (Dec 30 2026): titles, names and warnings are drawn letters, never half drawn and half typed;
 ## everything small is in Grenze, whose numbers stand level and equally wide, so HP doesn't jump about.
 func test_the_lettering() -> void:
+	_uncap(true)
 	const UIx = preload("res://scripts/ui.gd")
 	var s: Node = root.get_node("Settings")
 	s.reset_for_tests()
@@ -6040,7 +6271,7 @@ func test_the_lettering() -> void:
 	check(wide.size() == 1, "numbers are equally wide %s" % [wide])
 	for card: Array in load("res://scripts/intro.gd").CARDS:
 		words.append(str(card[0]).to_upper().replace("\n", " "))
-	for l: Array in GameData.load_json("endings").endings.map(func(e): return e.cards).reduce(func(a, b): return a + b):
+	for l: Array in GameData.load_json("endings").endings.map(func(e): return e.shots.slice(1).map(func(x): return x.say)).reduce(func(a, b): return a + b):
 		words.append(str(l[0]).to_upper())
 	# The name of the game: a picture, whole on a 960x540 screen and a wide phone, clear of the menu, at every text size.
 	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
@@ -6078,7 +6309,9 @@ func test_the_lettering() -> void:
 						await process_frame
 					var r: Rect2 = t.get_node("Story").get_global_rect()
 					var at := "%s %d, %s text %d %s" % [scene, i + 1, size, text, r]
-					check(Rect2(Vector2.ZERO, size).encloses(r) and r.end.y <= t.dots.get_global_rect().position.y, "%s: on screen, over TAP TO GO ON" % at)
+					check(Rect2(Vector2.ZERO, size).encloses(r), "%s: on screen" % at)
+					for l: Label in [t.text, t.sub]:
+						check(not _ink(l).intersects(_ink(t.dots)), "%s: clear of TAP TO GO ON: %s, %s" % [at, _ink(l), _ink(t.dots)])
 					check(t.text.get_theme_font("font") == UIx.drawn, "%s: lettered like the title" % at)
 					var ink := t.text.get_theme_font("font").get_multiline_string_size(t.text.text, HORIZONTAL_ALIGNMENT_CENTER, t.text.size.x, t.text.get_theme_font_size("font_size")) as Vector2
 					for b: Button in t.find_children("*", "Button", true, false):
@@ -6093,6 +6326,7 @@ func test_the_lettering() -> void:
 		var at := str(presets.get_value("preset.0.options", "launcher_icons/" + k, ""))
 		check(at.begins_with("res://assets/launcher/") and FileAccess.file_exists(at), "the phone's icon: %s" % k)
 	check(str(ProjectSettings.get_setting("application/config/icon")) == "res://assets/launcher/app_icon_192.png", "the web page's icon is the same chip")
+	_uncap(false)
 
 
 ## Codex's review of 4ed5a6d1: HIGH CONTRAST left small text in Grenze, and words already standing in the world kept
@@ -6149,29 +6383,131 @@ func test_high_contrast_turns_live_words_plain() -> void:
 	s.reset_for_tests()
 
 
-## Vig's play of build 210: FIRST NAME ON THE LIST ran over Brother Vesper's face. No line of the introduction or of
-## any ending covers a face in the picture behind it, on a 16:9 screen or a wide phone, at any text size.
+## Where a story card's words stand on the screen.
+func _story_words(t: Control) -> Array[Rect2]:
+	var words: Array[Rect2] = [t.get_node("Story/Stroke").get_global_rect().grow_individual(-290, 0, -290, 0)]
+	for l: Label in [t.text, t.sub]:
+		if not l.text.is_empty():
+			var wide: float = l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, l.size.x, l.get_theme_font_size("font_size")).x
+			words.append(Rect2(l.get_global_rect().get_center().x - wide / 2.0, l.global_position.y, wide, l.size.y))
+	return words
+
+
+## The four endings, played (Dec 31 2026). In every shot, at every moment: whoever is in it is moving (Duff's
+## animation standard), nobody floats, sinks or walks through the desk, the lines stay in the bottom quarter and off every face,
+## and each ending leaves its own mark.
+func test_ending_scenes() -> void:
+	_uncap(true)
+	const Marks = preload("res://scripts/ending_marks.gd")
+	var s: Node = root.get_node("Settings")
+	s.reset_for_tests()
+	var covered := {}
+	var marks := {}
+	for e: Dictionary in GameData.load_json("endings").endings:
+		for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
+			var v := SubViewport.new()
+			v.size = size
+			root.add_child(v)
+			EndingRules.pending = e.id
+			var t: Control = load("res://scenes/ending.tscn").instantiate()
+			v.add_child(t)
+			t.set_process(false)
+			t.stage.set_process(false)
+			for n in e.shots.size():
+				t.i = n - 1
+				t._show()
+				var shot: Dictionary = e.shots[n]
+				for who: String in shot.who:
+					if shot.who[who].has("mark"):
+						marks[e.id] = marks.get(e.id, []) + [shot.who[who].mark]
+						check(who == "cain" and t.stage.actors[who].skeleton.get_children().any(func(k): return k.is_in_group(Marks.GROUP)), "%s: Cain wears the %s" % [e.id, shot.who[who].mark])
+				var rects := {}
+				for text: int in [1, 2, 3]:
+					s.values["text_size"] = text
+					t._show()
+					t._low_words()
+					await process_frame
+					await process_frame
+					rects[text] = _story_words(t)
+					check(rects[text].all(func(w): return w.position.y >= size.y * 0.72 and w.end.y <= size.y), "%s shot %d, text %d: the words stay along the bottom" % [e.id, n + 1, text])
+				var secs: float = maxf(4.0, float(shot.cam[5]) if shot.cam.size() > 5 else 0.0)
+				for moment in 33:
+					t.stage._step(secs / 32.0 if moment > 0 else 0.0)
+					for who: String in shot.who:
+						var c: Node3D = t.stage.actors[who]
+						var what := "%s shot %d, %s at %.1f s" % [e.id, n + 1, who, t.stage.t]
+						c.anim.advance(secs / 32.0)
+						c.skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+						check(c.anim.is_playing() or c.anim.assigned_animation in ["Death01", "Sitting_Enter"], what + ": moving")
+						check(absf(c.position.y) < 0.01, what + ": on the floor")
+						if str(shot.get("place", "price")) == "price":
+							check(not Rect2(-1.75, -7.42, 3.5, 0.84).has_point(Vector2(c.position.x, c.position.z)), what + ": not in the desk")
+						var head: Transform3D = c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone("Head"))
+						var at: Vector3 = head * Vector3(0, 0.09, 0.05)
+						var cam: Camera3D = t.stage.cam
+						if cam.is_position_behind(at) or head.basis.z.dot(cam.global_position - at) < 0.0:
+							continue                          # his back, or he isn't in it
+						var px: Vector2 = cam.unproject_position(at)
+						var tall: float = px.distance_to(cam.unproject_position(at + cam.global_basis.y * 0.12))
+						var face := Rect2(px - Vector2(tall * 0.75, tall), Vector2(tall * 1.5, tall * 2.0))
+						for text: int in rects:
+							for w: Rect2 in rects[text]:
+								if w.intersects(face):
+									covered["%s %d %s %s text %d" % [e.id, n + 1, who, size, text]] = "%d under" % int(face.end.y - w.position.y)
+			v.free()
+	EndingRules.pending = ""
+	s.reset_for_tests()
+	check(covered.is_empty(), "no words over a face: %s" % [covered])
+	check(marks == {"the_devil_you_owe": marks.the_devil_you_owe, "new_partner": marks.new_partner, "paid_in_full": marks.paid_in_full, "killing_the_unkillable": marks.killing_the_unkillable}
+		and marks.values().all(func(m): return m.all(func(x): return x == m[0])) and marks.values().map(func(m): return m[0]) == ["cracks", "shadow", "scars", "chain"], "four endings, four marks: %s" % [marks])
+	_uncap(false)
+
+
+## The hidden one ends in the dark, by itself: no tap, no words, then the names.
+func test_the_last_ending_cuts_to_black() -> void:
+	_uncap(true)
+	EndingRules.pending = "killing_the_unkillable"
+	var t: Control = load("res://scenes/ending.tscn").instantiate()
+	root.add_child(t)
+	await process_frame
+	t.set_process(false)
+	t.stage.set_process(false)
+	for n in t.cards().size():
+		t.next()
+	t._process(0.1)
+	check(not t.black.visible and not t.in_credits, "she's still in the chair")
+	t.stage._step(float(t.ending.shots[-1].dark) + 0.01)
+	t._process(0.1)
+	check(t.black.visible and not t.get_node("Story").visible and not t.skip.visible and not t.in_credits, "black, and nothing is said about why")
+	t._process(t.BLACK)
+	check(t.in_credits and t.black.visible and t.skip.visible, "then the names, over the black")
+	t.queue_free()
+	await process_frame
+	EndingRules.pending = ""
+	_uncap(false)
+
+
+## Vig's play of build 210: FIRST NAME ON THE LIST ran over Brother Vesper's face. No line of the introduction
+## covers a face in the picture behind it, on a 16:9 screen or a wide phone, at any text size. (The endings: test_ending_scenes.)
 ## tools/render_cards.gd writes down where the faces are.
 func test_no_story_line_covers_a_face() -> void:
+	_uncap(true)
 	var s: Node = root.get_node("Settings")
 	s.reset_for_tests()
 	s.set_value("high_contrast", false)
 	var faces: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/cards/faces.json"))
 	check(faces.values().any(func(f): return not f.is_empty()), "there are faces to keep off")
-	var endings: Array = GameData.load_json("endings").endings
 	var covered := {}
 	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
 		for text: int in [1, 2, 3]:
 			s.values["text_size"] = text
-			for story: Variant in ["intro"] + endings:
+			for story: String in ["intro"]:
 				var v := SubViewport.new()
 				v.size = size
 				root.add_child(v)
-				var t: Control = load("res://scenes/%s.tscn" % ("intro" if story is String else "ending")).instantiate()
+				var t: Control = load("res://scenes/%s.tscn" % story).instantiate()
 				v.add_child(t)
-				if story is Dictionary:
-					t.ending = story
-				for i in range(0 if story is String else -1, t.CARDS.size() if story is String else t.cards().size()):
+				for i in t.CARDS.size():
 					t.i = i
 					t._show()
 					for k in 3:
@@ -6180,11 +6516,7 @@ func test_no_story_line_covers_a_face() -> void:
 					check(faces.has(card), "%s's faces are written down" % card)
 					var full: Vector2 = t.picture.texture.get_size()
 					var fit := maxf(size.x / full.x, size.y / full.y)
-					var words: Array[Rect2] = [t.get_node("Story/Stroke").get_global_rect().grow_individual(-290, 0, -290, 0)]
-					for l: Label in [t.text, t.sub]:
-						if not l.text.is_empty():
-							var wide: float = l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, l.size.x, l.get_theme_font_size("font_size")).x
-							words.append(Rect2(l.get_global_rect().get_center().x - wide / 2.0, l.global_position.y, wide, l.size.y))
+					var words := _story_words(t)
 					for f: Array in faces.get(card, []):
 						var tall: float = f[2] * full.y * fit
 						var at := Vector2(size) / 2.0 + (Vector2(f[0], f[1]) - Vector2(0.5, 0.5)) * full * fit
@@ -6196,6 +6528,7 @@ func test_no_story_line_covers_a_face() -> void:
 	root.get_node("Subs").clear()
 	s.reset_for_tests()
 	check(covered.is_empty(), "no words over a face: %s" % [covered])
+	_uncap(false)
 
 
 ## Every boss's and voice's name, and every move he shouts, as they're printed.
@@ -6303,7 +6636,8 @@ func _faulty_storage() -> GDScript:
 		"func _rename(a: String, b: String) -> Error:", "\tif fault == \"swap\":", "\t\tskip -= 1", "\t\tif skip < 0:",
 		"\t\t\treturn ERR_CANT_CREATE", "\treturn super(a, b)",
 		"func _write(to: String, text: String) -> bool:", "\tif fault == \"shut\":", "\t\treturn false",
-		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)", ""])
+		"\treturn super(to, text.left(text.length() / 2) if fault == \"short\" else text)",
+		"func _remove(path: String) -> Error:", "\treturn ERR_CANT_OPEN if fault == \"stuck\" else super(path)", ""])
 	check(broken.reload() == OK, "the stand-in compiles")
 	return broken
 
@@ -6637,6 +6971,7 @@ func test_hero_starts_on_his_feet() -> void:
 ## the fist is on his body as drawn. (0.85 to 1.11 m off without the low strikes. 0.35 from the middle of him is his
 ## front, more on a bigger man.)
 func test_a_punch_after_the_hook_finds_him() -> void:
+	_hurry(true)
 	for size: float in [0.85, 1.0, 1.28]:
 		var a := Arena.new()
 		root.add_child(a)
@@ -6678,11 +7013,13 @@ func test_a_punch_after_the_hook_finds_him() -> void:
 		check(thrown >= 2, "size %.2f: some of them met him off his feet (%d)" % [size, thrown])
 		a.queue_free()
 		await process_frame
+	_hurry(false)
 
 
 ## The hook at a man on his feet lands on him too, from close in as much as at arm's length. The clip alone swung the
 ## fist 25 cm wide of Rook's painted side when the damage counted (Codex and Vig on #58, measured Dec 29 2026).
 func test_the_hook_lands_on_a_man_on_his_feet() -> void:
+	_hurry(true)
 	for row: Array in [[1.28, Vector3(-0.5, 0, -0.4)], [1.28, Vector3(0.4, 0, -0.5)], [1.0, Vector3(0, 0, -0.65)], [1.0, Vector3(0, 0, -1.2)]]:
 		var a := Arena.new()
 		root.add_child(a)
@@ -6717,6 +7054,7 @@ func test_the_hook_lands_on_a_man_on_his_feet() -> void:
 		check(near < 0.2 * float(row[0]), "size %.2f at %s: the fist is on him (%.2f m from the middle of him)" % [row[0], row[1], near])
 		a.queue_free()
 		await process_frame
+	_hurry(false)
 
 
 ## Vig's play of 604303d: the STUDY line named Vesper in Rook's quarry, a tip lay on the House Tax timer in the

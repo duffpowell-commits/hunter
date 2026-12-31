@@ -2691,19 +2691,28 @@ func _realm_checks() -> void:
 	get_node("/root/DebugMenu").god_mode = false
 
 
-## COLLECT -> the ending's cards -> the credits roll -> the title, all by real taps.
+## Price's desk -> the pick -> the ending -> the credits roll -> the title, all by real taps.
 func _finale_checks(game: Node) -> void:
 	var profile: Node = get_node("/root/Profile")
 	var runs := int(profile.data.get("runs_finished", 0))
-	var offered: bool = game.pick_btn.visible and game.pick_btn.text == "COLLECT"
-	await _shot("price_collect")
+	profile.data.clauses_read = 3
+	_place(game.arena.hero, game.arena.objective_position() + Vector3(0, 0.05, 0), PI)
+	game.arena.rig.snap()
+	await _frames(6)
+	var offered: bool = game.pick_btn.visible and game.pick_btn.text == game.arena.DESK
+	await _shot("price_desk")
 	await _click_node(game.pick_btn)
+	await _frames(6)
+	await _shot("price_pick")
+	await _click("TEAR IT UP")
+	await _frames(6)
+	await _shot("price_sure")
+	await _click_node(get_tree().get_nodes_in_group("sheet").back().find_child("Yes", true, false))
 	await _wait_scene("Ending")
 	var ending := get_tree().current_scene
 	await _frames(6)
-	var want: String = str(EndingRules.pick(int(profile.data.corruption), GameData.load_json("endings")).id)
-	_check(offered and str(ending.ending.id) == want and int(profile.data.runs_finished) == runs + 1 and not get_node("/root/Save").exists(),
-		"PRICE COLLECT PASS (ending %s by corruption %d; the run is counted and the run save is gone)" % [want, int(profile.data.corruption)])
+	_check(offered and str(ending.ending.id) == "paid_in_full" and int(profile.data.runs_finished) == runs + 1 and not get_node("/root/Save").exists(),
+		"PRICE DESK PASS (walk to the desk, TEAR IT UP, sure: that ending plays; the run is counted and the run save is gone)")
 	await _shot("ending_title")
 	var guard := 0
 	while not ending.in_credits and guard < 12:

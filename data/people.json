@@ -240,6 +240,21 @@
     }
    ]
   },
+  "_why_ruth": "Cain's mother (Dec 31 2026): his eyes and his curls, near sixty. She is only in the endings.",
+  "ruth": {
+   "human": {
+    "mesh": "res://assets/models/people/ruth.glb",
+    "scale": 0.93,
+    "paint": {
+     "amb": 0.48,
+     "amb_up": "b8b2ac",
+     "amb_dn": "2a221e",
+     "rim": 1.4,
+     "rim_color": "b9c2d6",
+     "gain": 0.95
+    }
+   }
+  },
   "hollis": {
    "human": {
     "mesh": "res://assets/models/people/hollis.glb",

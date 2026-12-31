@@ -4,6 +4,8 @@
 # Usage: tools/fullrun.sh [--seed N] [--until vesper|gus|...|end] [--finisher clean|brutal] [--max-minutes M] [--style passive]
 #        [--without REALM]   the bot may not enter that realm: with --until end this must FAIL (the control)
 #        [--first quarry|ballroom]   which realm to take first when two are open
+#        [--ending the_devil_you_owe|new_partner|paid_in_full|killing_the_unkillable]   the pick at Price's desk; the bot
+#                                    does what it takes in Furfur's cage on the way
 #        [--reaction SECONDS] [--notice 0..1]   how fast and how often the bot answers a wind-up (0.3 s, 0.75)
 # Last line: "FULLRUN PASS ..." or "FULLRUN FAIL ...". With --until end (the default) the only PASS
 # is "credits rolled": the ending played, the credits rolled and the title came back. The "FULLRUN RESULT" line is the same for
@@ -18,6 +20,7 @@ while [ $# -gt 0 ]; do
     --finisher) ARGS="$ARGS --finisher=$2"; shift 2 ;;
     --without) ARGS="$ARGS --without=$2"; shift 2 ;;
     --first) ARGS="$ARGS --first=$2"; shift 2 ;;
+    --ending) ARGS="$ARGS --ending=$2"; shift 2 ;;
     --style) ARGS="$ARGS --style=$2"; shift 2 ;;
     --reaction) ARGS="$ARGS --reaction=$2"; shift 2 ;;
     --notice) ARGS="$ARGS --notice=$2"; shift 2 ;;

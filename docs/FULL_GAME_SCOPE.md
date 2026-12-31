@@ -91,7 +91,7 @@ All names and lines below are original drafts. Writing I draft is reviewed by To
 5. **Who is on your tail.** Default: **Detective Dana Wren**, human, homicide. She is the face of
    Heat: after each hunt a card is added to her case board (shown in the lair), and what it says
    depends on how loud you were. She cannot be fought or killed. She confronts you once, before
-   Price & Partners, with three answers (lie, confess, threaten) that feed the ending.
+   Price & Partners, with three answers (lie, confess, threaten). They don't pick the ending (item 6).
 6. **Endings.** Settled by Duff: his choices pick the ending, with no meter (Dec 21 and 23), and the
    four below (Dec 30). Cain fights Price as a human. When Price is down, he makes one last pick at
    Price's desk. The mercies he did Furfur in the cage, and the clauses they opened, decide which
@@ -111,9 +111,7 @@ All names and lines below are original drafts. Writing I draft is reviewed by To
      first file, and it cuts to black. The game never says why. In NEW PARTNER Cain takes the chair;
      here he doesn't, and she owes nothing when she does.
 
-   Already in the game: the four mercies, the clauses in this order, the six secrets, COLLECT and a card
-   for each of the three main endings. New: the pick at the desk, the marks and the hidden ending's
-   scene. Until that is built, `scripts/ending_rules.gd` still picks by corruption.
+   Built Dec 31, 2026: the pick at the desk, a scene for each, the marks (docs/DECISIONS.md).
 7. **How corruption falls.** Default: only through mercy choices at the end of each grudge quest
    and with Wren (-5 to -10 each). Corruption doesn't pick the ending (item 6).
 8. **Re-hunting and BRUTAL.** Default: re-hunts stay (cash and parts only); BRUTAL's bonus is capped

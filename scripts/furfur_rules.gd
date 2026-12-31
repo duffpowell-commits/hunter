@@ -3,6 +3,7 @@ extends RefCounted
 ## Every function takes the profile dictionary (Profile.data) and data/furfur.json, so tests run
 ## them without a scene.
 ##   stage            "none" -> "invading" (he followed you home) -> "caged" (chained in the lair)
+##                    -> "released" (the hidden ending, Dec 31 2026: let go for good, the cage stays empty)
 ##   arrive           on the way home: a lost hunt (LIMP HOME), or after_hunts arrivals, starts the
 ##                    invasion once. Saved as a stage, so quitting mid-fight restarts the fight.
 ##   chain            you won ugly: he's caged, corruption rises, the cage station opens
@@ -38,6 +39,11 @@ static func chain(p: Dictionary, cfg: Dictionary) -> bool:
 	p.furfur = "caged"
 	LairRules.gain(p, {"corruption": int(cfg.invasion.chain_corruption)})
 	return true
+
+
+## The hidden ending: the hand that holds his contract lets him go. He never comes back.
+static func release(p: Dictionary) -> void:
+	p.furfur = "released"
 
 
 # ---------------------------------------------------------------- talk
