@@ -20,6 +20,7 @@ var text: Label
 var sub: Label
 var dots: Label
 var skip: Button
+var picture: TextureRect                # the place behind the words (data/endings.json "art")
 var roll: VBoxContainer
 var _fast := false
 
@@ -40,21 +41,21 @@ func _ready() -> void:
 			if e.pressed and not in_credits:
 				next())
 	add_child(bg)
-	text = UI.label("", 30)
-	text.set_anchors_preset(Control.PRESET_CENTER)
-	text.custom_minimum_size = Vector2(700, 0)
-	text.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	text.grow_vertical = Control.GROW_DIRECTION_BOTH
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(text)
-	sub = UI.label("", 18, UI.DIM)
-	sub.set_anchors_preset(Control.PRESET_CENTER)
-	sub.custom_minimum_size = Vector2(700, 0)
-	sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	sub.offset_top = 90
-	sub.offset_bottom = 150
-	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(sub)
+	picture = TextureRect.new()
+	picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(picture)
+	var shade := ColorRect.new()           # the words read first
+	shade.name = "Shade"
+	shade.color = Color(0.03, 0.02, 0.02, 0.55)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	var words := UI.story(self)
+	text = words[0]
+	sub = words[1]
 	dots = UI.label("", 18, UI.DIM)
 	dots.anchor_top = 1.0
 	dots.anchor_bottom = 1.0
@@ -82,15 +83,20 @@ func cards() -> Array:
 
 
 func _show() -> void:
+	_paint(i + 1)
 	if i < 0:
 		text.text = str(ending.get("title", "THE END"))
 		sub.text = ""
-		text.add_theme_color_override("font_color", UI.ACCENT)
 	else:
 		text.text = str(cards()[i][0])
 		sub.text = str(cards()[i][1])
-		text.add_theme_color_override("font_color", UI.ink())
 	dots.text = "%d / %d   TAP TO GO ON" % [i + 2, cards().size() + 1]
+
+
+func _paint(n: int) -> void:
+	var art: Array = ending.get("art", [])
+	var path := "res://assets/art/cards/%s.jpg" % str(art[clampi(n, 0, art.size() - 1)]) if not art.is_empty() else ""
+	picture.texture = load(path) if ResourceLoader.exists(path) else null
 
 
 ## Tap: the next card; after the last one, the credits.
@@ -108,9 +114,11 @@ func start_credits() -> void:
 	if in_credits:
 		return
 	in_credits = true
-	text.visible = false
-	sub.visible = false
+	get_node("Story").visible = false
 	dots.text = "HOLD TO SPEED UP"
+	dots.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT   # the names roll up the middle
+	dots.offset_right = -28
+	get_node("Shade").color.a = 0.72       # the last picture stays, further back, behind the names
 	roll = VBoxContainer.new()
 	roll.name = "Credits"
 	roll.add_theme_constant_override("separation", 6)
@@ -120,7 +128,7 @@ func start_credits() -> void:
 	roll.offset_right = 300
 	roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for line: Array in GameData.load_json("endings").get("credits", []):
-		var head := UI.label(str(line[0]), 26 if str(line[1]).is_empty() else 18, UI.ACCENT if str(line[1]).is_empty() else UI.DIM)
+		var head := UI.title(str(line[0]), 30, UI.ACCENT) if str(line[1]).is_empty() else UI.label(str(line[0]), 18, UI.DIM)
 		head.custom_minimum_size = Vector2(600, 0)
 		roll.add_child(head)
 		if not str(line[1]).is_empty():
@@ -131,7 +139,7 @@ func start_credits() -> void:
 		gap.custom_minimum_size = Vector2(0, 46)
 		roll.add_child(gap)
 	add_child(roll)
-	move_child(roll, 1)
+	move_child(roll, 3)                    # over the picture and its shade, under SKIP
 	roll.position.y = size.y
 
 

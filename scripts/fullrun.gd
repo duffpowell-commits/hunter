@@ -410,6 +410,9 @@ func _lair(game: Node, arena: Node, prof: Dictionary) -> void:
 
 
 func _hunt(game: Node, arena: Node, _prof: Dictionary) -> void:
+	if arena.call("in_kill_scene") == true:
+		arena.bot_stick = Vector2.ZERO
+		return
 	var label := str(arena.call("context_label"))
 	# Unfinished business here (the vault) comes before the portal home.
 	var goal: Variant = arena.call("objective_position") if arena.has_method("objective_position") else null

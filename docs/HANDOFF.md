@@ -16,6 +16,13 @@ in every PR**, not only at the end: the log at the bottom is the running record.
 - A new screen goes in `tests/wide_screens.gd`; the fit test and `tools/render_wide.gd` pick it up.
 - Play it at the shape of Duff's phone with `SIZE=1560x720 tools/autoplay.sh`.
 
+## Lettering and icon (Dec 30 2026)
+- A story card uses `UI.story()`, a new heading `UI.title()`, a new name or warning in the world
+  `UI.letter(Label3D.new())`, all else `UI.label()`.
+  A sign the drawn font lacks falls back to typed letters, and `test_the_lettering` fails: add its strokes to `G` in
+  `tools/gen_lettering.py` and run it. Why: docs/DECISIONS.md, 2026-12-30.
+- The icon is the chip in `assets/launcher/`, on Android and the web page.
+
 ## Current state (updated 2026-12-16)
 - Game: **The Devil You Owe**, hero **Cain Vantre**. Godot 4.8 (PR #45, Dec 15), GDScript,
   Compatibility renderer, widescreen 1280x720 since Dec 22 2026 (portrait before). Repo duffpowell-commits/hunter.
@@ -36,6 +43,38 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   #44 its fix round (stacked on #43), #42 lair homecoming, #41 launcher icons, #12 art guide.
   All predate Godot 4.8 and need main merged in plus a fresh-eyes pass. What each needs is in
   docs/FULL_GAME_SCOPE.md section 3.
+
+## The art pass (2026-12-23, Claude, on top of PR #53)
+- Every person, place, weapon and pickup in the hunts and the lair is painted. How it works, what is still
+  plain and what waits on Duff: docs/DECISIONS.md, 2026-12-23.
+- Look at a place: `tools/render_place.gd` (spots, corruption, `full` lair). Faces, opening cards and the title
+  are renders: `tools/render_portraits.gd`, `render_cards.gd`, `render_title.gd`; re-import after.
+- Menus and marks (Dec 29): the painted plates live in `assets/art/ui/` and only `scripts/ui.gd` and `scripts/paint.gd`
+  load them. A new item, recipe or trophy needs a picture: add it to `tools/render_items.gd`. A new ending needs an
+  `art` list in `data/endings.json`. `test_everything_has_its_paint` says what's missing.
+- A new model: name its textures with `tools/name_glb_textures.py`, import, then `tools/set_texture_imports.sh`.
+
+## Smoother combat moves (2026-12-22, Claude, on top of PR #51)
+- Duff watched Cain chain his moves and said "Fix all seven". What and why: docs/DECISIONS.md,
+  2026-12-22. New files: `scripts/pose_blend.gd`, `tools/bake_cain_moves.gd`, `assets/anim/cain_moves.res`.
+- New strike: give it an entry in `CONTACT` (character3d.gd) and pass `hit_at` to `act()`. New enemy
+  attack: call `lead_in("enemy_swing", seconds_left)` every tick of its wind-up, `stop_act` if cancelled.
+- Never abort shots on the tree directly: `stop_act()` keeps the rules' clock and the blend right.
+- Joined with main c4accbb (widescreen, the full game). A new prompt: add it to `FirstHunt.STEPS` and
+  `test_prompts_keep_off_the_buttons` checks it against every button, hand, text size and shape.
+- New punch: give it a kneeling twin in `LOW` (character3d.gd) or it goes over a floored enemy's head.
+  `test_strikes_go_down_to_a_floored_enemy` checks the three there are.
+- `cain/Kick` and `cain/Block*` are ready for `moves.json` "clips"; no button uses them yet.
+
+## Animation pass, Workstream B (2026-12-18, Claude)
+- Cain's combat set is in `data/anim_combat_set.json` (idle, locomotion, strike combos, heavy
+  finisher, block, sneak, dodge/roll, hit reaction, death, spellcast): UAL 1 + UAL 2 clips (native,
+  zero retarget) plus 76 KayKit Character Animations clips retargeted once onto the universal rig
+  (`assets/anim/kaykit_ual.res`, library `kaykit/`, regenerate with `tools/retarget_kaykit.gd`).
+- Receipts, hashes and honest limits (wide arms, bouncy runs, open-hand punches):
+  `docs/ANIMATION_RECEIPTS.md`. Contact sheet: `docs/renders/anim_combat_set.png`.
+- Nothing in play uses a KayKit clip yet; `data/moves.json` still chooses moves. Wiring kick,
+  block, side dodges and the devil spellcast into combat is the next design call.
 
 ## Milestone 6: the spine (2026-12-16, branch `claude/hunter-full`)
 No new content; it makes the next four realms cheap and gives a way to prove the game can be finished.
@@ -148,7 +187,7 @@ score against 8.5. No one-fix-per-PR loops.
 4. Cold open: `scripts/intro.gd` four story cards; HUD "GOAL: HUNT VESPER".
 5. Readable lair: brighter, station rings, NEXT HUNT marker, context button off the attack pad.
 6. Explainers: `scripts/explainer.gd`, once ever per number.
-7. Title: Vesper key art `assets/art/title_vesper.png`.
+7. Title: key art (Cain in the Pews since Dec 23: `assets/art/title_cain.jpg`).
 8. Captions: `scripts/subs.gd` newest wins; dialogue never cut by a cue.
 
 ## Next steps, in order
@@ -202,6 +241,65 @@ score against 8.5. No one-fix-per-PR loops.
   `_damage_dummy` override. New damage paths should use those, not subtract HP by hand.
 
 ## Log (newest first; one line per chunk of work)
+- 2026-12-30 Claude: #57 joined with main 46265922 (#58, the painted game). A kill now also switches off `hook_reach`: a new
+  solver on Cain's skeleton has to go in both lists in `kill_scene.gd` (`_seat`, `finish`), or it bends him mid-kill. And a
+  HUD button held down before a kill is dropped with the thumbs (HEAL fired when it was let go afterwards).
+- 2026-12-30 Claude: `ines.glb` and `hollis.glb` had skirt points tied to the arms (up to half), so Ines's skirt folded up
+  through itself when she raised her hands. Weights fixed in the files; `test_no_skirt_hangs_from_an_arm` checks every body, so
+  a new export with the old weights fails. And a kill is done with bare hands: what either one holds lies on the floor (`_drop`).
+- 2026-12-30 Claude: Ines and Hollis are "she" on the finish card, in a kill's captions and in the fight's own (`said` in
+  `data/realms.json`, `Realms.said()` fills {he}, {him} and {his}). Ines's line says leather jacket, not hoodie.
+- 2026-12-29 Claude (Codex's review of 4b23847): a finger that was already down when a kill starts is forgotten (`pad.let_go()`,
+  `stick.let_go()`), and `game.gd _deaf()` turns every button and gesture away while a kill plays. Test:
+  `test_kill_scene_lets_go_of_the_buttons` presses every button on the screen, so a new one has to ask `_deaf()` too.
+- 2026-12-28 Claude (GPT's review of caed868): a kill changes nothing but the picture. The arena is off while it plays and only
+  the models move; Cain's own capsule no longer blocks his stage; a skipped kill's blood lands where a watched one's does; on a
+  bigger boss `hush` kneels him lower and the camera steps back. Tests: `test_kill_scene_changes_nothing_but_the_picture`,
+  `test_kill_scene_finds_room`. Anything that must move during a kill needs PROCESS_MODE_ALWAYS.
+- 2026-12-24 Claude (Duff's note through Torque, Dec 23): Cain's four boss kills. Picking CLEAN or BRUTAL now plays one of its two, in turn (brutal ones bleed: `scripts/blood.gd`)
+  (`scripts/kill_scene.gd`; clips `assets/anim/cain_kills.res`, baked by `tools/bake_cain_kills.gd`), then EAT. Looks only:
+  the rewards are booked first, a tap or a pause ends it. It picks its own spot and camera from what's drawn in the room.
+  `kill_grip.gd` keeps his hands on the boss as drawn, whatever size. Not used yet: SILENT KILL and TAKEDOWN still swing the heavy. DECISIONS 2026-12-24.
+- 2026-12-24 Claude (Vig on build 182): nothing covers a boss's warning now. `game.gd _warning_slide` finds the nearest spot
+  clear of the edge, the HP lines, every button, both rings, the caption, the red bars and a voice's box, and a boss off the
+  screen warns from the edge nearest him. So a voice's line keeps its three seconds in one go. A body has no HP bar after CONTINUE.
+- 2026-12-24 Claude (Torque's FIX FIRST on #58): after the hook threw a boss back, the next punches passed over him and still
+  hurt (0.81 m off Rook on film). The low strikes from #57 fix it and are part of #53 now; new
+  `test_a_punch_after_the_hook_finds_him` covers bodies 0.85, 1.0 and 1.28 (Rook), red without them.
+- 2026-12-24 Claude (Codex on eb97cd2): a punch that changed between high and low just before it lands is whole when it does:
+  `land_on()` drops what's left of the old steering and pose, or the hit-stop froze it there. `test_a_late_change_is_whole_when_it_lands`
+  reads the wrist after every modifier, over real ticks. Gotcha: a switched-off arena takes its floor with it.
+- 2026-12-24 Claude (Codex on 16a674c): the punch that shows is always for the one who's hit, right up to the frame it counts.
+  `character3d.gd re_aim()` has no cut-off any more, and `land_on()` (called by `arena.gd _land_hit`) has the last word. Looks only.
+- 2026-12-24 Claude (Codex on 5b02ea2): a voice's line that's hidden behind a "!" takes no taps (`game.gd _clear_names`). One
+  used to close it before it could be read.
+- 2026-12-23 Claude: PR #53 joined with main d63be59 (#51 and #50 in). No clash in the fight code. With it: a line in a box
+  (`explainer.gd`, `voice_box.gd`) hides while it would cover an enemy's "!" and waits its time out, the fox test starts the fox
+  from a known spot, and the move tests run up to 4x faster at the game's own 1/60 s step (`run_tests.gd _hurry`): all tests
+  89 s -> 72 s here, and CI stops them at 120 s.
+- 2026-12-24 Claude: each build packs three autoplay photos for 3idfoxstudios.com (`tools/pack_site_photos.sh`, PR #59); main puts `hunter_photos.zip` on the `dev` release. Renaming `flow_title`, `flow_pews_combat` or `flow_lair_overview` fails the build on purpose. The fox follow test no longer depends on frame time.
+- 2026-12-23 Claude (Vig's play of build 155): CONTINUE's first drawn frame is the settled one. The camera is on Cain where
+  the save left him (`game.gd` snaps the rig after `restore_state`), and every mesh is posed: `tree.advance(0.0)` only poses
+  the bones, so `character3d.gd` and `fox_pet.gd` also tell the skeleton to update at once. Autoplay: FIRST FRAME PASS.
+  START FRESH's card also says a reward still on its way from the last run will arrive.
+- 2026-12-23 Claude (Vig's play of build 160): the fox is black from every side. `fox.glb` has no surface normals, so the rim
+  light lit his whole body orange in most directions; `fox_pet.gd _with_normals` works them out at load. Now the rim is the thin
+  ember edge it was meant to be (`docs/renders/fox_every_facing_before_after.png`). FIRST FRAME PASS also checks his colour and place.
+- 2026-12-23 Claude (Vig's play of build 152): a profile file that won't open is never written over. `profile.gd unreadable`
+  blocks saves and an old run's rewards wait; the title shows a card (`profile_sheet.gd`): TRY AGAIN, LATER, or START FRESH
+  (two taps, sets the file aside as `.damaged`; the new file is written first as `.new`, so a full phone changes nothing;
+  a leftover `.new` is blank by definition and is thrown away, never loaded). The run save has no such card: an unreadable run still reads as no run.
+- 2026-12-23 Claude (Codex on 6cfcaa5): rewards in a very old run (Save v3) reach the profile once, whichever file fails to
+  save. The run keeps carrying them until the profile is saved, and the profile remembers each old run it took (`carried`).
+  Cleared too early, the old run waits as `run.json.owed`; if it can't even be moved, its file stays, hidden, until the
+  next save carries the rewards on. All in `save_game.gd _hand_over` and `profile.gd absorb`.
+- 2026-12-23 Claude (Codex on b060e02): a phone that runs out of room mid-save no longer loses the last good save. The run and
+  the profile both write through `scripts/safe_file.gd` (temp file, read back, one rename). Checking `store_string` isn't
+  enough: with files capped at 1 KB it still answered true and both saves were lost. A test's stand-in goes in `file`.
+- 2026-12-23 Claude (Vig's play of builds 136 and 137): a hunt saves itself every 2 s and the moment you're hit
+  (`game.gd _autosave`), a save replaces the old one in one step (`save_game.gd`), and every scene opens with the
+  hero on his feet instead of in the falling pose (`character3d.gd _coyote`). The lair still saves at its own moments.
+- 2026-12-18 03:50 Claude: LET IT OUT clip (Cain HUMAN -> HORNS -> DEMON, 3.0 s) on a hunter branch, NOT wired into play yet. Clip `assets/anims/cain_let_it_out.glb` (+ FBX in `assets/anims/fbx/`), timing map `data/anim_events.json`, preview `tools/render_let_it_out.gd`, renders `docs/renders/let_it_out_*`. Waits on Duff's look before any merge.
 - 2026-12-16 Claude: Codex review of 4cec1e1 (CHANGES REQUESTED), both points fixed. (1) With `--until end` the bot's only PASS is now "credits rolled" (ending, credits, title); "nothing left to hunt" is a FAIL. Controls `--without price` and `--without nursery` fail as they must; `--until gus` still passes. (2) The bot equips the newest voice at the shrine and checks the loadout changed (`equipped=rook,ines,hollis` in the RESULT line); a full run that equips nothing fails. Found on the way: reopened sheets are renamed `Station_workshop2`, so the bot was closing the workshop early.
 - 2026-12-16 Claude: M9 finished: realm weapon tables, the Chiseler, mirror copies, and the bot scavenging and crafting. Tests 129, autoplay 197 lines, full run to credits on seeds 1-3 (seed 1 twice, identical). CI green on 67224b6 (test, android, web); that CI web build loads to the title in headless Chromium at 390x844 with real touch taps.
 - 2026-12-16 Claude: M9 part 1 (recipes for every realm's parts, new perk kinds, bag grid, hold-to-search) and M8 review fixes (a hit now really wakes a sleeping hero; asleep blocks DODGE, COUNTER and the context button; the fine-print slider acts; autoplay timer 600 s). One of the two M8 reviewers was cut off by a usage limit: the finale and ending path has had no second pair of eyes. Tests 126, autoplay 197 lines, full run to credits on seeds 1-3.

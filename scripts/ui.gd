@@ -14,14 +14,18 @@ extends RefCounted
 ## display/window/stretch/scale = 1.3333 in project.godot makes the UI canvas 960x540, so these
 ## numbers hold.
 
+## The game's two fonts. scripts/fonts.gd fills them, and swaps both for plain letters under HIGH CONTRAST.
+static var small := FontVariation.new()
+static var drawn := FontVariation.new()
+
 const MIN_TOUCH := 72
 const GAP := 18
 const SHEET_MARGIN := 12          # a sheet never gets closer to the top and bottom than this
 
-const BG := Color("12161f")
-const PANEL := Color("1d2433")
+const BG := Color("0f0c0b")
+const PANEL := Color("1d1714")
 const INK := Color("e9e4d8")
-const DIM := Color("9aa3b5")
+const DIM := Color("b3a797")
 const ACCENT := Color("e8a33d")
 
 ## Key gameplay colours. Normal set, then Okabe-Ito (safe for every common colour blindness).
@@ -62,59 +66,91 @@ static func panel_color() -> Color:
 	return Color.BLACK if contrast() else PANEL
 
 
+## The painted pieces every screen is built from (tools/gen_paint_ui.py; Dec 29 2026, Duff: "match art
+## throughout the entire game in the style that we've locked in"). High contrast swaps them for flat black and white.
+const ART := "res://assets/art/ui/%s.png"
+## Drawn straight onto the glass by the thumbs' halves, so they have to stay loaded.
+const THUMBS := {
+	"ring": preload("res://assets/art/ui/ring.png"),
+	"knob": preload("res://assets/art/ui/knob.png"),
+	"knob_dim": preload("res://assets/art/ui/knob_dim.png"),
+	"fist": preload("res://assets/art/ui/fist.png"),
+}
+
+
+## A painted plate that stretches to any size: its edge and shadow keep their shape, the paint inside is stretched.
+## `out` = how far its shadow falls outside the control, so the paint itself stays the size of the touch target.
+static func painted(piece: String, margin: float, pad: Vector2, out := 5.0) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = load(ART % piece)
+	sb.set_texture_margin_all(margin)
+	sb.set_expand_margin_all(out)
+	sb.content_margin_left = pad.x
+	sb.content_margin_right = pad.x
+	sb.content_margin_top = pad.y
+	sb.content_margin_bottom = pad.y
+	return sb
+
+
+static func _flat(bg: Color, edge: Color, pad: Vector2) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = edge
+	sb.set_corner_radius_all(14)
+	sb.set_border_width_all(3)
+	sb.content_margin_left = pad.x
+	sb.content_margin_right = pad.x
+	sb.content_margin_top = pad.y
+	sb.content_margin_bottom = pad.y
+	return sb
+
+
+## The dark strip behind a line of words over the game: captions, tips, a voice, the key list.
+static func strip(pad := Vector2(14, 10), tint := Color.WHITE) -> StyleBox:
+	if contrast():
+		return _flat(Color(0, 0, 0, 0.95), Color.WHITE, pad)
+	var sb := painted("strip", 16, pad, 3.0)
+	sb.modulate_color = tint
+	return sb
+
+
 static func theme() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = font_size(22)
 	var hc := contrast()
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = {"normal": Color("2b3448"), "hover": Color("33405a"), "pressed": Color("4a5878"),
-			"focus": Color("2b3448"), "disabled": Color("1f2533")}[state]
+		var pad := Vector2(18, 10)
+		var sb: StyleBox
 		if hc:
-			sb.bg_color = Color.BLACK if state != "pressed" else Color("333333")
-		sb.set_corner_radius_all(14)
-		sb.set_border_width_all(3 if hc else 2)
-		sb.border_color = Color.WHITE if hc else (ACCENT if state == "pressed" else Color("4a5878"))
-		sb.content_margin_left = 18
-		sb.content_margin_right = 18
-		sb.content_margin_top = 10
-		sb.content_margin_bottom = 10
+			sb = _flat(Color.BLACK if state != "pressed" else Color("333333"), Color.WHITE, pad)
+		else:
+			sb = painted({"pressed": "button_down", "disabled": "button_off"}.get(state, "button"), 24, pad)
+			if state == "hover":
+				(sb as StyleBoxTexture).modulate_color = Color(1.18, 1.14, 1.08)
 		t.set_stylebox(state, "Button", sb)
 	t.set_color("font_color", "Button", ink())
-	t.set_color("font_pressed_color", "Button", ACCENT)
+	t.set_color("font_pressed_color", "Button", ACCENT if hc else Color("fff0d6"))
 	t.set_color("font_hover_color", "Button", ink())
 	t.set_color("font_disabled_color", "Button", DIM)
 	t.set_color("font_color", "Label", ink())
-	var p := StyleBoxFlat.new()
-	p.bg_color = panel_color()
-	p.set_corner_radius_all(20)
-	p.set_border_width_all(3 if hc else 2)
-	p.border_color = Color.WHITE if hc else ACCENT.darkened(0.3)
-	p.content_margin_left = 24
-	p.content_margin_right = 24
-	p.content_margin_top = 22
-	p.content_margin_bottom = 22
-	t.set_stylebox("panel", "PanelContainer", p)
+	t.set_stylebox("panel", "PanelContainer", _flat(Color.BLACK, Color.WHITE, Vector2(24, 22)) if hc else painted("sheet", 44, Vector2(24, 22), 6.0))
 	# Sliders: a fat grabber so a thumb can hold it.
-	var grab := GradientTexture2D.new()
-	grab.width = 44
-	grab.height = 44
-	grab.fill = GradientTexture2D.FILL_RADIAL
-	grab.fill_from = Vector2(0.5, 0.5)
-	grab.fill_to = Vector2(1.0, 0.5)
-	var g := Gradient.new()
-	g.set_color(0, ACCENT)
-	g.set_offset(1, 0.98)
-	g.set_color(1, Color(ACCENT, 0))
-	grab.gradient = g
+	var grab: Texture2D = load(ART % "grab")
 	t.set_icon("grabber", "HSlider", grab)
 	t.set_icon("grabber_highlight", "HSlider", grab)
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color("4a5878")
-	track.content_margin_top = 8
-	track.content_margin_bottom = 8
-	track.set_corner_radius_all(6)
-	t.set_stylebox("slider", "HSlider", track)
+	var rail := _flat(Color(0, 0, 0, 0.35), Color.TRANSPARENT, Vector2(4, 4))
+	rail.set_border_width_all(0)
+	rail.set_corner_radius_all(4)
+	t.set_stylebox("scroll", "VScrollBar", rail)
+	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		var thumb := rail.duplicate()
+		thumb.bg_color = Color.WHITE if hc else Color("8a6d4c")
+		t.set_stylebox(state, "VScrollBar", thumb)
+	for state in ["grabber_area", "grabber_area_highlight"]:
+		var full := rail.duplicate()
+		full.bg_color = Color.WHITE if hc else Color("a8682a")
+		t.set_stylebox(state, "HSlider", full)
+	t.set_stylebox("slider", "HSlider", _flat(Color("4a4a4a"), Color.WHITE, Vector2(8, 8)) if hc else painted("track", 9, Vector2(8, 8), 1.0))
 	return t
 
 
@@ -134,6 +170,24 @@ static func button(text: String, on_press: Callable = Callable(), h: int = MIN_T
 	return b
 
 
+## A painted picture on the left of a button (an item, a trophy, whose voice it is), beside the words.
+static func with_picture(b: Button, kind: String, id: String, px: int = 56) -> Button:
+	var tex := picture(kind, id)
+	if tex != null:
+		b.icon = tex
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", px)
+		b.add_theme_constant_override("h_separation", 10)
+		b.add_theme_color_override("icon_disabled_color", Color(0.55, 0.5, 0.46, 0.8))
+	return b
+
+
+## kind = "items" (tools/render_items.gd) or "faces" (tools/render_portraits.gd). Null when nobody painted it.
+static func picture(kind: String, id: String) -> Texture2D:
+	var path := "res://assets/art/%s/%s.%s" % [kind, id, "jpg" if kind == "faces" else "png"]
+	return load(path) if not id.is_empty() and ResourceLoader.exists(path) else null
+
+
 static func label(text: String, size: int = 22, color: Color = Color(0, 0, 0, 0)) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -142,6 +196,58 @@ static func label(text: String, size: int = 22, color: Color = Color(0, 0, 0, 0)
 	l.add_theme_font_size_override("font_size", font_size(size))
 	l.add_theme_color_override("font_color", color if color.a > 0 else ink())
 	return l
+
+
+## A heading in the game's own lettering (plain letters under HIGH CONTRAST: they are the easier ones to read).
+static func title(text: String, size: int = 28, color: Color = Color(0, 0, 0, 0)) -> Label:
+	var l := label(text, size, color)
+	l.add_theme_font_override("font", drawn)
+	return l
+
+
+## The same for words that stand in the world: a boss's warning, a station's name.
+static func letter(l: Label3D) -> Label3D:
+	l.font = drawn
+	return l
+
+
+## A story card's words, lettered like the title: gold drawn letters, the title's pen stroke, a small plain line.
+## For the introduction and the endings (Duff, Dec 30 2026: "match the title fonts and keep that same kind of design").
+## Returns [the line, the small line]. They stand on the TAP TO GO ON line and grow up, off the faces in the pictures.
+static func story(parent: Control) -> Array[Label]:
+	var box := VBoxContainer.new()
+	box.name = "Story"
+	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	box.offset_bottom = -102
+	box.offset_top = -102
+	box.custom_minimum_size = Vector2(880, 0)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	box.add_theme_constant_override("separation", 6)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(box)
+	var line := title("", 42, ACCENT)
+	line.add_theme_font_size_override("font_size", mini(font_size(42), 50))
+	line.add_theme_constant_override("line_spacing", 0)
+	line.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.02))
+	line.add_theme_constant_override("outline_size", 10)
+	line.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	line.add_theme_constant_override("shadow_offset_x", 3)
+	line.add_theme_constant_override("shadow_offset_y", 4)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(line)
+	var stroke := TextureRect.new()
+	stroke.name = "Stroke"
+	stroke.texture = load("res://assets/art/ui/flourish.png")
+	stroke.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stroke.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	stroke.custom_minimum_size = Vector2(0, 58)
+	stroke.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(stroke)
+	var small_line := label("", 22)
+	small_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(small_line)
+	return [line, small_line]
 
 
 ## A row of equal columns for a sheet or a menu: the wide-screen way to fit more buttons without
@@ -203,16 +309,28 @@ static func top_strip(c: Control) -> void:
 	c.offset_top = maxf(96.0, read.get_rect().end.y + 4.0 if read != null else 0.0)
 	c.offset_bottom = c.offset_top
 
+## The other place for a line in a box: along the bottom, between the buttons. `slot` = left edge, right edge, lowest line.
+static func low_strip(c: Control, slot: Vector3) -> void:
+	c.anchor_left = 0.0
+	c.anchor_right = 0.0
+	c.anchor_top = 0.0
+	c.anchor_bottom = 0.0
+	c.offset_left = slot.x
+	c.offset_right = slot.y
+	c.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	c.offset_top = slot.z
+	c.offset_bottom = slot.z
+
 ## A sheet's heading with its close button beside it, so closing never scrolls out of reach and costs no
 ## row of its own. `sub` is an optional small line under the heading.
-static func heading(box: VBoxContainer, title: String, close_text: String = "CLOSE", sub: String = "", on_close: Callable = Callable()) -> Button:
+static func heading(box: VBoxContainer, words_: String, close_text: String = "CLOSE", sub: String = "", on_close: Callable = Callable()) -> Button:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", GAP)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.add_theme_constant_override("separation", 0)
-	words.add_child(label(title, 28, ACCENT))
+	words.add_child(title(words_, 28, ACCENT))
 	if not sub.is_empty():
 		words.add_child(label(sub, 16, DIM))
 	top.add_child(words)

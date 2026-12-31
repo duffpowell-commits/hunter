@@ -86,6 +86,13 @@ func _up(p: Vector2) -> void:
 	queue_redraw()
 
 
+## Forgets a finger that's down, and the tap before it: no gesture comes of it when it lifts.
+func let_go() -> void:
+	_finger = -1
+	_last_tap = -100000
+	queue_redraw()
+
+
 func _process(_dt: float) -> void:
 	if _finger != -1:
 		queue_redraw()
@@ -96,9 +103,10 @@ func _draw() -> void:
 	# Nov 26 (8.5 pass): it was a faint empty ring; the first-timer never knew it was the attack
 	# button. Now: a fist mark, ATTACK, and the gestures in one line under it.
 	var c := home()
-	draw_circle(c, RING, Color(0, 0, 0, 0.22))
-	draw_arc(c, RING, 0, TAU, 48, Color(1, 1, 1, 0.35), 4.0)
-	_draw_fist(c + Vector2(0, -12), Color(1, 1, 1, 0.55))
+	draw_circle(c, RING, Color(0.03, 0.02, 0.02, 0.32))
+	var half := RING * 128.0 / 117.0
+	draw_texture_rect(UI.THUMBS.ring, Rect2(c - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, Color(1, 0.92, 0.8, 0.7))
+	draw_texture_rect(UI.THUMBS.fist, Rect2(c + Vector2(-37, -50), Vector2(74, 74)), false, Color(1, 1, 1, 0.85))
 	# Text size and high contrast apply here too (UI.font_size / UI.contrast).
 	var font := ThemeDB.fallback_font
 	var hc := UI.contrast()
@@ -112,10 +120,3 @@ func _draw() -> void:
 		draw_arc(_start, 50, -PI / 2, -PI / 2 + TAU * clampf(held / hold_time, 0.0, 1.0), 40, Color(1, 1, 1, 0.5), 6.0)
 		draw_line(_start, _now, Color(1, 1, 1, 0.35), 4.0)
 
-
-## A blocky fist: four knuckles over a palm, drawn in code (no art asset needed).
-func _draw_fist(at: Vector2, col: Color) -> void:
-	for i in 4:
-		draw_rect(Rect2(at + Vector2(-26 + i * 13, -22), Vector2(11, 14)), col)
-	draw_rect(Rect2(at + Vector2(-26, -6), Vector2(50, 22)), col)
-	draw_rect(Rect2(at + Vector2(-34, -4), Vector2(10, 14)), col)

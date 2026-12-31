@@ -31,14 +31,7 @@ func _ready() -> void:
 	_bg.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_middle()
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0, 0, 0.75)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	_bg.add_theme_stylebox_override("panel", sb)
+	_bg.add_theme_stylebox_override("panel", UI.strip(Vector2(14, 8)))
 	add_child(_bg)
 	_label = Label.new()
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -13,6 +13,11 @@ signal hero_died
 signal weapon_changed(id: String, durability: int)
 
 const Character3D = preload("res://scripts/character3d.gd")
+const PaintedBody = preload("res://scripts/painted_body.gd")
+const Paint = preload("res://scripts/paint.gd")
+const PaintedRoom = preload("res://scripts/painted_room.gd")
+## Things you can pick up sit a little brighter than the room, so they read as yours to take.
+const PROP_PAINT := {"amb": 0.75, "amb_up": "d8c8a8", "amb_dn": "4a3a28", "rim": 0.9, "rim_color": "f3d9a4"}
 const CameraRig = preload("res://scripts/camera_rig.gd")
 const Combat = preload("res://scripts/combat.gd")
 const GameData = preload("res://scripts/game_data.gd")
@@ -34,7 +39,8 @@ const TUNE := {"enemy_attack_every": [0.5, 8.0], "enemy_telegraph": [0.2, 1.5], 
 	"counter_range": [1.0, 8.0], "counter_damage": [0.0, 60.0], "counter_iframes": [0.0, 1.0],
 	"counter_whiff_lock": [0.0, 2.0], "takedown_at": [2.0, 15.0, 1.0], "finisher_at": [3.0, 25.0, 1.0],
 	"takedown_damage": [0.0, 150.0], "finisher_damage": [0.0, 150.0], "finisher_radius": [1.0, 8.0],
-	"lunge_max_time": [0.1, 1.5], "counter_power": [0.0, 1.5], "silent_range": [0.5, 4.0]}
+	"lunge_max_time": [0.1, 1.5], "counter_power": [0.0, 1.5], "silent_range": [0.5, 4.0],
+	"guard_range": [0.0, 15.0]}
 
 var enemy_attack_every := 2.5
 var enemy_telegraph := 0.6
@@ -67,12 +73,14 @@ var finisher_radius := 3.2
 var lunge_max_time := 0.5
 var counter_power := 0.8
 var silent_range := 1.8
+var guard_range := 7.0                 # fists up while an enemy who has noticed him is this close (looks only)
 
 var moves: Dictionary
 var enemy: Dictionary
 var weapon_data: Dictionary
 var combat: Combat
 var hero: Character3D
+var hero_body: PaintedBody             # Cain himself, on the hero's skeleton (looks only)
 var dummy: Character3D
 var rig: CameraRig
 var stick := Vector2.ZERO              # game.gd sets this from the virtual stick
@@ -152,11 +160,13 @@ func _ready() -> void:
 	clips.erase("_why")
 	hero = Character3D.new()
 	hero.name = "Hero"
-	hero.rim = 1.4                     # the orange demon rim (style guide)
 	hero.hero_light = true
 	hero.can_swim = false
-	hero.extra_actions = clips
+	var out: Dictionary = GameData.load_json("anim_events").cain_let_it_out
+	hero.extra_clips = {"out": str(out.file)}
+	hero.extra_actions = clips.merged({"let_it_out": "out/" + str(out.clip)})
 	add_child(hero)
+	hero_body = PaintedBody.dress(hero, "cain")
 	dummy = Character3D.new()
 	dummy.name = "Dummy"
 	dummy.tint = GameData.color(enemy.tint)
@@ -166,12 +176,15 @@ func _ready() -> void:
 	dummy.can_vault = false
 	add_child(dummy)
 	dummy.look_target = hero
-	_warn = Label3D.new()
+	_warn = UI.letter(Label3D.new())
+	_warn.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_warn.text = "!"
 	_warn.font_size = 160
 	_warn.outline_size = 36
 	_warn.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_warn.no_depth_test = true
+	_warn.render_priority = 3                 # over the red bars, which draw through everything too
+	_warn.outline_render_priority = 2
 	_warn.position = Vector3(0, 2.4, 0)
 	_warn.visible = false
 	dummy.add_child(_warn)
@@ -233,6 +246,7 @@ func _build_world() -> void:
 		cm.radial_segments = 16
 		splat.mesh = cm
 		splat.material_override = _toon(Color("6e1212"), false)          # dried blood: darker than #B01818 so characters read first
+		splat.visible = not unseen
 		splat.position = b[0] + Vector3(0, 0.005, 0)
 		splat.scale = Vector3(1.0, 1.0, 0.7)
 		add_child(splat)
@@ -250,8 +264,12 @@ func _toon(c: Color, outline := true) -> ShaderMaterial:
 	return m
 
 
+var unseen := false                    # true while a painted place lays its solids: felt, not drawn
+
+
 func _box(a: Vector3, b: Vector3, c: Color, solid := true) -> Node3D:
 	var mi := MeshInstance3D.new()
+	mi.visible = not unseen
 	var bm := BoxMesh.new()
 	bm.size = (b - a).abs()
 	mi.mesh = bm
@@ -275,6 +293,8 @@ func _box(a: Vector3, b: Vector3, c: Color, solid := true) -> Node3D:
 
 func _pipe_mesh(id: String) -> MeshInstance3D:
 	var w: Dictionary = weapon_data[id]
+	if w.has("mesh"):
+		return PaintedRoom.piece(str(w.mesh), PROP_PAINT)
 	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.035
@@ -326,12 +346,15 @@ func _process(dt: float) -> void:
 	hero.move_input = v.limit_length(1.0) if not hero.dead else Vector2.ZERO
 	can_pick_up = _pickup != null and not hero.dead and combat.weapon == "" \
 		and hero.global_position.distance_to(_pickup.global_position) < float(moves.arena.pickup_radius)
+	hero.guard = _fight_near()
+	hero_body.holding = _held != null
 	_move_age += dt * hero.time_scale        # hero time: hit-stop pauses the swing's clock too
 	if not _lunge.is_empty():
 		_update_lunge()
 	if _move.get("kind", "") == "finisher":
 		_check_finisher()
 	else:
+		_re_aim()
 		_check_hit()
 	if not _queued.is_empty() and hero.dead:
 		_queued = {}
@@ -345,6 +368,14 @@ func _process(dt: float) -> void:
 	_update_sight()
 
 
+## Cain puts his fists up while anyone who has noticed him is this close (looks only).
+func _fight_near() -> bool:
+	for t in _targets():
+		if is_instance_valid(t) and not t.dead and _flat_dist(t) <= guard_range and alertness(t) != "unaware":
+			return true
+	return false
+
+
 ## A swing lands once, while it plays, if the dummy is within reach and in front (or all
 ## round for 360-degree moves).
 func _check_hit() -> void:
@@ -356,15 +387,36 @@ func _check_hit() -> void:
 		return
 	if _move_age < float(_move.get("hit_at", 0.0)):
 		return                               # contact lands mid-swing, not on the first frame
-	var to := dummy.global_position - hero.global_position
-	to.y = 0.0
-	var fwd := Vector3(sin(hero.heading), 0, cos(hero.heading))
-	var arc := float(_move.get("arc", 120))
-	var in_arc := arc >= 360.0 or fwd.dot(to.normalized()) > cos(deg_to_rad(arc / 2.0))
-	if to.length() > combat.reach(_move) or not in_arc:
+	if not _in_swing(dummy, _move):
 		return
 	var r := _land_hit(dummy)
 	_damage_dummy(r)
+
+
+## Is `t` close enough and far enough in front for this swing to land on him right now?
+func _in_swing(t: Character3D, m: Dictionary) -> bool:
+	var to := t.global_position - hero.global_position
+	to.y = 0.0
+	var fwd := Vector3(sin(hero.heading), 0, cos(hero.heading))
+	var arc := float(m.get("arc", 120))
+	return to.length() <= combat.reach(m) and (arc >= 360.0 or fwd.dot(to.normalized()) > cos(deg_to_rad(arc / 2.0)))
+
+
+## Who this swing would hit if it landed now: the same order and the same test as _check_hit(). Looks only.
+func _victim(m: Dictionary) -> Character3D:
+	return dummy if not dummy.dead and _in_swing(dummy, m) else null
+
+
+## A punch goes down only to the one it will really land on. That can change while he winds up: someone
+## steps in first, or the one he's after goes down or gets up. (Codex review of babe9f4: aimed at the
+## nearest, it knelt over a floored minion while Vesper, standing, took the damage.) The last word is
+## _land_hit()'s: it knows who was hit, and hero.land_on() shows that.
+func _re_aim() -> void:
+	if _move.is_empty() or _landed or _move_age >= float(_move.get("hit_at", 0.0)):
+		return
+	var v := _victim(_move)
+	if v != null:
+		hero.re_aim(_move.action, v)
 
 
 ## The dummy (or a boss using it) takes a landed hit. The Pews keeps its boss rules in sync.
@@ -385,6 +437,12 @@ func _is_boss(target: Character3D) -> bool:
 	return target == dummy
 
 
+## Sparks fly where the fist meets someone on the floor (a heavy, or a punch that was after someone else,
+## has no spot on him: his chest).
+func _floor_spot(target: Character3D) -> Vector3:
+	return hero.low_reach.spot if hero.low_reach.is_on(target) else target.chest()
+
+
 func _land_hit(target: Character3D) -> Dictionary:
 	_landed = true
 	var r := combat.land(_move)
@@ -398,9 +456,12 @@ func _land_hit(target: Character3D) -> Dictionary:
 		return r
 	hits_landed += 1
 	var feel: Node = get_node("/root/Feel")
+	var low := target.floored_in(0.0)          # before the hit: a hook can throw him down again
+	if r.kind == "light":
+		hero.land_on(_move.action, target)
 	target.hit(hero.global_position + Vector3(0, 1.2, 0), float(r.power))
 	hero.hit_stop(0.06 * feel.stop_scale)
-	feel.impact(target.global_position + Vector3(0, 1.3, 0), float(r.power), self)
+	feel.impact(_floor_spot(target) if low else target.global_position + Vector3(0, 1.3, 0), float(r.power), self)
 	if r.kind == "light":
 		_last_light_landed = true
 	if r.broke:
@@ -445,6 +506,7 @@ func _enemy(dt: float) -> void:
 	var d := hero.global_position.distance_to(dummy.global_position)
 	if telegraphing:
 		_tele_t -= dt
+		dummy.lead_in("enemy_swing", _tele_t)
 		if _tele_t <= 0.0:
 			_swing(d)
 		return
@@ -563,7 +625,7 @@ func _input_move(q: Dictionary) -> void:
 			_iframes = 0.0                    # cancelling the roll gives up its i-frames
 		for a in hero.actions:
 			if a != m.action and not a in STAGGER and hero.is_acting(a):
-				hero.tree.set("parameters/shot_%s/request" % a, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+				hero.stop_act(a)
 		combat.commit(m)
 	elif m.kind == "light":
 		_last_light_landed = false
@@ -675,14 +737,15 @@ func _start(m: Dictionary, forced: Character3D = null) -> void:
 			hero.dash_t = lunge_max_time
 			hero.dash_velocity = to.normalized() * lunge_speed
 			return
-	_begin(m)
+	_begin(m, target)
 
 
-func _begin(m: Dictionary) -> void:
+func _begin(m: Dictionary, target: Character3D = null) -> void:
 	_move = m
 	_landed = false
 	_move_age = 0.0
-	hero.act(m.action)
+	var v := _victim(m)
+	hero.act(m.action, float(m.get("hit_at", -1.0)), v if v != null else target)
 
 
 func _face(to: Vector3) -> void:
@@ -707,7 +770,7 @@ func _update_lunge() -> void:
 	_face(to)
 	if to.length() <= combat.reach(m) * 0.8 or hero.dash_t <= 0.0:
 		_end_lunge()
-		_begin(m)
+		_begin(m, t)
 	else:
 		hero.dash_velocity = to.normalized() * lunge_speed
 
@@ -753,7 +816,7 @@ func _flat_dist(t: Node3D) -> float:
 func _abort_actions() -> void:
 	for a in hero.actions:
 		if not a in STAGGER and a != "dodge" and hero.is_acting(a):
-			hero.tree.set("parameters/shot_%s/request" % a, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+			hero.stop_act(a)
 
 
 # ---------------------------------------------------------------- COUNTER (Nov 26)
@@ -768,6 +831,7 @@ func _counter_threat() -> Character3D:
 ## The countered attack never lands.
 func _cancel_threat(t: Character3D) -> void:
 	if t == dummy:
+		dummy.stop_act("enemy_swing")
 		telegraphing = false
 		_warn.visible = false
 		_enemy_t = enemy_attack_every
@@ -905,7 +969,7 @@ func _update_sight() -> void:
 		var label := mk.get_node("Text") as Label3D
 		label.text = look[0]
 		label.modulate = UI.key(look[1])
-		(mk.get_node("Ring") as MeshInstance3D).material_override.albedo_color = Color(UI.key(look[1]), 0.55)
+		(mk.get_node("Ring") as MeshInstance3D).material_override.albedo_color = Color(UI.key(look[1]), 0.8)
 		mk.visible = true
 	for id in _marks:
 		if not live.has(id) and is_instance_valid(_marks[id]):
@@ -916,7 +980,8 @@ func _update_sight() -> void:
 func _make_mark(t: Character3D) -> Node3D:
 	var mk := Node3D.new()
 	mk.name = "SightMark"
-	var label := Label3D.new()
+	var label := UI.letter(Label3D.new())
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.name = "Text"
 	label.font_size = 120
 	label.outline_size = 32
@@ -924,20 +989,9 @@ func _make_mark(t: Character3D) -> Node3D:
 	label.no_depth_test = true
 	label.position = Vector3(0, 2.9, 0)
 	mk.add_child(label)
-	var ring := MeshInstance3D.new()
+	var ring := Paint.ground("mark", 0.7, Color.WHITE)
 	ring.name = "Ring"
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.7
-	cm.bottom_radius = 0.7
-	cm.height = 0.02
-	cm.radial_segments = 24
-	ring.mesh = cm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.no_depth_test = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring.material_override = mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(ring.material_override as StandardMaterial3D).no_depth_test = true
 	ring.position.y = 0.05
 	mk.add_child(ring)
 	t.add_child(mk)

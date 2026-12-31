@@ -15,6 +15,7 @@ const CARDS := [
 ]
 
 var i := 0
+var picture: TextureRect                # the room and the person behind the words (tools/render_cards.gd)
 var text: Label
 var sub: Label
 var dots: Label
@@ -29,21 +30,20 @@ func _ready() -> void:
 		if e is InputEventMouseButton and e.pressed:
 			next())
 	add_child(bg)
-	text = UI.label("", 30)
-	text.set_anchors_preset(Control.PRESET_CENTER)
-	text.custom_minimum_size = Vector2(700, 0)
-	text.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	text.grow_vertical = Control.GROW_DIRECTION_BOTH
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(text)
-	sub = UI.label("", 18, UI.DIM)
-	sub.set_anchors_preset(Control.PRESET_CENTER)
-	sub.custom_minimum_size = Vector2(700, 0)
-	sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	sub.offset_top = 90
-	sub.offset_bottom = 150
-	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(sub)
+	picture = TextureRect.new()
+	picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(picture)
+	var shade := ColorRect.new()           # the words read first
+	shade.color = Color(0.02, 0.02, 0.03, 0.62)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	var words := UI.story(self)
+	text = words[0]
+	sub = words[1]
 	dots = UI.label("", 18, UI.DIM)
 	dots.anchor_top = 1.0
 	dots.anchor_bottom = 1.0
@@ -64,10 +64,10 @@ func _ready() -> void:
 
 
 func _show() -> void:
+	picture.texture = load("res://assets/art/cards/%d.jpg" % (i + 1))
 	text.text = CARDS[i][0]
 	sub.text = CARDS[i][1]
 	dots.text = "%d / %d   TAP TO GO ON" % [i + 1, CARDS.size()]
-	text.add_theme_color_override("font_color", UI.ACCENT if i == CARDS.size() - 1 else UI.ink())
 	get_node("/root/Subs").clear()
 
 

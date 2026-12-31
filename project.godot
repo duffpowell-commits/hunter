@@ -17,7 +17,7 @@ config/display_title="The Devil You Owe"
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 run/max_fps=60
-config/icon="res://icon.svg"
+config/icon="res://assets/launcher/app_icon_192.png"
 
 [audio]
 
@@ -27,9 +27,9 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 
 [autoload]
 
-Fonts="*res://scripts/fonts.gd"
 Controls="*res://scripts/controls.gd"
 Settings="*res://scripts/settings.gd"
+Fonts="*res://scripts/fonts.gd"
 Save="*res://scripts/save_game.gd"
 Profile="*res://scripts/profile.gd"
 Audio="*res://scripts/audio.gd"
@@ -68,3 +68,7 @@ quit_on_go_back=false
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+; Phones already get 2048 shadow maps; browsers got 4096 (64 MB each). Same everywhere since the art pass.
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/positional_shadow/atlas_size=2048
+mesh_lod/lod_change/threshold_pixels=2.0

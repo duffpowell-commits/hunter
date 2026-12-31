@@ -141,6 +141,7 @@ func _ready() -> void:
 		arena.connect("furfur_line", Callable(self, "furfur_says"))
 	if arena.has_method("restore_state"):
 		arena.call("restore_state", d.get("realm", {}))
+	arena.rig.snap()     # he's where the save left him now: the first frame shows him, not where he was built
 	_build()
 	checkpoint()
 	get_node("/root/Audio").music_layers("music_loop", "music_combat")
@@ -157,10 +158,27 @@ func state() -> Dictionary:
 	return result
 
 
+## A hunt saves itself this often, and at once when you're hit. Before, a tab closed or an app killed without a
+## goodbye went back to the last kill, phase or PAUSE: often the door (Vig's play of builds 136 and 137).
+const AUTOSAVE_S := 2.0
+var _save_t := 0.0
+var _saved_at_hp := -1
+
+
+func _autosave(dt: float) -> void:
+	if not Realms.is_hunt(where):
+		return
+	_save_t += dt
+	if _save_t >= AUTOSAVE_S or arena.hp < _saved_at_hp:
+		checkpoint()
+
+
 ## Never saves a dead hero: dying escaped GAME OVER through PAUSE -> QUIT -> CONTINUE (review of 95847e0).
 func checkpoint() -> void:
 	if leaving or dying or over or (arena != null and (arena.hp <= 0 or arena.hero.dead)):
 		return
+	_save_t = 0.0
+	_saved_at_hp = arena.hp if arena != null else -1
 	_save.write(state())
 
 
@@ -219,7 +237,7 @@ func _build() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
 		l.add_theme_constant_override("outline_size", 6)
-	combo_label = UI.label("", 36, UI.ACCENT)
+	combo_label = UI.title("", 36, UI.ACCENT)
 	combo_label.name = "Combo"
 	combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Combo and weapon: the pocket on the pad side between HEAL and the context button.
@@ -334,7 +352,13 @@ func _clear_names() -> void:
 	var foes: Variant = arena.get("_foes")
 	for w: Label3D in [arena._warn] + ((foes as Array).map(func(f): return f.warn) if foes is Array else []):
 		if is_instance_valid(w) and w.is_visible_in_tree() and not cam.is_position_behind(w.global_position):
-			marks.append(_name_rect(cam, w))
+			_fit_warning(cam, w)
+			var r := _name_rect(cam, w)               # cut off, or printed under a button or through a line,
+			var push := _warning_slide(cam, r, marks, w == arena._warn)    # a warning slides to where it reads whole
+			r.position += push
+			w.offset = Vector2(push.x, -push.y) / _name_scale(cam, w)
+			marks.append(r)
+	_step_down(cam)
 	var taken: Array[Rect2] = marks.duplicate()
 	for c in get_children():
 		if c.name == "Readout" or c.name == "Tally":      # HP and money; hits and the weapon count
@@ -349,7 +373,14 @@ func _clear_names() -> void:
 			# self_modulate, because the prompt pulses and fades itself with modulate, some of it after this.
 			c.self_modulate.a = 0.0 if marks.any(func(m: Rect2): return m.intersects(words)) else 1.0
 		elif (c is Button or c is VoiceBox or c is Explainer or c.name == "Legend") and c.visible:
-			taken.append((c as Control).get_global_rect())
+			var box := (c as Control).get_global_rect()
+			taken.append(box)
+			if c is VoiceBox or c is Explainer:      # a line in a box covers a "!" outright: it waits till that's gone
+				var aside := marks.any(func(m: Rect2): return m.intersects(box))
+				c.modulate.a = 0.0 if aside else 1.0
+				if c is VoiceBox:                    # unseen, it takes no taps: one would close a line nobody could read
+					# Stepped down, it lies on the thumbs' halves: the press goes through to the stick or STRIKE.
+					c.mouse_filter = Control.MOUSE_FILTER_IGNORE if aside or c.low != Vector3.ZERO else Control.MOUSE_FILTER_STOP
 	for mark: Node3D in get_tree().get_nodes_in_group("place_mark"):      # NEXT HUNT's arrow, off the money line
 		if is_ancestor_of(mark):
 			var at := cam.unproject_position(mark.global_position)
@@ -375,6 +406,91 @@ func _clear_names() -> void:
 			l.offset.x = push / _name_scale(cam, l)
 
 
+## A line in a box (a voice, a one-line tip) leaves the top of the screen for the strip along the bottom while a
+## fighter stands under it, and goes back when they stand under it there instead. It changes places at most once a
+## second. Why (Dec 24 2026): Vig's play of build 176, Vesper's line lay over the fight by the far wall.
+## Down there it takes no taps: that glass is the stick's and STRIKE's (_clear_names).
+const LINE_STAYS_MS := 1000
+
+
+func _step_down(cam: Camera3D) -> void:
+	if not arena.has_method("seen_people"):
+		return
+	var fighters := _fighters(cam)
+	var covered := func(r: Rect2) -> float: return fighters.reduce(func(sum: float, f: Rect2): return sum + f.intersection(r).get_area(), 0.0)
+	for c in get_children():
+		if not (c is VoiceBox or c is Explainer) or not c.visible or c.is_queued_for_deletion():
+			continue
+		if not get_tree().get_nodes_in_group("sheet").is_empty():
+			continue
+		if c.low != Vector3.ZERO:             # a caption that starts under it lifts it; it doesn't bob back down after
+			var above := _low_slot(c.size.y + 20.0)
+			if above.z < c.low.z and above.y - above.x >= 300.0:
+				c.low = above
+				c._place()
+		if c.moved_ms != 0 and Time.get_ticks_msec() - c.moved_ms < LINE_STAYS_MS:
+			continue
+		var box: Rect2 = c.get_global_rect()
+		var now: float = covered.call(box)
+		if now <= 0.0:
+			continue
+		var to := Vector3.ZERO
+		var there: Rect2
+		if c.low == Vector3.ZERO:
+			var slot := _low_slot(box.size.y + 20.0)
+			if slot.y - slot.x < 300.0:
+				continue
+			var tall := box.size.y * maxf(1.0, box.size.x / (slot.y - slot.x)) + 20.0      # narrower, so more lines
+			to = _low_slot(tall)
+			if to.y - to.x < 300.0:
+				continue
+			there = Rect2(to.x, to.z - tall, to.y - to.x, tall)
+			c.set_meta("top", box)
+		else:
+			there = c.get_meta("top")
+		if covered.call(there) > now * 0.5:
+			continue                           # no better over there
+		c.low = to
+		c.moved_ms = Time.get_ticks_msec()
+		c._place()
+
+
+## Everyone in the fight as they stand on the screen.
+func _fighters(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for who: Node3D in arena.seen_people():
+		if cam.is_position_behind(who.global_position):
+			continue
+		var feet := cam.unproject_position(who.global_position)
+		var head := cam.unproject_position(who.global_position + Vector3(0, 1.9, 0))
+		var half := maxf(feet.distance_to(head) * 0.3, 14.0)
+		out.append(Rect2(head, Vector2.ZERO).expand(feet).grow_individual(half, 4.0, half, 4.0))
+	return out
+
+
+## The strip along the bottom: between the buttons of both thumbs, above a caption.
+func _low_slot(tall: float) -> Vector3:
+	var view := get_viewport().get_visible_rect().size
+	var subs := get_node("/root/Subs")
+	var end: float = view.y - 16.0 - (subs._bg.size.y + 8.0 if subs.showing() != "" else 0.0)
+	var from := 16.0
+	var to := view.x - 16.0
+	var blocks: Array[Rect2] = []
+	for c in get_children():
+		if (c is Button or c.name == "Legend") and c.visible:
+			blocks.append((c as Control).get_global_rect())
+	for ring in [stick, pad]:
+		if ring != null:
+			blocks.append(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(SwipePad.RING))
+	for b in blocks:
+		if b.end.y > end - tall and b.position.y < end:
+			if b.get_center().x < view.x / 2.0 - 1.0:
+				from = maxf(from, b.end.x + 12.0)
+			else:
+				to = minf(to, b.position.x - 12.0)
+	return Vector3(from, to, end)
+
+
 ## How far a name has to slide sideways to be clear: 0 where it stands, INF when up to half its width won't do
 ## it, or when it would be cut by the top edge. At huge text the money line hid NEXT HUNT and MAP ROOM even
 ## while you stood at the map.
@@ -394,6 +510,108 @@ func _push(r: Rect2, taken: Array[Rect2]) -> float:
 		if not taken.any(func(t: Rect2): return t.intersects(there)):
 			return x
 	return INF
+
+
+## How far a warning slides so nothing covers a letter of it: onto the screen, off the HP lines, every button, both
+## thumbs' rings, the caption and the red bars over heads. It stays put when it's clear. When it has to move it keeps off the
+## fighters too, unless that would take it too far from its owner. Why (Dec 24 2026): Vig's play of build 182, while
+## Rook charged, BATTERING RAM ran through a red bar and under COUNTER. Before, only the top edge was looked at.
+## A boss who winds up off the screen warns from the edge nearest him: his charge covers nine metres.
+const WARN_EDGE := 8.0
+const WARN_GAP := 6.0
+const WARN_FAR := 260.0                       # screen units of 540 tall; further than this it stops looking like his
+
+
+func _warning_slide(cam: Camera3D, r: Rect2, others: Array[Rect2], bosses: bool) -> Vector2:
+	var view := get_viewport().get_visible_rect()
+	var free := view.grow(-WARN_EDGE)
+	if r.size.x > free.size.x or r.size.y > free.size.y or not (bosses or view.has_point(r.get_center())):
+		return Vector2.ZERO                   # it fits nowhere, or it's a minion's and he's off the screen
+	var hud_: Array[Rect2] = others.duplicate()
+	var lines: Array[Rect2] = []              # a voice hides while a warning lies on it: go round it, and it needn't
+	for c in get_children():
+		if c.name == "Readout" or c.name == "Tally":
+			for l: Label in c.get_children():
+				if l.text != "" and l.visible:
+					hud_.append(_ink(l))
+		elif c is Button and c.visible:
+			hud_.append(c.get_global_rect())
+		elif (c is VoiceBox or c is Explainer) and c.visible and not c.is_queued_for_deletion():
+			lines.append((c as Control).get_global_rect())
+	for ring in [stick, pad]:
+		if ring != null:
+			hud_.append(Rect2(ring.global_position + ring.home(), Vector2.ZERO).grow(SwipePad.RING))
+	var subs := get_node("/root/Subs")
+	if subs.showing() != "":                  # the caption along the bottom prints over everything
+		hud_.append(subs._bg.get_global_rect())
+	var bars := hud_ + _hp_bars(cam)
+	var clear := bars + lines
+	var home := Rect2(r.position.clamp(free.position, free.end - r.size), r.size)
+	if not clear.any(func(t: Rect2): return t.intersects(home)):
+		return home.position - r.position
+	var people := clear + _fighters(cam) if arena.has_method("seen_people") else clear
+	for tries: Array in [[people, WARN_FAR], [clear, WARN_FAR], [bars, INF], [hud_, INF]]:
+		var at := _nearest_gap(home, tries[0], free, tries[1])
+		if at.is_finite():
+			return at - r.position
+	return home.position - r.position
+
+
+## Right under the camera his letters would grow past every gap between the buttons, and far off a move's name would be
+## too small to read on a phone, so both ends stop.
+const WARN_BIGGEST := Vector2(400, 130)
+const WARN_LEAST := 84.0                      # tall, for a sign with the move's name under it
+
+
+func _fit_warning(cam: Camera3D, w: Label3D) -> void:
+	if not w.has_meta("pixel_size"):
+		w.set_meta("pixel_size", w.pixel_size)
+		w.extra_cull_margin = 50.0            # slid far from him, it must still be drawn when he himself is off the screen
+	w.pixel_size = w.get_meta("pixel_size")
+	var size := _name_rect(cam, w).size
+	var most := minf(WARN_BIGGEST.x / size.x, WARN_BIGGEST.y / size.y)
+	w.pixel_size *= clampf(1.0, minf(WARN_LEAST / size.y if "\n" in w.text else 0.0, most), most)
+
+
+## The nearest spot for r that touches nothing taken, or INF when there's none within far: every place it could
+## stand flush against an edge of something.
+func _nearest_gap(r: Rect2, taken: Array[Rect2], free: Rect2, far: float) -> Vector2:
+	var xs: Array[float] = [r.position.x]
+	var ys: Array[float] = [r.position.y]
+	for t in taken:
+		xs.append_array([t.position.x - WARN_GAP - r.size.x, t.end.x + WARN_GAP])
+		ys.append_array([t.position.y - WARN_GAP - r.size.y, t.end.y + WARN_GAP])
+	var best := Vector2.INF
+	var best_d := far * far
+	for x in xs:
+		if x < free.position.x or x + r.size.x > free.end.x:
+			continue
+		for y in ys:
+			var d := Vector2(x, y).distance_squared_to(r.position)
+			if d >= best_d or y < free.position.y or y + r.size.y > free.end.y:
+				continue
+			var there := Rect2(Vector2(x, y), r.size)
+			if not taken.any(func(t: Rect2): return t.intersects(there)):
+				best = there.position
+				best_d = d
+	return best
+
+
+## The red bars over heads, as they stand on the screen.
+func _hp_bars(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var bars: Array = [arena.get("_boss_bar")]
+	var foes: Variant = arena.get("_foes")
+	if foes is Array:
+		bars.append_array((foes as Array).map(func(f): return f.get("bar")))
+	for bar: Variant in bars:
+		if not is_instance_valid(bar) or not bar.is_visible_in_tree() or cam.is_position_behind(bar.global_position):
+			continue
+		var at := cam.unproject_position(bar.global_position)
+		var one := cam.unproject_position(bar.global_position + cam.global_basis.x).distance_to(at)
+		var size := Vector2(float(bar.get_meta("width")) + 0.06, 0.13) * one
+		out.append(Rect2(at - size / 2.0, size))
+	return out
 
 
 ## Where a name in the world prints on screen before any slide, its outline included.
@@ -494,10 +712,12 @@ func _refresh_hud() -> void:
 		var vals := {"cash": int(p.cash), "heat": int(p.heat), "parts": int(p.parts), "corruption": int(p.corruption)}
 		if Realms.is_hunt(where) and arena.get("rules") != null and arena.get("encounter_started") != true:
 			vals["study"] = int(arena.rules.studied) / 10
+			explainer.boss = arena.boss_short()
 		else:
 			explainer.drop("study")
 		if arena.combat.weapon != "":
 			vals["wear"] = arena.combat.durability
+		explainer.hush = arena.has_method("in_big_moment") and arena.in_big_moment()
 		explainer.watch(vals)
 	if where == "lair" and not _lair_map_done and arena.has_method("idle") and bool(arena.call("idle")) \
 			and not has_node("Coach_lair_map") and get_tree().get_nodes_in_group("sheet").is_empty():
@@ -548,27 +768,37 @@ func _refresh_actions() -> void:
 	sight_tint.visible = arena.demon_sight
 
 
+## Nothing the player presses reaches the fight now: a menu is up, the run is over, or Cain's kill is playing (that's a
+## picture, and the fight stands still behind it). Every button and gesture asks this first.
+func _deaf() -> bool:
+	return paused or over or _in_kill()
+
+
+func _in_kill() -> bool:
+	return arena != null and arena.has_method("in_kill_scene") and arena.call("in_kill_scene") == true
+
+
 func _counter() -> void:
-	if not (paused or over):
+	if not _deaf():
 		arena.counter()
 		if tutor != null:
 			tutor.saw("counter")
 
 
 func _dodge() -> void:
-	if not (paused or over):
+	if not _deaf():
 		arena.dodge_toward(stick.vec if stick != null else Vector2.ZERO)
 		if tutor != null:
 			tutor.saw("dodge")
 
 
 func _sneak() -> void:
-	if not (paused or over):
+	if not _deaf():
 		arena.toggle_sneak()
 
 
 func _sight() -> void:
-	if not (paused or over):
+	if not _deaf():
 		arena.set_demon_sight(not arena.demon_sight)
 
 
@@ -577,7 +807,7 @@ func _sight() -> void:
 func _process(_dt: float) -> void:
 	if paused or over or arena == null:
 		return
-	arena.stick = stick.vec if stick != null else Vector2.ZERO
+	arena.stick = stick.vec if stick != null and not _in_kill() else Vector2.ZERO
 	_search_tick(_dt)
 	_fit_captions()
 	if pad != null:                  # live TUNE sliders reach the pad every frame
@@ -585,10 +815,11 @@ func _process(_dt: float) -> void:
 		pad.swipe_min = arena.swipe_min
 		pad.double_tap = arena.double_tap
 	_refresh_hud()
+	_autosave(_dt)
 
 
 func _on_gesture(kind: String, v: Vector2) -> void:
-	if paused or over:
+	if _deaf():
 		return
 	if tutor != null:
 		tutor.saw(kind)
@@ -601,6 +832,10 @@ func _on_gesture(kind: String, v: Vector2) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if paused or over:
+		return
+	if _in_kill():
+		if e.is_pressed() and not e.is_echo():
+			arena.kill_scene.skip()
 		return
 	# Actions, not keys: keyboard, gamepad and remaps (Controls autoload).
 	if e.is_action_pressed("attack"):
@@ -622,7 +857,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## The context button was tapped. SCAVENGE needs a hold instead (search_begin / _process finish it).
 func _context_pressed() -> void:
-	if _is_search():
+	if _deaf() or _is_search():
 		return
 	_context_action()
 
@@ -635,7 +870,7 @@ func _is_search() -> bool:
 ## Finger down on SCAVENGE: the search starts. It finishes after `search_hold` seconds of holding
 ## (TUNE; 0 = a plain tap) and is dropped if the finger lifts, the hero moves off or gets hit.
 func _search_begin() -> void:
-	if paused or over or not _is_search():
+	if _deaf() or not _is_search():
 		return
 	searching = true
 	search_t = 0.0
@@ -676,8 +911,8 @@ func _on_finish_requested() -> void:
 	var outcomes: Dictionary = pews_rules.config.get("finishers", {}) if pews_rules != null else {}
 	var clean: Dictionary = outcomes.get("clean", {})
 	var brutal: Dictionary = outcomes.get("brutal", {})
-	sh.add_child(UI.label("%s IS BROKEN" % Realms.boss_short(where).to_upper(), 28, UI.ACCENT))
-	sh.add_child(UI.label("Choose what remains of him.", 18))
+	sh.add_child(UI.title("%s IS BROKEN" % Realms.boss_short(where).to_upper(), 28, UI.ACCENT))
+	sh.add_child(UI.label(Realms.said(Realms.boss_short(where), "Choose what remains of {him}."), 18))
 	# Side by side, what each one gets you over its own button.
 	var pair := UI.columns()
 	sh.add_child(pair)
@@ -697,6 +932,19 @@ func _choose_finish(sh: VBoxContainer, method: String) -> void:
 	if not result.is_empty():
 		get_node("/root/Subs").cue("[%s finisher]" % method.to_lower())
 		checkpoint()
+		if arena.has_method("play_kill"):
+			modulate.a = 0.0               # the picture is his: every button and number steps aside
+			# A finger that's still down from the fight keeps its button, dark or not, and would strike when it lifts
+			# (Codex, 4b23847). It's forgotten here; the next touch starts fresh.
+			pad.let_go()
+			stick.let_go()
+			arena.stick = Vector2.ZERO
+			_search_cancel()
+			for b: Button in find_children("*", "Button", true, false):
+				if not b.disabled:             # drops a press that's under way
+					b.disabled = true
+					b.disabled = false
+			arena.call("play_kill", method).over.connect(func(): modulate.a = 1.0)
 	_refresh_hud()
 
 
@@ -704,8 +952,18 @@ func _on_voice_unlocked() -> void:
 	var sh := UI.sheet(self, 620)
 	var pews_rules: Variant = arena.get("rules")
 	var voice: Dictionary = pews_rules.config.get("voice", {}) if pews_rules != null else {}
-	sh.add_child(UI.label(str(voice.get("name", "BROTHER VESPER LYLE")), 26, UI.ACCENT))
-	sh.add_child(UI.label(str(voice.get("dialogue", "You ate me mid-sermon. The congregation will hear of this.")), 19))
+	# Whose voice it is: his face beside what he says.
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UI.GAP)
+	sh.add_child(row)
+	var vid := str(voice.get("id", "vesper"))
+	row.add_child(VoiceBox.disc(vid, GameData.load_json("voices/" + vid), 112))
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(words)
+	words.add_child(UI.title(str(voice.get("name", "BROTHER VESPER LYLE")), 26, UI.ACCENT))
+	words.add_child(UI.label(str(voice.get("dialogue", "You ate me mid-sermon. The congregation will hear of this.")), 19))
 	sh.add_child(UI.button("CLOSE", func(): UI.close_sheet(sh), 88))
 	get_node("/root/Subs").cue("[a new voice speaks in your head]")
 	checkpoint()
@@ -838,7 +1096,7 @@ func _enter_lair() -> void:
 func _furfur_intro() -> void:
 	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "FurfurIntro"
-	sh.add_child(UI.label("FURFUR KEMP", 34, UI.key("bad")))
+	sh.add_child(UI.title("FURFUR KEMP", 34, UI.key("bad")))
 	sh.add_child(UI.label("Price's old partner followed your blood trail home. He's here to finish the job.", 18))
 	sh.add_child(UI.label("He can't die. Put him down anyway.", 16, UI.DIM))
 	sh.add_child(UI.button("FIGHT", func():
@@ -854,7 +1112,7 @@ func _start_invasion() -> void:
 func _on_furfur_beaten() -> void:
 	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "FurfurBeaten"
-	sh.add_child(UI.label("FURFUR IS DOWN", 32, UI.ACCENT))
+	sh.add_child(UI.title("FURFUR IS DOWN", 32, UI.ACCENT))
 	sh.add_child(UI.label("He's still laughing. He can't die, but he can be kept.", 18))
 	var cfg := GameData.load_json("furfur")
 	sh.add_child(UI.label("CHAIN HIM: he lives in the cage. +%d corruption." % int(cfg.invasion.chain_corruption), 15))
@@ -869,7 +1127,6 @@ func chain_furfur() -> void:
 		return
 	prof.save()
 	arena.call("chain_furfur")
-	arena.call("apply_corruption", int(prof.data.corruption))
 	checkpoint()
 	get_node("/root/Subs").cue("[chains lock: Furfur is caged]")
 	furfur_says("chained")
@@ -894,7 +1151,7 @@ func furfur_says(kind: String) -> void:
 func _raid_warning() -> void:
 	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "RaidWarning"
-	sh.add_child(UI.label("LAIR RAID", 34, UI.key("bad")))
+	sh.add_child(UI.title("LAIR RAID", 34, UI.key("bad")))
 	sh.add_child(UI.label("Your heat led them home. Hold the lair: set traps fire on their own.", 18))
 	sh.add_child(UI.button("FIGHT", func():
 		UI.close_sheet(sh)
@@ -905,7 +1162,7 @@ func _on_raid_finished(won: bool, result: Dictionary) -> void:
 	checkpoint()
 	var sh := UI.sheet(self, 620)
 	sh.get_meta("sheet").name = "RaidResult"
-	sh.add_child(UI.label("THE LAIR HOLDS" if won else "THEY RANSACKED THE COLD ROOM", 28, UI.key("good") if won else UI.key("bad")))
+	sh.add_child(UI.title("THE LAIR HOLDS" if won else "THEY RANSACKED THE COLD ROOM", 28, UI.key("good") if won else UI.key("bad")))
 	sh.add_child(UI.label("Heat falls. A night passes." if won else "You lost %d parts. The save is safe." % int(result.get("parts_lost", 0)), 18))
 	sh.add_child(UI.button("CLOSE", func(): UI.close_sheet(sh), 88))
 	if won:
@@ -918,6 +1175,8 @@ func _on_station(id: String) -> void:
 
 ## A crafted poultice: +heal HP, never past max.
 func heal() -> void:
+	if _deaf():
+		return
 	var prof := get_node("/root/Profile")
 	# M9: the strongest healing item in the bag (it only knew the wax poultice).
 	var item := LairRules.best_heal(prof.data, GameData.load_json("recipes"))
@@ -959,12 +1218,14 @@ var last_voice_kind := ""     # read by autoplay (VOICE LINE PASS)
 func pause() -> void:
 	if paused or over:
 		return
+	if _in_kill():
+		arena.kill_scene.skip()             # everything's paid out already, and the menu needs the screen
 	paused = true
 	arena.process_mode = Node.PROCESS_MODE_DISABLED     # the fight freezes under the menu
 	checkpoint()
 	get_node("/root/Subs").clear()
 	sheet_box = UI.sheet(self, 520)
-	sheet_box.add_child(UI.label("PAUSED", 30, UI.ACCENT))
+	sheet_box.add_child(UI.title("PAUSED", 30, UI.ACCENT))
 	sheet_box.add_child(UI.button("RESUME", resume, 88))
 	var more := UI.columns()
 	more.add_child(UI.button("SETTINGS", func(): SettingsSheet.open(self)))
@@ -998,7 +1259,7 @@ func game_over() -> void:
 	get_node("/root/Subs").clear()
 	get_node("/root/Subs").cue("[game over sting]")
 	sheet_box = UI.sheet(self, 620)
-	sheet_box.add_child(UI.label("GAME OVER", 40, UI.key("bad")))
+	sheet_box.add_child(UI.title("GAME OVER", 40, UI.key("bad")))
 	if Realms.is_hunt(where):
 		# Training-arena wording ("Round 1, 0 knockouts") left over in the church (M2 review).
 		var phase := int(arena.get("rules").boss_phase) if arena.get("rules") != null else 1

@@ -8,6 +8,7 @@ extends RefCounted
 
 const NAMES := ["LOW", "MEDIUM", "HIGH"]
 const SCALE := [0.7, 0.85, 1.0]        # 3D render scale per tier (UI always stays sharp)
+const EDGES := [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X]   # painted people have no ink line to hide stair-steps
 const FAST_MS := 9.0                   # test frame under this = HIGH
 const OK_MS := 18.0                    # under this = MEDIUM, else LOW
 const CUBES := 300
@@ -22,14 +23,19 @@ static func apply(tree: SceneTree, tier: int) -> void:
 	var s: Node = tree.root.get_node("Settings")
 	s.set_value("tier", tier)
 	s.set_value("low_graphics", tier == 0)
+	_show(tree, tier)
+
+
+static func _show(tree: SceneTree, tier: int) -> void:
 	tree.root.scaling_3d_scale = SCALE[tier]
+	tree.root.msaa_3d = EDGES[tier]
 
 
 ## Re-apply the saved tier (boot does this every launch).
 static func restore(tree: SceneTree) -> void:
 	var t: int = tree.root.get_node("Settings").get_value("tier")
 	if t >= 0:
-		tree.root.scaling_3d_scale = SCALE[t]
+		_show(tree, t)
 
 
 ## First launch: draw a small lit 3D scene off-screen for a few frames, time it, pick a tier.

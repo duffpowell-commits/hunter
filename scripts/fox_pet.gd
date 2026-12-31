@@ -16,6 +16,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const LairRules = preload("res://scripts/lair_rules.gd")
 const Character3D = preload("res://scripts/character3d.gd")
 const MODEL := preload("res://assets/pets/fox.glb")
+const Paint = preload("res://scripts/paint.gd")
 const INK := preload("res://assets/pets/fox_ink.png")
 const EYE_COLOR := Color(1.0, 0.45, 0.08)
 ## Forehead point in the model's own units (cm), found from a render (docs/renders/flow_fox_*.png).
@@ -53,18 +54,38 @@ func _ready() -> void:
 	model = MODEL.instantiate()
 	add_child(model)
 	model.scale = Vector3.ONE * float(cfg().scale)
-	var mats: Array[ShaderMaterial] = Character3D.apply_toon(model, Color.WHITE, float(cfg().rim), float(cfg().outline_px))
-	for m in mats:
-		m.set_shader_parameter("albedo", Color.WHITE)
-		m.set_shader_parameter("albedo_tex", INK)
+	# Painted like everyone else (Dec 23, 2026): soot black with a bone white chest, no outline.
+	var coat := Paint.plain(INK, cfg().paint)
+	coat.set_shader_parameter("rim", float(cfg().rim))
+	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		m.mesh = _with_normals(m.mesh)
+		m.material_override = coat
+		m.layers = 1 | 2
 	anim = model.find_children("*", "AnimationPlayer", true, false)[0]
 	for n in ["Survey", "Walk", "Run"]:
 		anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	_build_eye()
 	_play("Survey")
+	anim.advance(0.0)                      # posed on the first frame too (character3d.gd _build_tree)
+	(model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D).notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	var prof := get_node_or_null("/root/Profile")
 	if prof != null:
 		band = LairRules.corruption_band(int(prof.data.corruption), GameData.load_json("lair"))
+
+
+## fox.glb comes without surface normals, so light and rim saw one flat side: facing away from the camera, the whole fox
+## lit up in the rim's orange (Vig's play of build 160). Work them out once, smooth, and share the mesh.
+static var _smooth: ArrayMesh
+static func _with_normals(mesh: Mesh) -> Mesh:
+	if mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL] != null:
+		return mesh
+	if _smooth == null:
+		var st := SurfaceTool.new()
+		st.create_from(mesh, 0)
+		st.generate_normals()
+		_smooth = st.commit()
+		_smooth.surface_set_material(0, mesh.surface_get_material(0))
+	return _smooth
 
 
 ## The third eye: an upright ember slit on the forehead, riding the head bone.
