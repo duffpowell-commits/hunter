@@ -27,20 +27,32 @@ References (docs/art/ink-3d/):
 
 ## Characters
 - One shared skeleton, so the shared animation library drives everyone.
-- Triangles, hero (studio Amendment 1, Dec 17): 25,000 to 35,000 for close-ups, 8,000 to 12,000 in play, 1,500 to 3,000 far away. The approved Price and Vesper models use the same close-up and in-play sizes. No far-away version of either is built yet.
-- Triangles, everyone else: under ~5k each, as in `docs/BUILD_SPEC.md`.
+- Triangles, hero (studio Amendment 1, Dec 17): 25,000 to 35,000 for close-ups, 8,000 to 12,000 in play, 1,500 to 3,000 far away.
+- Triangles, as built: Cain about 10,000 to 11,600 a form, bosses and Furfur 9,500 to 14,000, minions 8,000 to 10,900, grubs 2,500. That is over the ~5k a head in `docs/BUILD_SPEC.md`. What still has to hold is the frame: 250 draw calls and 300,000 triangles (`standards/05-performance.md`). No far-away versions ship yet.
 - Silhouette first: each boss reads at phone size from its shape alone (Vesper's candle ring once his fight turns, Gus's round belly and coin, Rook's iron mask and bulk, Ines's rapier and gown, Hollis's hunch and insect cloud).
 - Cain: tall, lean and tired, with messy dark brown curls, a grey T-shirt with a ragged hem, loose dark jeans and worn canvas shoes. Over it, a dark, worn leather jacket with a wide notched collar and big lapels, cut at the thigh. No hoodie, and no horns or glowing veins while he passes as human.
-- When Cain looks like the demon: "Big moments only" (Duff, Dec 23). He is human in the hunts, and the demon shows in key scenes that still have to be built. That covers the lair too (Claude's reading). Corruption never changes how he looks.
+- When Cain looks like the demon: "Big moments only" (Duff, Dec 23). He is human in the hunts, and the demon shows in key scenes. The first is built, with his yes: when he eats a boss he doubles over, the horns push through, the demon comes out for about five seconds, and he's himself again. Any other scene waits for his pick. He is human in the lair too (Claude's reading). Corruption never changes how he looks.
 - Cain has four forms: human, transition, true demon and emotional break. The last three are for those key scenes. The earlier cues stay (Claude's reading of how they fit "Big moments only"): in a key scene stress breaks his disguise, the story wears it down from one key scene to the next, and his horns can show in his shadow and in reflections before that. In the hunts his body stays human.
 - Cain is human again for the last fight, and every ending leaves its own mark on him (Duff, Dec 21).
 - Bosses, Duff's picks, Dec 21: "They pass as human until the fight turns", "One small thing gives each one away", "Horns only on Cain and Price".
-- Samael Price (Duff's yes, Dec 23): warm, well dressed and easy to trust. Broad, mid 50s, silver hair with a side part, trimmed beard, camel three-piece suit, dark red tie, briefcase. His horns show only in his shadow.
+- Samael Price (Duff's yes, Dec 23): warm, well dressed and easy to trust. Broad, mid 50s, silver hair with a side part, trimmed beard, camel three-piece suit, dark red tie, briefcase. His horns show only in his shadow until his fight turns, then on him.
 - Brother Vesper Lyle (Duff's yes, Dec 23): very old, bald and long-headed, in a bone-white robe with a red hood and stole. No horns. Candle wax runs from his eyes. A ring of real candles lights up behind his head when his fight turns.
 - Concept art comes from Foxboard Forge (job ids `dh-*`). Rules: no named IP in prompts, no private info (Forge prompts are public; Duff's likeness is OK since Nov 24). Fixes from tasks/lessons.md: Rook keeps his iron mask, and only Cain and Price ever have horns.
 
 ## UI
-- 2D, flat, black panels with bone-white text, using `ui.gd` helpers. Voice dialogue boxes show a 2D hand-painted portrait beside the text.
+- Painted plates, brush rings and strokes with bone-white text, through the `ui.gd` helpers. HIGH CONTRAST keeps flat black and white, and plain letters.
+- Voice boxes show the speaker's face beside the text: a render of the painted model.
+- Lettering (Duff, Dec 30: "Mix 1 2 and 4", then "1 and the chip"): titles, names and warnings are pen strokes drawn for this game. Small text is Grenze.
+- Icon (same yes): the red and gold casino chip, on the phone and the web page.
 
-## Not in the game yet (Dec 23, 2026)
-This is the target. Until the art pass lands, the game still changes how Cain looks by corruption, still draws outlines, and still shows Price's horns all the time.
+## Kills
+- Cain's boss kills (Duff, Dec 24): CLEAN never shows blood. BRUTAL is always bloody. Two of each, taking turns. Price has none; his end is the pick at his desk.
+
+## Where the game stands (Dec 30, 2026, main `53e1d63`)
+Painted and in: every person, place, weapon and pickup, the menus, the lettering, the icon, Cain's four boss kills and the boss-eating moment. How each was made, and why: `docs/DECISIONS.md`, Dec 23, 24 and 30.
+
+Not in yet:
+- Endings picked by Cain's choices, and the mark each one leaves (`docs/FULL_GAME_SCOPE.md`, section 4, item 6).
+- Any other scene where the demon shows. Duff hasn't picked one.
+- Cain's fourth form, emotional break. It's drawn and OK'd, but no scene uses it, so it isn't in the repo.
+- The training arena and the movement test still use the old toon and outline look. They're tools, not play.
