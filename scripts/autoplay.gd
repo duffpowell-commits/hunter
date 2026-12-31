@@ -404,6 +404,7 @@ func _pews_checks() -> void:
 	_check(arena.rules.studied == 100.0 and _find("AMBUSH") != null,
 		"PEWS STALK PASS (study %.1f%% from real sneaking, context %s at %.1f m)" % [arena.rules.studied, arena.context_label(), arena.rules.distance])
 	await _click("AMBUSH")
+	await _tide_speech(arena)
 	_check(arena.encounter_started and arena._ambush_free_special,
 		"PEWS AMBUSH PASS (Vesper staggered, first special free)")
 
@@ -492,6 +493,27 @@ func _pews_checks() -> void:
 	await _pews_danger_checks()
 	await _brutal_and_raid_checks()
 	await _furfur_checks()
+
+
+## Cain's first words (Dec 31 2026): he says his piece before the fight opens. Real taps turn the pages.
+func _tide_speech(arena) -> void:
+	var opened: bool = arena.in_speech() and not arena.encounter_started
+	var shots: int = arena.speech.stage.shots.size() if opened else 0
+	var heard := []
+	await _secs(0.7)
+	var by := Time.get_ticks_msec() + 40000
+	while arena.in_speech() and Time.get_ticks_msec() < by:
+		var n: int = arena.speech.stage.i
+		if arena.speech.words.text != "" and not heard.has(arena.speech.words.text):
+			heard.append(arena.speech.words.text)
+			if n in [2, 6]:
+				await _shot("tide_speech_%d" % (n + 1))
+		var mid := get_viewport().get_visible_rect().size / 2.0
+		_mouse(mid, true)
+		_mouse(mid, false)
+		await _frames(2)
+	_check(opened and shots == 8 and heard.size() == 10 and heard[-1] == "Okay." and get_node("/root/Profile").data.said.has("tide")
+		and arena.hero.visible and arena.rig.cam.current, "TIDE SPEECH PASS (%d lines before the fight opens, a tap a line, then the ambush)" % heard.size())
 
 
 ## The parts of The Pews that hurt, with God mode OFF and Vesper's own timers doing the work.

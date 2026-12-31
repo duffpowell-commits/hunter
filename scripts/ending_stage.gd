@@ -1,9 +1,10 @@
 extends Node3D
 ## The scene behind an ending's words, played live by the game's own people in its own rooms (Dec 31 2026;
-## docs/FULL_GAME_SCOPE.md M12). Looks only: no rules, no fight, nothing to press. scripts/ending.gd says which shot.
+## docs/FULL_GAME_SCOPE.md M12). Looks only: no rules, no fight, nothing to press. scripts/ending.gd says which shot;
+## in a hunt, scripts/speech_scene.gd does, and the hunt's own room is the place (setup's `here`).
 ##
 ## data/endings.json "shots", one a card, in order:
-##   "place":  "price" (the default) or "lair"
+##   "place":  "price" (the default) or "lair"; in a hunt always the hunt's own
 ##   "cam":    [from, to, field of view, from at the end, to at the end, seconds, seconds it waits first]; all but
 ##             the first three are optional
 ##   "who":    {name in data/people.json: {"at": [x, z], "face": degrees (0 = toward the camera side), "look": who,
@@ -30,7 +31,7 @@ const PROP_PAINT := {"amb": 0.5, "amb_up": "a4b0bf", "amb_dn": "0a0c0f"}
 const DESK_Z := -7.0
 const CHAIR_Z := -8.25
 const BLEND := 0.3                     # seconds one clip takes to run into the next, when a beat doesn't say
-const KEY := {"price": ["e6e2da", 0.75], "lair": ["ffdcae", 1.5]}      # the light that finds the people
+const KEY := {"price": ["e6e2da", 0.75], "lair": ["ffdcae", 1.5], "here": ["d8dcea", 0.7]}      # the light that finds the people
 const LAMP := 0.5                      # the desk lamp and the ceiling, dimmed: faces are this close to them only here
 const FALL := 0.75                     # m/s a sheet of paper comes down at
 
@@ -49,20 +50,25 @@ var _key: SpotLight3D
 var _low := false
 
 
-func setup(ending: Dictionary, low: bool) -> void:
+## `here`: a painted room that already stands, with its own air. Left out, the stage builds the place itself.
+func setup(ending: Dictionary, low: bool, here: Node3D = null) -> void:
 	name = "EndingStage"
 	_low = low
 	shots = ending.get("shots", [])
-	var we := WorldEnvironment.new()
-	env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_energy = 0.7
-	we.environment = env
-	add_child(we)
+	if here != null:
+		_rooms["here"] = here
+	else:
+		var we := WorldEnvironment.new()
+		env = Environment.new()
+		env.background_mode = Environment.BG_COLOR
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_energy = 0.7
+		we.environment = env
+		add_child(we)
 	cam = Camera3D.new()
 	add_child(cam)
-	cam.make_current()
+	if here == null:
+		cam.make_current()
 	# One light of our own, from over the camera's shoulder. It throws the shadows that tell the story, so it keeps
 	# them on LOW graphics too.
 	_key = SpotLight3D.new()
@@ -80,7 +86,7 @@ func setup(ending: Dictionary, low: bool) -> void:
 ## Everyone who is in any shot of this ending, made before the first one so no cut waits for them.
 func fill() -> void:
 	for s: Dictionary in shots:
-		_room(str(s.get("place", "price")))
+		_room(_where(s))
 		for who: String in s.get("who", {}):
 			_actor(who)
 
@@ -91,12 +97,13 @@ func show_shot(n: int) -> void:
 	i = n
 	t = 0.0
 	var s: Dictionary = shots[n]
-	var where := str(s.get("place", "price"))
+	var where := _where(s)
 	for id: String in _rooms:
 		_rooms[id].visible = id == where
 	place = _room(where)
-	env.background_color = Color(str(place.cfg.background))
-	env.ambient_light_color = Color(str(place.cfg.get("ambient", "6a6058")))
+	if env != null:
+		env.background_color = Color(str(place.cfg.background))
+		env.ambient_light_color = Color(str(place.cfg.get("ambient", "6a6058")))
 	for pr in _props:
 		pr[1].queue_free()
 	_props.clear()
@@ -117,6 +124,20 @@ func show_shot(n: int) -> void:
 	_key.light_energy = float(s.get("key", {}).get("energy", k[1]))
 	_key.spot_angle = float(s.get("key", {}).get("angle", 38.0))
 	_step(0.0)
+
+
+func _where(s: Dictionary) -> String:
+	return "here" if _rooms.has("here") else str(s.get("place", "price"))
+
+
+## A room we were lent goes back lit the way it was.
+func give_back() -> void:
+	if not _rooms.has("here"):
+		return
+	for l: Light3D in _rooms.here.find_children("*", "Light3D", true, false):
+		if l.has_meta("energy"):
+			l.light_energy = float(l.get_meta("energy"))
+			l.remove_meta("energy")
 
 
 func dark() -> bool:

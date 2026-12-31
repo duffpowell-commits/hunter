@@ -1,5 +1,24 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-31: Cain's tide speech, as the fight with Vesper opens (Claude; Duff, Dec 31)
+
+**Duff's calls:** the shape of a famous promise turned malevolent, "not overtly threatening ... inescapable"; "Love it" on the
+words; "All in one hunt"; "Make it early...I think its a good hook". They are Cain's first spoken words. **The words are
+his, exactly** (`test_the_tide_speech_is_duffs_words`): a changed line goes back to him.
+
+1. *Where.* The Pews, the moment the fight opens: after the AMBUSH tap, or when Vesper sees him first. Stalking, studying and
+   the ambush the first hunt teaches are untouched before it, and the ambush lands right after "Okay." with its free special.
+2. *Once per player.* The profile remembers it (`said`, filled in for old profiles). Dying, limping home or a later visit
+   never brings it back. An old profile hears it on its next church visit, while three or more of the six are alive; after
+   that "when there's two of you left" isn't a promise any more.
+3. *Nothing is booked until it's over.* The game doesn't save while he talks, so whoever closes the tab halfway comes back to
+   the stalk and hears it then. PAUSE (or a phone call) holds it and RESUME goes on; a kill ends instead.
+4. *A tap brings the next line, SKIP ends it.* One tap doesn't end all of it: a player who's hammering STRIKE would lose
+   the only time it's played. The first 0.6 s take no tap.
+5. *How.* `scripts/speech_scene.gd` plays `data/speeches.json` on the endings' stage (`scripts/ending_stage.gd`), in the room the
+   hunt already stands in; its people are made while the hunt loads. The words use the endings' low lettering, now in `UI`.
+6. *Subtitles only:* the game has no voice acting.
+
 ## 2026-12-31: the four endings, picked at Price's desk (Claude; Duff, Dec 31: "Build the endings")
 
 **What decides, and why.** Duff, Dec 21 to 30: his choices pick the ending, with no meter; four endings; each leaves its own

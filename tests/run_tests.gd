@@ -6425,7 +6425,7 @@ func test_ending_scenes() -> void:
 				for text: int in [1, 2, 3]:
 					s.values["text_size"] = text
 					t._show()
-					t._low_words()
+					UI.low_story([t.text, t.sub] as Array[Label])
 					await process_frame
 					await process_frame
 					rects[text] = _story_words(t)
@@ -7117,3 +7117,183 @@ func test_the_words_fit_where_you_are() -> void:
 		check(line != "NOW: no perks yet" and not line.contains(",") and not line.contains("0 ") , "only %s: %s" % [k, line])
 	check(Sheets.perks_line({"special_damage": 0.3, "max_hp": 40, "heat_per_night": 8, "weapon_durability": 0, "dodge_cooldown": 0.0, "kill_heal": 0})
 		== "NOW: +30% special dmg, +40 max HP, heat -8 more a night", "the usual three read as before")
+
+
+# ---------------------------------------------------------------- Cain's tide speech (Dec 31 2026)
+
+## Duff's pick, word for word: "Love it" on this text. A changed line goes back to him.
+const TIDE := "Wherever one of you makes a hungry kid an offer, I'm by the door. Wherever one of you sleeps sound in a dead man's house, I'm the stair that creaks. And when there's two of you left, laughing because it's over, look for me. I'm not angry. The tide isn't angry. It comes in. You can't outrun it. You can't feed it till it likes you. Men built walls, and it has the walls now. Do you understand? Okay."
+
+
+func test_the_tide_speech_is_duffs_words() -> void:
+	var shots: Array = GameData.load_json("speeches").speeches.tide.shots
+	var said: Array = []
+	for n in shots.size():
+		var lines: Array = shots[n].lines
+		for i in lines.size():
+			said.append(lines[i][1])
+			var gone: float = float(lines[i + 1][0]) if i + 1 < lines.size() else float(shots[n].secs)
+			var need: float = 0.9 + 0.22 * str(lines[i][1]).split(" ").size()
+			check(gone - float(lines[i][0]) >= need, "shot %d: time to read \"%s\" (%.1f of %.1f s)" % [n + 1, lines[i][1], gone - float(lines[i][0]), need])
+	check(" ".join(said) == TIDE, "every word of it, in order: %s" % " ".join(said))
+	for last in [-1, -2]:
+		check(float(shots[last].lines[0][0]) >= 1.5, "a silence before \"%s\"" % shots[last].lines[0][1])
+
+
+func _pews_game(prof: Node) -> Control:
+	var save: Node = root.get_node("Save")
+	save.path = "user://test_speech.json"
+	save.clear()
+	var g: Control = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	check((g.arena.speech != null) == (not prof.data.said.has("tide")), "a speech is waiting only if it hasn't been said")
+	return g
+
+
+## Behind him, all studied: AMBUSH is there to tap.
+func _behind_vesper(g: Control) -> void:
+	g.arena.hero.global_position = g.arena.dummy.global_position + Vector3(0, 0.05, 2.4)
+	g.arena.rules.studied = 100.0
+	g.arena.rules.distance = 2.4
+	g.checkpoint()
+
+
+## Nothing about the fight counts until he's done, and the ambush is worth what it was.
+func test_the_speech_comes_before_the_fight_and_once() -> void:
+	var prof := _fresh_profile("test_speech_profile")
+	var save: Node = root.get_node("Save")
+	var g := await _pews_game(prof)
+	_behind_vesper(g)
+	var stood: Vector3 = g.arena.hero.global_position
+	g._context_action()
+	var a = g.arena
+	check(a.in_speech() and not a.encounter_started and not a.rules.engaged and not a._ambush_free_special, "AMBUSH: he talks first, the fight hasn't opened")
+	check(g.modulate.a == 0.0 and a.process_mode == Node.PROCESS_MODE_DISABLED and a.speech.stage.cam.current and a.context_label() == "", "the HUD steps aside and the hunt stands still")
+	check(not a.hero.visible and not a.dummy.visible and not a._foes[0].actor.visible and not a.fox.visible, "only the two who play it are in the picture")
+	g.checkpoint()
+	check(save.read().realm.engaged == false and not prof.data.said.has("tide"), "leaving halfway comes back to the stalk, speech and all")
+	a.speech.next()
+	check(a.speech.stage.i == 0 and a.speech._line == -1, "the tap that opened it doesn't turn the page")
+	a.speech._real = 1.0
+	a.speech.next()
+	check(a.speech.stage.i == 0 and a.speech.words.text.begins_with("Wherever one of you makes"), "a tap brings the words")
+	a.speech.next()
+	check(a.speech.stage.i == 1, "and the next one the next shot")
+	g.pause()
+	check(g.paused and g.modulate.a == 1.0 and not a.speech._ui.visible and a.speech.process_mode == Node.PROCESS_MODE_DISABLED, "PAUSE holds it, and the menu can be seen")
+	check(save.read().realm.engaged == false, "and saves nothing of it")
+	g.resume()
+	check(a.in_speech() and a.speech.stage.i == 1 and a.speech._ui.visible and g.modulate.a == 0.0 and a.process_mode == Node.PROCESS_MODE_DISABLED, "RESUME goes on where he stopped, the hunt still waiting")
+	var last: Node = a.speech
+	last._shot(last.stage.shots.size() - 1)
+	last.next()
+	last.next()
+	check(not a.in_speech() and a.encounter_started and a.rules.ambush_started and a._ambush_free_special, "after the last word the ambush lands, first special free")
+	check(g.modulate.a == 1.0 and a.process_mode == Node.PROCESS_MODE_INHERIT and a.rig.cam.current and a.hero.visible and a.dummy.visible and a._foes[0].actor.visible, "and everything is back")
+	check(a.hero.global_position.is_equal_approx(stood), "Cain's where he stood")
+	check(save.read().realm.engaged == true and prof.data.said == ["tide"], "saved: the fight, and that he's said it")
+	g.free()
+	await process_frame
+	prof.load_profile()
+	g = await _pews_game(prof)           # he died, or came back another night
+	_behind_vesper(g)
+	g._context_action()
+	check(not g.arena.in_speech() and g.arena.encounter_started, "never again: straight into the fight")
+	g.free()
+	# Seen first, and SKIP.
+	prof.data.said = []
+	g = await _pews_game(prof)
+	a = g.arena
+	a.hero.global_position = a.dummy.global_position + Vector3(0, 0.05, -1.9)
+	a._enemy(0.016)
+	check(a.in_speech() and not a.encounter_started and not a.spotted, "Vesper sees him: he talks first there too")
+	(a.speech._ui.get_node("Screen/Skip") as Button).pressed.emit()
+	check(not a.in_speech() and a.encounter_started and a.spotted and not a.rules.ambush_started and prof.data.said == ["tide"], "SKIP: the fight, on Vesper's terms, and it counts as said")
+	g.queue_free()
+	await process_frame
+	_restore_profile(prof)
+	save.clear()
+	save.path = "user://run.json"
+
+
+## Saves from before the speech open, and hear it while "two of you left" is still a promise.
+func test_old_profiles_and_the_speech() -> void:
+	const Speech = preload("res://scripts/speech_scene.gd")
+	var prof := _fresh_profile("test_speech_old")
+	var old: Dictionary = prof.data.duplicate(true)
+	old.erase("said")
+	old["cash"] = 77
+	var f := FileAccess.open(prof.path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(old))
+	f.close()
+	prof.load_profile()
+	check(int(prof.data.cash) == 77 and prof.data.said == [] and Speech.due(prof.data, "pews") == "tide", "an old profile opens and is due it")
+	check(Speech.due(prof.data, "casino") == "", "in the Pews only")
+	prof.data.voices = ["vesper", "gus", "rook"]
+	check(Speech.due(prof.data, "pews") == "tide", "three eaten, three left: still to come")
+	prof.data.voices = ["vesper", "gus", "rook", "ines"]
+	check(Speech.due(prof.data, "pews") == "", "two left already: he keeps it to himself")
+	_restore_profile(prof)
+
+
+## Every shot at every text size: both of them moving and on the floor, the words along the bottom and off their faces.
+func test_speech_shots() -> void:
+	_uncap(true)
+	var s: Node = root.get_node("Settings")
+	s.reset_for_tests()
+	var prof := _fresh_profile("test_speech_shots")
+	var covered := {}
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1170, 540)]:
+		var v := SubViewport.new()
+		v.size = size
+		root.add_child(v)
+		root.get_node("Save").path = "user://test_speech.json"
+		root.get_node("Save").clear()
+		var g: Control = load("res://scenes/game.tscn").instantiate()
+		v.add_child(g)
+		await process_frame
+		g.arena.speak_first(func(): pass)
+		var sp = g.arena.speech
+		sp.set_process(false)
+		sp.stage.set_process(false)
+		for n in sp.stage.shots.size():
+			var shot: Dictionary = sp.stage.shots[n]
+			sp._shot(n)
+			var rects: Array[Rect2] = []
+			for text: int in [1, 2, 3]:
+				s.values["text_size"] = text
+				for line in shot.lines.size():
+					sp._say(line)
+					await process_frame
+					await process_frame
+					var r: Rect2 = sp.words.get_global_rect()      # set to fit its words, two lines even
+					rects.append(r)
+					check(r.position.y >= size.y * 0.7 and r.end.y <= size.y and r.position.x >= 0.0 and r.end.x <= size.x, "shot %d line %d text %d %s: along the bottom %s" % [n + 1, line + 1, text, size, r])
+			for moment in 33:
+				sp.stage._step(float(shot.secs) / 32.0 if moment > 0 else 0.0)
+				for who: String in shot.who:
+					var c: Node3D = sp.stage.actors[who]
+					var what := "shot %d, %s at %.1f s" % [n + 1, who, sp.stage.t]
+					c.anim.advance(float(shot.secs) / 32.0)
+					c.skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+					check(c.anim.is_playing() and absf(c.position.y) < 0.01, what + ": moving, on the floor")
+					check(not g.arena.obstacles.any(func(b: AABB): return b.grow(-0.05).has_point(c.position + Vector3(0, 0.4, 0))), what + ": not in a pew")
+					var head: Transform3D = c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone("Head"))
+					var at: Vector3 = head * Vector3(0, 0.09, 0.05)
+					var cam: Camera3D = sp.stage.cam
+					if cam.is_position_behind(at) or head.basis.z.dot(cam.global_position - at) < 0.0:
+						continue
+					var px: Vector2 = cam.unproject_position(at)
+					var tall: float = px.distance_to(cam.unproject_position(at + cam.global_basis.y * 0.12))
+					var face := Rect2(px - Vector2(tall * 0.75, tall), Vector2(tall * 1.5, tall * 2.0))
+					for w in rects:
+						if w.intersects(face):
+							covered["%d %s %s" % [n + 1, who, size]] = "%d under" % int(face.end.y - w.position.y)
+		v.free()
+	check(covered.is_empty(), "no words over a face: %s" % [covered])
+	s.reset_for_tests()
+	_restore_profile(prof)
+	root.get_node("Save").clear()
+	root.get_node("Save").path = "user://run.json"
+	_uncap(false)

@@ -24,6 +24,7 @@ const Coach = preload("res://scripts/coach.gd")
 const LairArena = preload("res://scripts/lair_arena.gd")
 const LairRules = preload("res://scripts/lair_rules.gd")
 const FurfurRules = preload("res://scripts/furfur_rules.gd")
+const SpeechScene = preload("res://scripts/speech_scene.gd")
 const LairSheets = preload("res://scripts/lair_sheets.gd")
 const VoiceBox = preload("res://scripts/voice_box.gd")
 const GameData = preload("res://scripts/game_data.gd")
@@ -146,6 +147,11 @@ func _ready() -> void:
 		arena.connect("furfur_line", Callable(self, "furfur_says"))
 	if arena.has_method("restore_state"):
 		arena.call("restore_state", d.get("realm", {}))
+	if Realms.is_hunt(where) and arena.get("encounter_started") != true:
+		var say := SpeechScene.due(get_node("/root/Profile").data, where)
+		if say != "":
+			arena.call("will_say", say)
+			arena.connect("speech_began", _on_speech)
 	arena.rig.snap()     # he's where the save left him now: the first frame shows him, not where he was built
 	_build()
 	checkpoint()
@@ -179,8 +185,9 @@ func _autosave(dt: float) -> void:
 
 
 ## Never saves a dead hero: dying escaped GAME OVER through PAUSE -> QUIT -> CONTINUE (review of 95847e0).
+## Nor while somebody makes a speech: the last save is from before it, so whoever leaves halfway comes back to hear it.
 func checkpoint() -> void:
-	if leaving or dying or over or (arena != null and (arena.hp <= 0 or arena.hero.dead)):
+	if leaving or dying or over or _in_speech() or (arena != null and (arena.hp <= 0 or arena.hero.dead)):
 		return
 	_save_t = 0.0
 	_saved_at_hp = arena.hp if arena != null else -1
@@ -799,14 +806,18 @@ func _refresh_actions() -> void:
 	sight_tint.visible = arena.demon_sight
 
 
-## Nothing the player presses reaches the fight now: a menu is up, the run is over, or Cain's kill is playing (that's a
-## picture, and the fight stands still behind it). Every button and gesture asks this first.
+## Nothing the player presses reaches the fight now: a menu is up, the run is over, or a kill or a speech is playing
+## (that's a picture, and the fight stands still behind it). Every button and gesture asks this first.
 func _deaf() -> bool:
-	return paused or over or _in_kill()
+	return paused or over or _in_scene()
 
 
-func _in_kill() -> bool:
-	return arena != null and arena.has_method("in_kill_scene") and arena.call("in_kill_scene") == true
+func _in_scene() -> bool:
+	return arena != null and arena.has_method("in_scene") and arena.call("in_scene") == true
+
+
+func _in_speech() -> bool:
+	return arena != null and arena.has_method("in_speech") and arena.call("in_speech") == true
 
 
 func _counter() -> void:
@@ -838,7 +849,7 @@ func _sight() -> void:
 func _process(_dt: float) -> void:
 	if paused or over or arena == null:
 		return
-	arena.stick = stick.vec if stick != null and not _in_kill() else Vector2.ZERO
+	arena.stick = stick.vec if stick != null and not _in_scene() else Vector2.ZERO
 	_search_tick(_dt)
 	_fit_captions()
 	if pad != null:                  # live TUNE sliders reach the pad every frame
@@ -864,9 +875,12 @@ func _on_gesture(kind: String, v: Vector2) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if paused or over:
 		return
-	if _in_kill():
+	if _in_scene():
 		if e.is_pressed() and not e.is_echo():
-			arena.kill_scene.skip()
+			if _in_speech():
+				arena.speech.next()
+			else:
+				arena.kill_scene.skip()
 		return
 	# Actions, not keys: keyboard, gamepad and remaps (Controls autoload).
 	if e.is_action_pressed("attack"):
@@ -964,19 +978,33 @@ func _choose_finish(sh: VBoxContainer, method: String) -> void:
 		get_node("/root/Subs").cue("[%s finisher]" % method.to_lower())
 		checkpoint()
 		if arena.has_method("play_kill"):
-			modulate.a = 0.0               # the picture is his: every button and number steps aside
-			# A finger that's still down from the fight keeps its button, dark or not, and would strike when it lifts
-			# (Codex, 4b23847). It's forgotten here; the next touch starts fresh.
-			pad.let_go()
-			stick.let_go()
-			arena.stick = Vector2.ZERO
-			_search_cancel()
-			for b: Button in find_children("*", "Button", true, false):
-				if not b.disabled:             # drops a press that's under way
-					b.disabled = true
-					b.disabled = false
+			_step_aside()
 			arena.call("play_kill", method).over.connect(func(): modulate.a = 1.0)
 	_refresh_hud()
+
+
+## The picture is his now: every button and number steps aside.
+func _step_aside() -> void:
+	modulate.a = 0.0
+	# A finger that's still down from the fight keeps its button, dark or not, and would strike when it lifts
+	# (Codex, 4b23847). It's forgotten here; the next touch starts fresh.
+	pad.let_go()
+	stick.let_go()
+	arena.stick = Vector2.ZERO
+	_search_cancel()
+	for b: Button in find_children("*", "Button", true, false):
+		if not b.disabled:             # drops a press that's under way
+			b.disabled = true
+			b.disabled = false
+
+
+## The fight opens with a speech (scripts/speech_scene.gd). After it, the fight is saved as it opened.
+func _on_speech() -> void:
+	_step_aside()
+	arena.speech.over.connect(func():
+		modulate.a = 1.0
+		checkpoint()
+		_refresh_hud())
 
 
 func _on_voice_unlocked() -> void:
@@ -1256,7 +1284,10 @@ var last_voice_kind := ""     # read by autoplay (VOICE LINE PASS)
 func pause() -> void:
 	if paused or over:
 		return
-	if _in_kill():
+	if _in_speech():
+		arena.speech.hold(true)              # the menu needs the screen; RESUME goes on where he stopped
+		modulate.a = 1.0
+	elif _in_scene():
 		arena.kill_scene.skip()             # everything's paid out already, and the menu needs the screen
 	paused = true
 	arena.process_mode = Node.PROCESS_MODE_DISABLED     # the fight freezes under the menu
@@ -1276,7 +1307,11 @@ func resume() -> void:
 	UI.close_sheet(sheet_box)
 	sheet_box = null
 	paused = false
-	arena.process_mode = Node.PROCESS_MODE_INHERIT
+	if _in_speech():
+		modulate.a = 0.0
+		arena.speech.hold(false)
+	else:
+		arena.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 func quit_to_title() -> void:
