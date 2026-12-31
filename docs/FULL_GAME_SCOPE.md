@@ -5,7 +5,7 @@ section 4). Building started the same day with M6; progress is in `docs/HANDOFF.
 `17c9ca2`. Where this file and a locked repo decision disagree, the locked decision wins.
 Wording updated on 2026-12-30 to Duff's picks of Dec 21, 23 and 30 and to the game on main (`53e1d63`):
 the art line in section 2, items 1, 6 and 7 in section 4, and in section 5 the art line, M8 and M12. The four
-endings are his yes of Dec 30. Nothing else changed.
+endings, and Mom's part in the hidden one, are his picks of Dec 30. Nothing else changed.
 
 ## 1. The game in one paragraph
 A top-down 3D action RPG for Android phones (widescreen since Dec 22 2026, touch) with a browser build. You are Cain
@@ -106,7 +106,10 @@ All names and lines below are original drafts. Writing I draft is reviewed by To
    - Hidden, **KILLING THE UNKILLABLE**: all four mercies (clause 12 read) and all six of Furfur's
      secrets, then take his contract and release him from it. That is what lets him die (Claude's
      reading of clause 12). It costs VENT and his lore. Mark: his chain, around Cain's wrist.
-     **Open: what happens to Mom in this one.** Duff hasn't decided.
+     Mom (Duff, Dec 30: "Furfur pays, She takes the chair", then "You can't tell"): Furfur takes her
+     debt with him when he dies, so nobody owns her. She sits down in Price's chair anyway, opens the
+     first file, and it cuts to black. The game never says why. In NEW PARTNER Cain takes the chair;
+     here he doesn't, and she owes nothing when she does.
 
    Already in the game: the four mercies, the clauses in this order, the six secrets, COLLECT and a card
    for each of the three main endings. New: the pick at the desk, the marks and the hidden ending's
