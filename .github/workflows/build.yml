@@ -139,41 +139,58 @@ jobs:
           sed -i "s/^package\/unique_name=.*/package\/unique_name=\"com.duffpowell.$SLUG\"/; s/^package\/name=.*/package\/name=\"$TITLE\"/" export_presets.cfg
           grep -nE "^(version|package)/" export_presets.cfg
           echo "APK=$REPO_NAME.apk" >> $GITHUB_ENV
+          echo "DEV_APK=$REPO_NAME-dev.apk" >> $GITHUB_ENV
       - name: Import
         run: timeout 300 godot --headless --path . --import || true
-      - name: Export Android APK
+      - name: Export both Android APKs
+        # Two apps since Dec 31 2026 (Duff: "Take the dev menu out", "Yes, make two apps"). $APK is the players':
+        # a release export, where DebugMenu never switches on. $DEV_APK is Duff's: a debug export with the
+        # DEV MENU. Same package, build number and key, so either installs over the other and keeps the save.
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
         run: |
           mkdir -p build/android
-          godot --headless --path . --export-debug "Android" build/android/$APK 2>&1 | tee export.log
+          godot --headless --path . --export-release "Android" build/android/$APK 2>&1 | tee export.log
+          godot --headless --path . --export-debug "Android" build/android/$DEV_APK 2>&1 | tee -a export.log
           grep -A8 "configuration errors" export.log || true
-          test -f build/android/$APK
+          test -f build/android/$APK && test -f build/android/$DEV_APK
           ls -la build/android
-      - name: Check the APK can update itself
+      - name: Check both APKs can update themselves, and only one is a dev build
         run: |
-          AAPT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)aapt
-          $AAPT dump badging build/android/$APK | grep -E "^package:"
-          $AAPT dump permissions build/android/$APK | tee perms.txt
-          grep -q "REQUEST_INSTALL_PACKAGES" perms.txt
-          grep -q "android.permission.INTERNET" perms.txt
-          grep -q "android.permission.VIBRATE" perms.txt
-          $AAPT dump badging build/android/$APK | grep -q "versionCode='${{ github.run_number }}'"
+          TOOLS=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
+          for A in $APK $DEV_APK; do
+            echo "== $A"
+            ${TOOLS}aapt dump badging build/android/$A > badging.txt
+            grep -E "^package:" badging.txt
+            grep -q "versionCode='${{ github.run_number }}'" badging.txt
+            ${TOOLS}aapt dump permissions build/android/$A | tee perms.txt
+            grep -q "REQUEST_INSTALL_PACKAGES" perms.txt
+            grep -q "android.permission.INTERNET" perms.txt
+            grep -q "android.permission.VIBRATE" perms.txt
+            ${TOOLS}apksigner verify --print-certs build/android/$A | grep "Signer.*SHA-256" | tee $A.cert
+            grep -c "^application-debuggable" badging.txt > $A.debuggable || true
+          done
+          test -s $APK.cert && cmp $APK.cert $DEV_APK.cert
+          test "$(cat $APK.debuggable)" = 0 || { echo "::error::the players' app is a debug build: it has the DEV MENU"; exit 1; }
+          test "$(cat $DEV_APK.debuggable)" = 1 || { echo "::error::the dev app isn't a debug build: its DEV MENU won't open"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: build/android/${{ env.APK }}
+          path: build/android/*.apk
       - name: Publish to the "dev" release (main only)
-        # One fixed release: Releases -> dev -> tap the APK. version.json goes up LAST so a
-        # phone never sees a build number before its APK is there.
+        # One fixed release: Releases -> dev -> tap the APK (the -dev one has the DEV MENU). version.json
+        # goes up LAST so a phone never sees a build number before its APK is there.
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view dev >/dev/null 2>&1 || gh release create dev --prerelease --title "Latest dev build" --notes "Rebuilt on every push to main."
-          gh release upload dev build/android/$APK --clobber
+          gh release upload dev build/android/$APK build/android/$DEV_APK --clobber
           echo "{\"code\": ${{ github.run_number }}, \"sha\": \"${GITHUB_SHA::7}\"}" > version.json
           gh release upload dev version.json --clobber
           gh release edit dev --notes "Rebuilt on every push to main. Last: build ${{ github.run_number }} (${GITHUB_SHA::7})"
