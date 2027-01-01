@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Autoload "DebugMenu": dev-only tools. Exists in debug exports (the dev APK) and the editor,
-## never in a release export. Open it: tap the version number on the title 5 times, tap with
+## Autoload "DebugMenu": dev-only tools. Exists in debug exports (hunter-dev.apk) and the editor,
+## never in a release export (hunter.apk, the browser). Open it: tap the version number on the title 5 times, tap with
 ## three fingers anywhere, or press F1.
 ## TUNE = live sliders for game feel (scripts/tune_panel.gd).
 ## Scenes opt in to SKIP LEVEL with `func debug_skip_level()`. Games read DebugMenu.god_mode.

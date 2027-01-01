@@ -54,7 +54,8 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   can be finished there, and **M9, realm depth**. M10 is next.
 - Not built: full voice kits and grudges,
   Mom, Detective Wren, the story between hunts.
-- Live builds (from main, by CI): APK at Releases -> `dev` -> `hunter.apk`; browser at
+- Live builds (from main, by CI): two apps at Releases -> `dev`: `hunter.apk` for players (a release export, no
+  DEV MENU) and `hunter-dev.apk` for Duff (a debug export, with it). Each updates itself with its own kind. Browser at
   https://duffpowell-commits.github.io/hunter/.
 - Open PRs that are NOT this work (don't merge, don't build on): #43 Cain v5 model prototype,
   #44 its fix round (stacked on #43), #42 lair homecoming, #41 launcher icons, #12 art guide.
