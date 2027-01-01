@@ -54,6 +54,7 @@ const CAMS := {"snap": [Vector3(1.75, 1.45, 3.0), Vector3(2.9, 1.5, 1.6), Vector
 const LOOK := {"snap": Vector3(0, 0.98, 0.4), "hush": Vector3(0, 0.85, 0.35), "slam": Vector3(0, 1.05, 0.55), "heart": Vector3(0, 1.12, 0.45)}
 const FOV := 40.0
 const SKIN := {"neck_01": 0.12, "Head": 0.2, "spine_03": 0.15, "upperarm_l": 0.1}      # wrist to the middle of the bone (m)
+const CHEEK := 0.30                    # from the middle of his head to the middle of the boss's: beside it, not in it (m)
 const HEART_UP := Vector3(0, 0.045, 0)      # it sits up out of his fist, on his skeleton
 const NO_SKIP := 0.35                  # the tap that picked the finisher can't skip it too
 const ROOM := {"snap": 2.3, "hush": 2.2, "slam": 1.7, "heart": 2.3}      # clear floor ahead of Cain (the boss ends up on it)
@@ -80,6 +81,7 @@ var _size := 1.0
 var _drawn := {}                       # the boss's bones as they're drawn (world), after everything has shaped him
 var _grip: Grip
 var _boss_at := Vector3.ZERO           # where his model sits on his feet
+var _cain_at := Vector3.ZERO            # and where Cain's stands (world)
 var _ui: CanvasLayer
 var _dropped := []                       # [what was in a hand, where in it]
 var _hid := []
@@ -87,6 +89,7 @@ var _hero_was := []                    # where his model sits on the body the ru
 var _lamp_was := Vector3.ZERO
 var _mode_was := Node.PROCESS_MODE_INHERIT
 var _trauma := 0.0                     # the scene's own shake: the game's camera is switched off with the arena
+var _brow := Vector3.ZERO              # Cain's head, on his skeleton, as drawn
 var _elbow := Vector3.ZERO
 var _wrist := Vector3.ZERO             # his right palm, on his skeleton, as drawn
 var _things: Array[AABB] = []          # everything in the room that could stand in front of the camera
@@ -127,6 +130,7 @@ func _ready() -> void:
 	_seat(_hero, _stage)
 	_seat(_boss, _stage * Transform3D(Basis(Vector3.UP, PI if kind in FACING else 0.0), BOSS_AT[kind]))
 	_boss_at = _boss.model.position
+	_cain_at = _hero.model.global_position
 	var lamp: Node3D = _hero.get_node_or_null("HeroLight")
 	if lamp != null:                         # his own light goes on stage with him
 		_lamp_was = lamp.position
@@ -135,6 +139,8 @@ func _ready() -> void:
 	_hero.skeleton.skeleton_updated.connect(_see_hand)
 	_grip = Grip.new()
 	_grip.name = "KillGrip"
+	if kind == "hush":
+		_grip.lean = 0.06                    # or his hips bring his head back into the other one's
 	_hero.skeleton.add_child(_grip)          # last in line, so after the painted body
 	if arena.get("hero_body") != null:
 		arena.hero_body.clip_hands = true
@@ -274,8 +280,10 @@ func _pose(at: float) -> void:
 	_boss.model.position = _boss_at
 	_boss.anim.seek(at, true)
 	_boss.skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)      # fills _drawn
+	_hero.model.global_position = _cain_at
 	_hero.anim.seek(at, true)
 	_hold(at)
+	_heads_apart(at)
 	_hero.skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	if _soaked != null:
 		_follow()
@@ -317,6 +325,25 @@ func _hold(at: float) -> void:
 	_boss.model.position += shift
 	for b in _drawn:
 		_drawn[b] += shift
+
+
+## With the man pulled back against him, Cain's head has to be somewhere else: he stands off just far enough to have his
+## cheek by the other's ear. (Jan 1, 2027: in HUSH every boss's head went inside Cain's, hair and all.)
+func _heads_apart(at: float) -> void:
+	if kind != "hush":
+		return
+	var room := CHEEK * lerpf(1.0, _size, 0.5)
+	var side := 0.10 * smoothstep(0.1, LOCK, at) * (1.0 - smoothstep(LIMP + 0.1, LAID, at))
+	var back := 0.0
+	for i in 4:                            # his arms follow the man he's holding, and his shoulders follow his arms
+		_hero.model.global_position = _cain_at + _stage.basis * Vector3(side, 0, -back)
+		_hero.anim.seek(at, true)              # or the skeleton thinks nothing changed and his arms stay where they were
+		_hero.skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)      # where his own head is drawn: fills _brow
+		var off: Vector3 = _stage.basis.inverse() * (_hero.skeleton.global_transform * _brow - (_drawn["Head"] as Vector3))
+		if off.length() > room - 0.01:
+			break
+		back += off.z + sqrt(maxf(0.0, room * room - off.x * off.x - off.y * off.y))
+	_hero.anim.seek(at, true)
 
 
 func _set_grip(on: Dictionary, shift: Vector3) -> void:
@@ -573,6 +600,7 @@ func _hand() -> Vector3:
 func _see_hand() -> void:
 	var sk: Skeleton3D = _hero.skeleton
 	_wrist = sk.get_bone_global_pose(sk.find_bone("hand_r")) * Vector3(0, 0.09, 0)      # the middle of the palm
+	_brow = sk.get_bone_global_pose(sk.find_bone("Head")).origin
 	_elbow = sk.get_bone_global_pose(sk.find_bone("lowerarm_r")).origin.lerp(_wrist, 0.35)
 	if _heart != null:
 		_heart.position = _wrist + HEART_UP

@@ -359,6 +359,17 @@ func _pews_checks() -> void:
 	await _frames(3)
 	_check(near_ok and arena._foes[0].dead and arena.silent_kills == 1 and not arena._foes[1].aggro and not arena.encounter_started,
 		"SILENT KILL PASS (sneaked in unseen, dropped the Zealot, the Choir and Vesper never turned; %s)" % diag)
+	# He's in Cain's hands on the way down, not falling by himself a metre away (Jan 1, 2027).
+	var had_him: bool = zealot.actor.held != null
+	var on_him := INF
+	for i in 240:
+		if zealot.actor.held == null:
+			break
+		if float(zealot.actor.held.t) > 0.35 and float(zealot.actor.held.t) < 1.2:
+			on_him = minf(on_him, arena.hero.bone_at("hand_l").distance_to(zealot.actor.bone_at("Head")))
+		await get_tree().process_frame
+	_check(had_him and on_him < 0.35 and zealot.actor.held == null,
+		"GRAB PASS (Cain's hand came within %.2f m of the middle of his head, and he was let go of on the floor)" % on_him)
 	await _shot("pews_silent_kill")
 	await _click("SNEAK")
 	var tuning: Node = get_tree().get_first_node_in_group("tunable")

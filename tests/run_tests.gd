@@ -7117,3 +7117,284 @@ func test_the_words_fit_where_you_are() -> void:
 		check(line != "NOW: no perks yet" and not line.contains(",") and not line.contains("0 ") , "only %s: %s" % [k, line])
 	check(Sheets.perks_line({"special_damage": 0.3, "max_hp": 40, "heat_per_night": 8, "weapon_durability": 0, "dodge_cooldown": 0.0, "kill_heal": 0})
 		== "NOW: +30% special dmg, +40 max HP, heat -8 more a night", "the usual three read as before")
+
+# ---------------------------------------------------------------- hits and grabs (Jan 1, 2027)
+
+const Strikes = preload("res://scripts/strikes.gd")
+## Where a body is, for measuring how far a fist is from it: a bone, the next one, how thick (m).
+const FLESH := [["pelvis", "spine_03", 0.15], ["spine_03", "Head", 0.12], ["Head", "Head", 0.12], ["upperarm_l", "lowerarm_l", 0.05], ["upperarm_r", "lowerarm_r", 0.05],
+	["thigh_l", "calf_l", 0.08], ["calf_l", "foot_l", 0.06], ["thigh_r", "calf_r", 0.08], ["calf_r", "foot_r", 0.06]]
+const REACH_WITH := {"l": "middle_01_l", "r": "middle_01_r", "foot_l": "ball_l", "foot_r": "ball_r", "shoulder": "upperarm_l"}
+
+
+## Every bone of these as it's drawn (world), after everything has shaped it.
+func _as_drawn(who: Array) -> Dictionary:
+	var out := {}
+	for c: Character3D in who:
+		c.skeleton.skeleton_updated.connect(func():
+			for b: String in ["pelvis", "spine_03", "Head", "neck_01", "upperarm_l", "lowerarm_l", "hand_l", "middle_01_l", "upperarm_r", "lowerarm_r", "hand_r", "middle_01_r", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]:
+				out[[c, b]] = c.skeleton.global_transform * c.skeleton.get_bone_global_pose(c.skeleton.find_bone(b)).origin)
+	return out
+
+
+## How far what strikes is from the skin of him (m; below 0 = pressed in).
+func _off_skin(at: Dictionary, who: Node, limb: String, him: Node) -> float:
+	var best := INF
+	for l: String in (["l", "r"] if limb == "lr" else [limb]):
+		var tip: Vector3 = at[[who, REACH_WITH[l]]]
+		var near := INF
+		for f: Array in FLESH:
+			var on: Vector3 = Geometry3D.get_closest_point_to_segment(tip, at[[him, f[0]]], at[[him, f[1]]])
+			near = minf(near, tip.distance_to(on) - float(f[2]) * him.model.scale.y)
+		best = near if best == INF else maxf(best, near)      # both hands, or it isn't a hold
+	return best
+
+
+## Measured on main (Jan 1, 2027): HEAVY 0.14, LUNGE 0.80, SPIN 0.40, LAUNCHER 0.18, TAKEDOWN 0.82 m off him, and 0.3 to 0.8 m
+## for every enemy's swing. Whatever a move strikes with is on the body when the damage counts, near or far, big or small,
+## and the two of them aren't drawn inside each other.
+func test_every_blow_meets_the_body() -> void:
+	_hurry(true)
+	for row: Array in [[0.62, 1.0, "human"], [1.25, 1.0, "human"], [0.9, 1.28, "human"], [0.9, 1.0, "demon"]]:      # how far apart, how big he is, which Cain
+		var a := Arena.new()
+		root.add_child(a)
+		await process_frame
+		a.enemy_attack_every = 99.0
+		a._enemy_t = 99.0
+		a.dummy_max_hp = 99999.0
+		a.dummy_hp = 99999.0
+		a.dummy.model.scale = Vector3.ONE * float(row[1])
+		a.lunge_range = 0.0                     # he swings from where he is
+		a.hero_body.wear(row[2])
+		await _ticks(20)
+		var at := _as_drawn([a.hero, a.dummy])
+		var moves := {"jab": "l", "cross": "r", "hook": "r", "heavy": "r", "toward": "shoulder", "away": "r", "up": "r", "takedown": "lr", "finisher": "r"}
+		for id: String in moves:
+			await _until(func(): return a._free() and a.hero._acting.is_empty(), 240)
+			a.hero._clear_actions()
+			a.dummy._clear_actions()
+			a.dummy.velocity = Vector3.ZERO
+			a.hero.velocity = Vector3.ZERO
+			a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -float(row[0]))
+			a._face(Vector3(0, 0, -1))
+			a.combat.cooldowns.clear()
+			await _ticks(14)
+			var hits: int = a.hits_landed
+			match id:
+				"jab", "cross", "hook":
+					a.combat._string_i = ["jab", "cross", "hook"].find(id)
+					a.combat._string_t = 1.0
+					a.light()
+				"heavy": a.heavy()
+				"takedown", "finisher":
+					a.combat.combo = 5 if id == "takedown" else 9
+					a.combat._combo_t = 2.0
+					a.lunge_range = 6.0
+					a.combo_action()
+					a.lunge_range = 0.0
+				_: a.special(id)
+			await _until(func(): return a.hits_landed > hits, 90)
+			var what := "%s from %.2f m, size %.2f, %s" % [id, row[0], row[1], row[2]]
+			check(a.hits_landed == hits + 1, what + ": it counts")
+			var off := _off_skin(at, a.hero, moves[id], a.dummy)
+			check(off < 0.12 * float(row[1]), "%s: it's on him (%.2f m off)" % [what, off])
+			var apart: float = ((at[[a.hero, "pelvis"]] - at[[a.dummy, "pelvis"]]) * Vector3(1, 0, 1)).length()
+			check(apart > 0.3, "%s: not inside him (%.2f m)" % [what, apart])
+			check(a.hero.global_position.distance_to(a.dummy.global_position) < float(row[0]) + 0.1, what + ": and the rules never moved either of them")
+		# His turn.
+		for d: float in [0.7, 1.6]:
+			await _until(func(): return a._free() and a.hero._acting.is_empty(), 240)
+			a.hero._clear_actions()
+			a.dummy._clear_actions()
+			a.hp = a.max_hp
+			a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -d)
+			await _ticks(14)
+			a._enemy_t = 0.0
+			var hp: int = a.hp
+			await _until(func(): return a.hp < hp, 120)
+			a._enemy_t = 99.0
+			var off := _off_skin(at, a.dummy, "r", a.hero)
+			check(a.hp < hp and off < 0.14, "his swing from %.1f m: his hand's on Cain when Cain loses HP (%.2f m off)" % [d, off])
+		a.queue_free()
+		await process_frame
+	_hurry(false)
+
+
+## Two fights with the same inputs, one with data/strikes.json and one without: who stands where, who's hurt, and every
+## clock the rules read, tick for tick. All of this is paint.
+func test_contact_changes_only_the_picture() -> void:
+	_hurry(true)
+	var data: Dictionary = Strikes.data()
+	var kept := {"cain": data.cain, "foes": data.foes}
+	var logs := []
+	for plain in [true, false]:
+		data.cain = {} if plain else kept.cain
+		data.foes = {"anyone": {}} if plain else kept.foes
+		var a := Arena.new()
+		root.add_child(a)
+		await process_frame
+		a.set_process(false)                    # the test turns the crank, so both get the same ticks
+		a.dummy_max_hp = 400.0
+		a.dummy_hp = 400.0
+		await _ticks(4)
+		a.hero.global_position = Vector3(0, 0, 1.0)
+		a.dummy.global_position = Vector3(0.2, 0, -2.0)
+		for c: Character3D in [a.hero, a.dummy]:
+			c.velocity = Vector3.ZERO
+			c.set_physics_process(false)
+		var out := []
+		for i in 900:
+			match i % 150:
+				5, 30, 52: a.light()
+				75: a.heavy()
+				110: a.special(["toward", "away", "up"][(i / 150) % 3])
+				140: a.dodge_toward(Vector2(1, 0))
+			if i % 300 == 290:
+				a.combat.combo = 5
+				a.combat._combo_t = 1.0
+				a.combo_action()
+			await physics_frame
+			a._process(1.0 / 60.0)
+			a.hero._physics_process(1.0 / 60.0)
+			a.dummy._physics_process(1.0 / 60.0)
+			out.append([a.hero.global_position.snapped(Vector3.ONE * 0.0005), a.dummy.global_position.snapped(Vector3.ONE * 0.0005), a.hp, snappedf(a.dummy_hp, 0.01),
+				a.hits_landed, a.hero_hits_taken, a.hero._acting.keys(), a.dummy._acting.keys().filter(func(k): return k != "enemy_swing"), snappedf(a.hero.heading, 0.001)])
+		logs.append(out)
+		check(a.hits_landed >= 12 and a.hero_hits_taken >= 1, "a real fight (%d hits, %d taken)" % [a.hits_landed, a.hero_hits_taken])
+		a.queue_free()
+		await process_frame
+	data.cain = kept.cain
+	data.foes = kept.foes
+	var first := -1
+	for i in logs[0].size():
+		if logs[0][i] != logs[1][i]:
+			first = i
+			break
+	check(first < 0, "the same fight, tick for tick%s" % ("" if first < 0 else " (they part at %d: %s / %s)" % [first, logs[0][first], logs[1][first]]))
+	_hurry(false)
+
+
+## TAKEDOWN and SILENT KILL hold him: from the moment Cain has him until he lets go both hands are on him, he goes down
+## with them, and nobody waits for it. A dodge drops him at once.
+func test_grabs_hold_him() -> void:
+	_hurry(true)
+	for id: String in ["takedown", "silent", "dropped"]:
+		var a = preload("res://scripts/pews_arena.gd").new()
+		root.add_child(a)
+		await process_frame
+		a._boss_cd = 99.0
+		for f in a._foes:
+			f.attack_cd = 99.0
+		var foe: Character3D = a._foes[0].actor
+		foe.global_position = Vector3(0, 0, 2.0)
+		a._foes[1].actor.global_position = Vector3(8, 0, 8)
+		a.hero.global_position = Vector3(0, 0, 3.5)
+		a._face(Vector3(0, 0, -1))
+		var at := _as_drawn([a.hero, foe])
+		if id == "takedown":
+			a.encounter_started = true
+			a.rules.engaged = true
+			await _ticks(10)
+			a.combat.combo = 5
+			a.combat._combo_t = 2.0
+			a.combo_action()
+		else:
+			foe.heading = PI
+			foe.model.rotation.y = PI
+			a.sneak = true
+			await _ticks(10)
+			check(a.silent_kill(), id + ": he's taken")
+		await _until(func(): return foe.held != null and foe.dead, 90)
+		check(foe.dead and foe.held != null and not foe.is_ragdoll(), id + ": dead by the rules, and in Cain's hands")
+		var grab: Node = foe.held
+		await _until(func(): return not is_instance_valid(grab) or grab.t > float(grab.how.from) + float(grab.how.close) + 0.05, 60)
+		if id == "dropped":
+			a.dodge_toward(Vector2(1, 0))
+			await _ticks(3)
+			check(foe.held == null and foe.is_ragdoll(), "a dodge lets go of him at once")
+		else:
+			var worst := 0.0
+			var high: float = at[[foe, "Head"]].y
+			while foe.held != null:
+				if float(grab.t) < (0.62 if id == "takedown" else 1.3):
+					worst = maxf(worst, _off_skin(at, a.hero, "lr", foe))
+				await physics_frame
+				await process_frame
+			check(worst < 0.14, "%s: both hands on him all the way down (%.2f m at worst)" % [id, worst])
+			check(foe.is_ragdoll() and at[[foe, "Head"]].y < high - 0.8, "%s: down he goes (head from %.2f to %.2f m), then he's let go of" % [id, high, at[[foe, "Head"]].y])
+			check(at[[foe, "pelvis"]].y > 0.02, id + ": onto the floor, not into it")
+		check(a.hero.global_position.distance_to(Vector3(0, 0, 3.5)) < 3.6 and not a.hero.dead, id + ": Cain's his own man")
+		foe.revive()
+		check(foe.held == null and foe.model.position == Vector3.ZERO and foe.tree.active and foe.touch.active, id + ": nothing of it is left on him")
+		a.queue_free()
+		await process_frame
+	_hurry(false)
+
+
+## A blow goes through the man: his head snaps the way the fist was going, he folds over one to the gut, he's already
+## giving on the frame that freezes, and his feet stay. And if it was the last one, he goes the way it sent him (on main
+## he stood there for a third of a second and then sank).
+func test_a_body_goes_with_the_blow() -> void:
+	_hurry(true)
+	var c := _fighter()
+	await _ticks(20)
+	var at := _as_drawn([c])
+	await _ticks(2)
+	for row: Array in [["head", Vector3(0, 0, -1), 0.0], ["head", Vector3(1, 0, 0), 1.0], ["belly", Vector3(0, 0, -1), 0.0]]:
+		c._clear_actions()
+		await _ticks(40)
+		var was := {"Head": at[[c, "Head"]], "pelvis": at[[c, "pelvis"]], "foot_l": at[[c, "foot_l"]]}
+		c.flinch.start(row[1], row[0], 1.0, row[2])
+		await process_frame
+		await process_frame
+		var gone := func(b: String) -> float: return (at[[c, b]] - was[b]).dot(row[1])
+		check(c.flinch.give() > 0.4, "%s: giving from the first frame" % row[0])
+		if row[0] == "head":
+			check(gone.call("Head") > 0.05, "his head goes with it (%.2f m)" % gone.call("Head"))
+		else:
+			check(gone.call("pelvis") > 0.05 and gone.call("pelvis") > gone.call("Head"), "he folds round it: hips %.2f, head %.2f m" % [gone.call("pelvis"), gone.call("Head")])
+		check(at[[c, "foot_l"]].distance_to(was.foot_l) < 0.04, "his feet stay (%.3f m)" % at[[c, "foot_l"]].distance_to(was.foot_l))
+		await _ticks(50)
+		check(c.flinch.give() == 0.0, "and he's himself again")
+	for row: Array in [[Vector3(0, 0, -1), 0.3], [Vector3(1, 0, 0), 0.9]]:
+		var was: Vector3 = at[[c, "spine_03"]]
+		c.hit(c.global_position - row[0] + Vector3(0, 1.2, 0), row[1], {"way": row[0], "zone": "head"})
+		c.die(row[0] * 2.0)
+		check(c.is_ragdoll(), "down")
+		await _ticks(14)
+		var went: float = (at[[c, "spine_03"]] - was).dot(row[0])
+		check(went > 0.2, "killed by a blow of %.1f, he goes the way it went (%.2f m in a quarter of a second)" % [row[1], went])
+		c.revive()
+		c.global_position = Vector3.ZERO
+		await _ticks(30)
+	await _free_fighter(c)
+	_hurry(false)
+
+
+## HUSH pulls the boss's head back against Cain. On main it went inside Cain's own, hair and all, for every boss.
+func test_hush_keeps_two_heads() -> void:
+	const Kill = preload("res://scripts/kill_scene.gd")
+	for size: float in [1.0, 1.28]:
+		for kind: String in ["hush"]:
+			var a: Node = preload("res://scripts/pews_arena.gd").new()
+			root.add_child(a)
+			await process_frame
+			a.process_mode = Node.PROCESS_MODE_DISABLED
+			a.dummy.model.scale = Vector3.ONE * size
+			a.debug_defeat()
+			var at := _as_drawn([a.hero, a.dummy])
+			var k: Node = a.play_kill("CLEAN", kind)
+			var near := INF
+			var jump := 0.0
+			var was: Vector3 = a.hero.model.global_position
+			for i in int(float(Kill.LENGTH[kind]) * 30.0):
+				k._pose(i / 30.0)
+				near = minf(near, at[[a.hero, "Head"]].distance_to(at[[a.dummy, "Head"]]))
+				if i > 0:
+					jump = maxf(jump, was.distance_to(a.hero.model.global_position))
+				was = a.hero.model.global_position
+			check(near > 0.28, "%s, size %.2f: a head each (%.2f m apart at the nearest)" % [kind, size, near])
+			check(jump < 0.09, "%s, size %.2f: and Cain doesn't jump about to manage it (%.2f m in a frame)" % [kind, size, jump])
+			k.skip()
+			a.queue_free()
+			await process_frame

@@ -24,7 +24,8 @@ const MODEL_DEFAULT := "res://assets/models/ual1_standard.glb"
 ## `kaykit/` = KayKit Character Animations retargeted onto this rig by tools/retarget_kaykit.gd
 ## (Dec 17, 2026 animation pass: block, kick, directional dodges, sneak, spellcast).
 const EXTRA_CLIPS := {"ual2": "res://assets/models/ual2_standard.glb",
-	"kaykit": "res://assets/anim/kaykit_ual.res", "cain": "res://assets/anim/cain_moves.res"}
+	"kaykit": "res://assets/anim/kaykit_ual.res", "cain": "res://assets/anim/cain_moves.res",
+	"touch": "res://assets/anim/contact.res"}
 const TOON = preload("res://shaders/toon.gdshader")
 const OUTLINE = preload("res://shaders/outline.gdshader")
 const FootIK = preload("res://scripts/foot_ik.gd")
@@ -32,6 +33,8 @@ const AimTwist = preload("res://scripts/aim_twist.gd")
 const Ragdoll = preload("res://scripts/ragdoll.gd")
 const PoseBlend = preload("res://scripts/pose_blend.gd")
 const LowReach = preload("res://scripts/low_reach.gd")
+const Touch = preload("res://scripts/touch.gd")
+const Flinch = preload("res://scripts/flinch.gd")
 
 ## Locomotion by ground speed (m/s). Same names in every UAL model.
 const LOCO := [["Idle", 0.0], ["Walk", 1.6], ["Jog_Fwd", 3.6], ["Sprint", 6.0]]
@@ -70,6 +73,11 @@ const ROLL_SHOWN := 0.95                # the roll clip hands over to running on
 const GET_UP_MOVE := 0.3                # speed (m/s) at which walking off replaces the get-up
 ## Actions whose clip carries the body (root motion), and how much of it to use.
 const ROOT_MOTION := {"knockback": 0.5, "slide": 0.6}
+## The body on screen may stand this far from the one the rules move, toward or away from whoever he's fighting.
+const STEP_IN := 1.15                   # most he steps in to land a blow (m)
+const STEP_OFF := 0.45                  # most he's held off someone he'd be standing inside of (m)
+const STEP_BACK := 1.5                  # how fast he comes back to his own spot afterwards (m/s)
+const FLASH := 0.55                     # how white a hit turns him: enough to see, not so much that he's a cut-out
 const DEATH := "Death01"
 const MODES := ["ground", "crouch", "air", "swim", "climb"]
 const BUFFER := 0.15                    # a press this early still counts (s)
@@ -150,6 +158,21 @@ var low_reach: LowReach
 ## damage counted). The same pull as a low strike, on the arm alone. Looks only (Codex on 827719a, Dec 29 2026).
 var hook_reach: LowReach
 const HOOK := ["cain/Hook", "r"]
+var touch: Touch                        # brings the fist (or whatever it is) onto him; standing strikes and grabs
+var flinch: Flinch
+var strike := {}                        # how the next or present swing looks and where it lands (scripts/strikes.gd)
+var shown_clip := ""                    # the clip the last move showed
+var shown_shift := Vector3.ZERO         # looks only: how far the body on screen stands from global_position
+var run_shown := 0.0                    # looks only: he runs at least this fast, whatever moves him (a charge)
+var hang := false                       # true = a swing stays at its moment of contact (a charge with the blade out)
+var gives := 1.0                        # how far a blow moves this body (data/strikes.json)
+var held: Node = null                   # the grab that has him (scripts/clinch.gd)
+var drawn := {}                         # bone -> where it was drawn last (world), after everything has shaped him
+var _seen_ids := PackedInt32Array()
+var _off := {}                          # who to stand off from, how far, and when by: stand_off()
+var _shift_v := 0.0
+var _blow := {}                         # the last blow he took, for the ragdoll to carry on
+const SEEN := ["pelvis", "spine_01", "spine_03", "neck_01", "Head", "calf_l", "calf_r", "hand_l", "hand_r"]
 var _low := ""                          # the action playing as its kneeling twin ("" = none)
 var _swapped := false                   # this swing changed between high and low on the way (re_aim)
 var _down_t := -1.0                    # seconds since he was thrown off his feet; -1 = standing
@@ -408,6 +431,13 @@ func _build_modifiers() -> void:
 	hook_reach.name = "HookReach"
 	hook_reach.lean = 0.0
 	skeleton.add_child(hook_reach)
+	touch = Touch.new()
+	touch.name = "Touch"
+	skeleton.add_child(touch)
+	flinch = Flinch.new()
+	flinch.name = "Flinch"
+	skeleton.add_child(flinch)
+	skeleton.skeleton_updated.connect(_note_drawn)
 	foot_ik = FootIK.new()
 	foot_ik.name = "FootIK"
 	foot_ik.exclude = [get_rid()]
@@ -439,6 +469,8 @@ func _physics_process(dt: float) -> void:
 	pose_blend.step(sdt)
 	low_reach.step(sdt)
 	hook_reach.step(sdt)
+	touch.step(sdt)
+	flinch.step(sdt)
 	if _blend_req > 0.0:                   # after the tick that shows the new move's first pose
 		pose_blend.start(_blend_req)
 		_blend_req = 0.0
@@ -452,6 +484,7 @@ func _physics_process(dt: float) -> void:
 		_:
 			_do_walk(sdt, rm)
 	_flush_buffer()
+	_keep_off(sdt)
 	_footsteps()
 	_update_look(dt)
 	foot_ik.floor_y = global_position.y
@@ -526,8 +559,11 @@ func _do_walk(dt: float, rm: Vector3) -> void:
 	twist.yaw = clampf(wrapf(aim_h - heading, -PI, PI), -deg_to_rad(80), deg_to_rad(80)) if aim_target != null else 0.0
 	# Feed the tree.
 	var blend := speed_now
+	blend = maxf(blend, run_shown)
 	if turning_in_place:
 		blend = maxf(blend, 1.1)               # feet step while the hips come round
+	elif _shift_v > 0.4 and _acting.is_empty():
+		blend = maxf(blend, minf(_shift_v, 1.3))      # and while he steps back to his own spot
 	if mode == "crouch":
 		tree.set("parameters/crouch/blend_position", minf(blend, crouch_speed))
 	else:
@@ -724,15 +760,15 @@ func act(what: String, hit_in := -1.0, at: CharacterBody3D = null) -> void:
 		return
 	if what == "dodge" and crouching:
 		set_crouch(false)
-	_fire(what, hit_in, at if at != null and at.floored_in(hit_in) else null)
+	_fire(what, hit_in, at if at != null and at.floored_in(hit_in) else null, at)
 
 
 ## An enemy about to swing calls this every tick with the seconds left before its hit counts. The
 ## swing starts LEAD early, so the arm arrives when the damage does; act() then lets it play on.
-func lead_in(what: String, left: float) -> void:
+func lead_in(what: String, left: float, at: CharacterBody3D = null) -> void:
 	if _led != "" or left > LEAD or left <= 0.0 or dead or _stunned() or mode == "climb" or not actions.has(what):
 		return
-	_fire(what, left)
+	_fire(what, left, null, at)
 	_led = what
 
 
@@ -758,6 +794,9 @@ func _drop_shot(what: String, ease_out := -1.0) -> void:
 		_swing = {}
 	if what == "hook":
 		hook_reach.let_go()
+	if strike.get("what", "") == what:
+		touch.let_go()
+		_off = {}
 	if _low == what:                           # a called-off punch lets go of him
 		_low = ""
 		low_reach.let_go()
@@ -773,6 +812,11 @@ func _clear_actions() -> void:
 	_acting.clear()
 	_buffer.clear()
 	hook_reach.stop()
+	touch.stop()
+	flinch.stop()
+	_off = {}
+	hang = false
+	run_shown = 0.0
 	low_reach.stop()                           # nobody steps it once he's dead: no fade to wait for
 	_low = ""
 	_down_t = -1.0
@@ -797,7 +841,7 @@ func chest() -> Vector3:
 	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("spine_03")).origin
 
 
-func _fire(what: String, hit_in := -1.0, floored: CharacterBody3D = null) -> void:
+func _fire(what: String, hit_in := -1.0, floored: CharacterBody3D = null, at: CharacterBody3D = null) -> void:
 	if what in ["hit_chest", "hit_head"] and floored_in(0.0):
 		_acting[what] = _action_length(what)   # the rules' clock as ever; a flinch would stand him up
 		return
@@ -823,30 +867,39 @@ func _fire(what: String, hit_in := -1.0, floored: CharacterBody3D = null) -> voi
 		_face_front()
 	_acting[what] = _action_length(what)
 	_swapped = false
-	_show(what, hit_in, floored)
+	_show(what, hit_in, floored, at)
 
 
 ## The picture half of _fire(): which clip, from where and how fast. No rule reads any of it.
-func _show(what: String, hit_in: float, floored: CharacterBody3D) -> void:
+func _show(what: String, hit_in: float, floored: CharacterBody3D, at: CharacterBody3D = null) -> void:
 	var clip: String = actions[what]
+	var own: bool = strike.get("what", "") == what
+	if own and anim.has_animation(str(strike.get("clip", ""))):
+		clip = strike.clip
 	low_reach.let_go()
 	hook_reach.let_go()
+	if not what in REACTIONS:
+		touch.let_go()
 	_low = ""
-	if floored != null and LOW.has(clip):
-		low_reach.start(floored, LOW[clip][1], hit_in)
+	if floored != null and LOW.has(actions[what]):
+		low_reach.start(floored, LOW[actions[what]][1], hit_in)
 		_low = what
-		clip = LOW[clip][0]
+		clip = LOW[actions[what]][0]
+	elif own and at != null and hit_in > 0.0 and str(strike.get("limb", "")) != "":
+		touch.start(at, strike, hit_in)
+	if not what in REACTIONS:
+		shown_clip = clip
 	var length := anim.get_animation(clip).length if anim.has_animation(clip) else 0.0
 	var from := 0.0
 	var rate := 1.0
 	_swing = {} if not what in REACTIONS else _swing
-	if hit_in > 0.0 and CONTACT.has(clip) and not ROOT_MOTION.has(what):
-		var contact := float(CONTACT[clip])
+	if hit_in > 0.0 and (CONTACT.has(clip) or own and strike.has("contact")) and not ROOT_MOTION.has(what):
+		var contact := float(CONTACT.get(clip, 0.0) if not own or clip != strike.get("clip", "") else strike.contact)
 		from = maxf(0.0, contact - float(WIND_UP[1]) * hit_in)
 		rate = clampf((contact - from) / hit_in, float(WIND_UP[0]), float(WIND_UP[1]))
 		_swing = {"what": what, "t": 0.0, "contact": hit_in}
 	var node := (tree.tree_root as AnimationNodeBlendTree).get_node("clip_" + what) as AnimationNodeAnimation
-	if LOW.has(actions[what]):
+	if not what in REACTIONS:
 		node.animation = clip
 	if node.use_custom_timeline and what != "dodge":
 		node.start_offset = from
@@ -856,9 +909,22 @@ func _show(what: String, hit_in: float, floored: CharacterBody3D) -> void:
 	_blend_req = maxf(_blend_req, move_blend)
 
 
+## Looks only: the swing that's on the rules' clock is shown now, landing on `at` in `left` seconds; before this he only
+## ran (run_shown). For a charge: the shoulder comes at the end of the run, not at the start of it.
+func show_late(what: String, left: float, at: CharacterBody3D) -> void:
+	if is_acting(what) and not _shot_on(what):
+		_show(what, maxf(left, CONTACT_NOW), null, at)
+
+
+func hide_swing(what: String) -> void:
+	_drop_shot(what)
+
+
 ## The swing under way will land on `at`: change between the usual punch and the kneeling one if it has to,
 ## arriving on the same tick, however late the change comes.
 func re_aim(what: String, at: CharacterBody3D) -> void:
+	if touch.weight() > 0.0 and is_acting(what) and not touch.is_on(at):
+		touch.turn_to(at)
 	if not LOW.has(actions.get(what, "")) or _swing.get("what", "") != what or not is_acting(what):
 		return
 	var left := float(_swing.contact) - float(_swing.t)
@@ -882,6 +948,11 @@ func re_aim(what: String, at: CharacterBody3D) -> void:
 ## Someone can step in, drop or get up on the very last tick, or walk into a swing that's already out. There's no
 ## time to blend, and the hit-stop, sparks and shake start on this frame too. Looks only: called before the damage.
 func land_on(what: String, at: CharacterBody3D) -> void:
+	if strike.get("what", "") == what and str(strike.get("limb", "")) != "" and is_acting(what) and _low != what and not at.floored_in(0.0):
+		if touch.weight() <= 0.0:
+			touch.start(at, strike, CONTACT_NOW)
+		touch.arrive(at)
+		skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	if not LOW.has(actions.get(what, "")) or not is_acting(what):
 		return
 	var down: bool = at.floored_in(0.0)
@@ -928,7 +999,9 @@ func _tick_actions(dt: float) -> void:
 				_fire("getup")                 # looks only: he can act, dodge and move right away
 	if not _swing.is_empty():
 		_swing.t += dt
-		if _swing.t > float(_swing.contact) + 0.0001:
+		if _swing.t > float(_swing.contact) + 0.0001 and hang:
+			tree.set("parameters/rate_%s/scale" % _swing.what, 0.0)
+		elif _swing.t > float(_swing.contact) + 0.0001:
 			tree.set("parameters/rate_%s/scale" % _swing.what, 1.0)
 			_swing = {}
 	if _down_t >= 0.0:
@@ -998,10 +1071,11 @@ func _root_motion_action() -> String:
 
 
 ## Take a hit from a point in the world. power < 0.5 flinches (head or chest), >= 0.5 knocks back.
-func hit(from_pos: Vector3, power := 0.3) -> void:
+## `blow` says how it landed (looks only): "way" it was going, "zone" of the body, "side" and "much" (data/strikes.json).
+func hit(from_pos: Vector3, power := 0.3, blow := {}) -> void:
 	if dead:
 		return
-	_flash = 1.0
+	_flash = FLASH
 	var feel := get_node_or_null("/root/Feel")
 	hit_stop(0.06 * (feel.stop_scale if feel != null else 1.0))
 	var d := from_pos - global_position
@@ -1011,7 +1085,16 @@ func hit(from_pos: Vector3, power := 0.3) -> void:
 		act("knockback")
 	else:
 		act("hit_head" if from_pos.y > global_position.y + 1.3 else "hit_chest")
+	_take(blow if blow.has("way") else {"way": -d, "zone": "chest"}, power)
 	hit_taken.emit(power)
+
+
+## The body gives to a blow, and remembers it in case it was the last one.
+func _take(blow: Dictionary, power: float) -> void:
+	var much := (0.55 + 0.75 * minf(power, 1.0)) * float(blow.get("much", 1.0)) * gives
+	_blow = {"way": blow.way, "zone": str(blow.get("zone", "chest")), "side": float(blow.get("side", 0.0)), "much": much, "power": power, "at": Engine.get_physics_frames()}
+	if power > 0.0:
+		flinch.start(blow.way, _blow.zone, much, _blow.side)
 
 
 ## Freeze this character's animation for a moment (both sides of a hit, ~60 ms).
@@ -1030,6 +1113,15 @@ func die(impulse := Vector3.ZERO) -> void:
 	died.emit()
 	_col.disabled = true
 	velocity = Vector3.ZERO
+	if held != null and is_instance_valid(held):
+		held.begin()                       # he goes down in someone's hands; fall() comes when they let go
+		return
+	fall(Vector3.ZERO, impulse)
+
+
+## The body goes: thrown by the blow that killed him, or moving at `speed` already.
+func fall(speed_now: Vector3, impulse := Vector3.ZERO) -> void:
+	foot_ik.active = false
 	var low: bool = has_node("/root/Settings") and get_node("/root/Settings").get_value("low_graphics")
 	if use_ragdoll and not low:
 		if ragdoll == null:
@@ -1047,11 +1139,42 @@ func die(impulse := Vector3.ZERO) -> void:
 			for b in ragdoll.get_children():
 				if b is PhysicalBone3D and (b as PhysicalBone3D).bone_name in ["spine_02", "pelvis"]:
 					(b as PhysicalBone3D).apply_central_impulse(impulse)
+		_throw_bones(speed_now)
 	else:
 		tree.set("parameters/state/transition_request", "dead")
 
 
+## The last blow, in every part of him at once: most where it landed, least in the feet, so he goes over the way it
+## was going instead of standing there and then folding up. Why (Jan 1, 2027): a dead man started from rest.
+func _throw_bones(speed_now: Vector3) -> void:
+	var fresh: bool = not _blow.is_empty() and Engine.get_physics_frames() - int(_blow.at) <= 2 and speed_now == Vector3.ZERO
+	var way: Vector3 = _blow.way * Vector3(1, 0, 1) if fresh else Vector3.ZERO
+	way = way.normalized()
+	var hard := float(_blow.much) if fresh else 0.0
+	var zone := str(_blow.zone) if fresh else ""
+	var across := way.cross(Vector3.UP) * float(_blow.side if fresh else 0.0)
+	for b in ragdoll.get_children():
+		if not b is PhysicalBone3D:
+			continue
+		var n := str((b as PhysicalBone3D).bone_name)
+		var v := speed_now
+		if fresh:
+			var leg := n.begins_with("thigh") or n.begins_with("calf")
+			v = way * hard * (0.35 if leg else 2.0) + Vector3.UP * hard * (0.0 if leg else 0.35) + across * hard * (0.1 if leg else 0.5)
+			match zone:
+				"head", "jaw":
+					v += (way * 1.2 + Vector3.UP * (1.4 if zone == "jaw" else 0.1)) * hard if n == "Head" else Vector3.ZERO
+				"belly":
+					v += way * 0.9 * hard if n == "pelvis" else Vector3.ZERO
+				"shins":
+					v = (way * 2.4 + Vector3.UP * 0.6) * hard if leg else way * 0.5 * hard
+		(b as PhysicalBone3D).linear_velocity = v
+
+
 func revive() -> void:
+	held = null
+	shown_shift = Vector3.ZERO
+	model.position = Vector3.ZERO
 	if dead:
 		_clear_actions()                   # a phase change revives a living boss: his stun runs on
 	if ragdoll != null:
@@ -1059,7 +1182,11 @@ func revive() -> void:
 		ragdoll.active = false
 	dead = false
 	_col.disabled = false
+	if not tree.active:
+		anim.stop(true)                    # a grab played his clips by hand
 	tree.active = true
+	for m in [low_reach, hook_reach, touch, flinch]:
+		m.active = true
 	foot_ik.active = true
 	twist.active = true
 	pose_blend.active = true
@@ -1071,6 +1198,50 @@ func revive() -> void:
 
 func is_ragdoll() -> bool:
 	return ragdoll != null and ragdoll.is_simulating_physics()
+
+
+# ---------------------------------------------------------------- where he's drawn (looks only)
+
+func _note_drawn() -> void:
+	if not skeleton.is_inside_tree():      # the scene's being taken down
+		return
+	if _seen_ids.is_empty():
+		for b: String in SEEN:
+			_seen_ids.append(skeleton.find_bone(b))
+	var to_world := skeleton.global_transform
+	for i in SEEN.size():
+		drawn[SEEN[i]] = to_world * skeleton.get_bone_global_pose(_seen_ids[i]).origin
+
+
+## Where that bone was last drawn: after his own proportions, the blow he just took, all of it.
+func bone_at(bone: String) -> Vector3:
+	return drawn.get(bone, global_position + Vector3.UP)
+
+
+## Called every tick by whoever runs the fight: be drawn between `near` and `far` metres from `who` in `left` seconds.
+## Two bodies the rules let stand half inside each other are drawn a step apart, and a blow the rules let land from
+## too far away is stepped into. The rules' own positions never change. Stop calling and he walks back.
+func stand_off(who: Node3D, near: float, far: float, left: float, most := STEP_OFF) -> void:
+	_off = {"who": who, "near": near, "far": far, "left": left, "most": most}
+
+
+func _keep_off(dt: float) -> void:
+	var want := Vector3.ZERO
+	var fast := STEP_BACK
+	if not _off.is_empty() and is_instance_valid(_off.who) and mode in ["ground", "crouch"]:
+		var apart: Vector3 = (global_position - _off.who.global_position - _off.who.shown_shift) * Vector3(1, 0, 1)
+		var d := apart.length()
+		var to := clampf(d, float(_off.near), float(_off.far))
+		if d > 0.05:
+			want = apart / d * clampf(to - d, -STEP_IN, float(_off.most))
+		fast = maxf(2.4, shown_shift.distance_to(want) / maxf(float(_off.left), dt))
+	_off = {}
+	if dt <= 0.0:
+		return
+	var was := shown_shift
+	shown_shift = shown_shift.move_toward(want, fast * dt)
+	_shift_v = was.distance_to(shown_shift) / dt
+	model.position = global_basis.inverse() * shown_shift
 
 
 # ---------------------------------------------------------------- helpers

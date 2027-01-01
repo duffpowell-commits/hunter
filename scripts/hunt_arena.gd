@@ -224,7 +224,9 @@ func _spawn_foe(label: String, at: Vector3, tint: Color, hp_value: float) -> voi
 	actor.can_climb = false
 	actor.can_vault = false
 	add_child(actor)
-	PaintedBody.dress(actor, label.to_lower())
+	var body := PaintedBody.dress(actor, label.to_lower())
+	actor.gives = Strikes.gives(label)
+	actor.set_meta("crawls", body != null and body._crawler != null)
 	var warning := UI.letter(Label3D.new())
 	warning.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	warning.text = "!"
@@ -364,9 +366,10 @@ func _foe_ai(dt: float) -> void:
 			actor.move_input = Vector2.ZERO
 		if foe.windup > 0.0:
 			foe.windup -= dt
-			actor.lead_in("enemy_swing", foe.windup)
+			_wind_up_at_hero(actor, Strikes.foe(foe.kind, "", int(foe.get("swings", 0))), foe.windup)
 			if foe.windup <= 0.0:
 				actor.act("enemy_swing")
+				foe.swings = int(foe.get("swings", 0)) + 1      # looks only: those with two take turns
 				foe.warn.visible = false
 				var boosted: bool = foe.kind == "Zealot" and choir_alive and choir_pos.distance_to(actor.global_position) < float(minions.choir_buff_radius)
 				if hero.global_position.distance_to(actor.global_position) < float(minions.get(key + "_hit_range", minions.hit_range)):
@@ -531,7 +534,9 @@ func silent_kill() -> bool:
 		return false
 	var actor: Character3D = _foes[i].actor
 	_face(actor.global_position - hero.global_position)
+	hero.strike = Strikes.hero({"id": "silent", "action": "heavy"}, 0.0)
 	hero.act("heavy")
+	_clinch(actor, "choke")
 	silent_kills += 1
 	get_node("/root/Subs").cue("[silent takedown]")
 	kill_foe(i)
@@ -573,13 +578,24 @@ func _damage_hero(amount: int, from_pos: Vector3, power := 0.5) -> bool:
 	hp = maxi(0, hp - amount)
 	hero_hits_taken += 1
 	combat.drop_combo()
-	hero.hit(from_pos + Vector3(0, 1.2, 0), power)
+	var from := _who_hit_from(from_pos)
+	hero.hit(from_pos + Vector3(0, 1.2, 0), power, _blow_of(from, hero, from.strike) if from != null else {})
+	if from != null:
+		_press(from, hero)
 	get_node("/root/Feel").impact(hero.global_position + Vector3(0, 1.3, 0), maxf(power, 0.2), self)
 	hero_hurt.emit(hp)
 	if hp <= 0:
 		hero.die((hero.global_position - from_pos).normalized() * 3.0 + Vector3(0, 1.5, 0))
 		hero_died.emit()
 	return true
+
+
+## Whoever stands where that blow came from and is in the middle of one; null for a thrown thing, a rock, the floor.
+func _who_hit_from(at: Vector3) -> Character3D:
+	for c: Character3D in [dummy] + _foes.map(func(f): return f.actor):
+		if is_instance_valid(c) and not c.dead and c.global_position.distance_to(at) < 0.3 and not c.strike.is_empty() and c.is_acting("enemy_swing"):
+			return c
+	return null
 
 
 ## DODGE with a trophy's help: the same roll, a shorter wait (M9).
@@ -629,7 +645,7 @@ func _check_hit() -> void:
 		_dice_shot_fx(forward, reach)
 		for target in targets:
 			if target != targets[0]:
-				target.hit(hero.global_position + Vector3(0,1.2,0),float(hit.power))
+				target.hit(hero.global_position + Vector3(0,1.2,0),float(hit.power), _blow_of(hero, target, {}))
 			_apply_damage(target, hit)
 
 

@@ -109,3 +109,11 @@ only the combat-set checklist and the proof that each clip plays.
   the first frame of `Idle` and the closed fists of `Punch_Jab`. Nothing downloaded.
 - Played only by `scripts/kill_scene.gd`, which also holds the shared timings. Honest limits: made for two bodies of
   one size (`kill_grip.gd` sets the hands on the bodies as drawn), faces don't move, and the boss lands in the same pose every time.
+
+## Set 6: strikes and grabs that meet a body (Jan 1, 2027)
+- File: `assets/anim/contact.res` (library `touch/`, 15 clips, 60 keys/s), sha256 `0b6bfb59be503b0d791c24132c0a62f2193deda3c1edea85855459c688e4fb94`. Re-running the bake gives the same file.
+- Made by `godot --headless --path . --script tools/bake_contact.gd`. Sources: Sets 1, 2 and 4 (all CC0). Nothing downloaded, no money spent.
+- Posed in code: `Heavy` (overhand), `Barge` (shoulder), `Spin` (back fist), `Upper`, `Embrace`, `Thrust`, `Smash`, and two matched
+  pairs, `Throw`/`Thrown` and `Choke`/`Choked`. Kept over their own feet: `Hook` (Set 4), `SlashA`, `SlashB`, `SlashC` (ual2/Sword_Regular_*).
+- Which move shows which, and when it lands: `data/strikes.json`. Honest limits: made for two bodies of one size (`scripts/touch.gd`
+  brings the hands onto the body as drawn), faces don't move, and a thrown man lands the same way every time.

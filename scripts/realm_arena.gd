@@ -905,6 +905,9 @@ func _execute_boss_move() -> void:
 		"charge":
 			_charge = {"dir": _aim, "left": float(data.get("distance", 6.0)), "speed": float(data.get("speed", 9.0)),
 				"hit_radius": float(data.get("hit_radius", 1.2)), "damage": int(data.damage), "hit": false}
+			dummy.strike = _boss_strike()
+			if dummy.strike.get("run", false):
+				dummy.hide_swing("enemy_swing")
 		"slam":
 			_hide_slam()
 			var flat := hero.global_position - _slam_at
@@ -993,6 +996,8 @@ func _clear_flock() -> void:
 			s.node.queue_free()
 	_shots.clear()
 	_charge = {}
+	dummy.hang = false
+	dummy.run_shown = 0.0
 	if not _flurry.is_empty():
 		dummy.stop_act("enemy_swing")          # the flurry's next blow may have started already
 	_flurry = {}
@@ -1052,6 +1057,22 @@ func _process(dt: float) -> void:
 	_light_desk()
 
 
+## Looks only. Ines flies in behind the point and it stays out; Rook runs and drops his shoulder for the last stride.
+## Either is drawn in front of Cain, not inside him, wherever the charge carries the body the rules know.
+func _show_charge() -> void:
+	var s: Dictionary = dummy.strike
+	var d := _flat_dist(dummy)
+	dummy.hang = bool(s.get("hang", false))
+	if s.get("run", false):
+		var eta := (d - float(_charge.hit_radius)) / float(_charge.speed)
+		var ahead: bool = _charge.dir.dot(hero.global_position - dummy.global_position) > 0.0
+		dummy.run_shown = 6.0
+		if not _charge.hit and ahead and eta < 0.2:
+			dummy.show_late("enemy_swing", eta, hero)
+	if d < float(s.gap[1]) + 1.0 and not hero.dead:
+		dummy.stand_off(hero, float(s.gap[0]), INF, 0.03, float(s.get("most", 0.45)))
+
+
 ## Everything a power leaves in the air: flurries, zones, shots, the charge, armor.
 func _tick_powers(dt: float) -> void:
 	if hero.dead or boss_defeated:
@@ -1061,7 +1082,7 @@ func _tick_powers(dt: float) -> void:
 	_armor_time = maxf(0.0, _armor_time - dt)
 	if not _flurry.is_empty():
 		_flurry.t = float(_flurry.t) - dt
-		dummy.lead_in("enemy_swing", float(_flurry.t))
+		_wind_up_at_hero(dummy, _boss_strike(int(_flurry.left)), float(_flurry.t))
 		if _flurry.t <= 0.0:
 			dummy.act("enemy_swing")
 			_burst(_flurry.data)
@@ -1105,9 +1126,12 @@ func _tick_powers(dt: float) -> void:
 		dummy.heading = atan2(_charge.dir.x, _charge.dir.z)
 		dummy.model.rotation.y = dummy.heading
 		_charge.left = float(_charge.left) - step
+		_show_charge()
 		if not _charge.hit and _flat_dist(dummy) < float(_charge.hit_radius):
 			_charge.hit = true
 			if _hurt("charge", int(_charge.damage), dummy.global_position, 0.9):
 				charge_hits += 1
 		if _charge.left <= 0.001:
 			_charge = {}
+			dummy.hang = false
+			dummy.run_shown = 0.0

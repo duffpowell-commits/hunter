@@ -84,6 +84,7 @@ func _ready() -> void:
 	# a dummy already in the tree left Vesper the training dummy's orange.
 	dummy.tint = boss_tint()
 	boss_body = PaintedBody.dress(dummy, boss_short().to_lower())
+	dummy.gives = Strikes.gives(boss_short())
 	if boss_body == null:
 		dummy._mats = Character3D.apply_toon(dummy.model, dummy.tint, dummy.rim, dummy.outline_px)
 	_boss_cd = float(rules.config.boss.first_cooldown)
@@ -243,7 +244,7 @@ func _enemy(dt: float) -> void:
 	if _boss_telegraph > 0.0:
 		dummy.move_input = Vector2.ZERO
 		_boss_telegraph -= dt
-		dummy.lead_in("enemy_swing", _boss_telegraph)
+		_wind_up_at_hero(dummy, _boss_strike(), _boss_telegraph)
 		if _boss_telegraph <= 0.0:
 			_execute_boss_move()
 		return
@@ -251,6 +252,11 @@ func _enemy(dt: float) -> void:
 	_boss_cd -= dt
 	if _boss_cd <= 0.0:
 		_begin_boss_move()
+
+
+## How the power he's winding up looks and where it lands (data/strikes.json "vesper:sermon" and so on).
+func _boss_strike(n := 0) -> Dictionary:
+	return Strikes.foe(boss_short(), _boss_move, n)
 
 
 ## Vesper turns to the hero and closes in between powers. Why (M2 review): he never moved or
