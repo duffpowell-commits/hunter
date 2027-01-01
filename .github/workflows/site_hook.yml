@@ -1,0 +1,27 @@
+name: site hook
+
+# When main's build finishes green, this signals duffpowell-commits/3-eyed-fox: a check mark named "build ready" on its newest main
+# commit. That repo then looks for itself which builds review and play have cleared, checks them, starts them in a browser, and puts
+# them on 3idfoxstudios.com and itch.io (its docs/UPDATES.md). No timer.
+# SITE_HOOK_TOKEN can only put check marks on commits in that one repo. Duff adds it under Settings > Secrets and variables > Actions.
+# This never touches the build: if it fails, the game and its downloads are fine and only the two pages wait.
+# The phone app on itch stays as it is until this repo's builds make a release export for players (#64).
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+    branches: [main]
+permissions: {}
+jobs:
+  signal:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Signal the website's repo
+        env:
+          GH_TOKEN: ${{ secrets.SITE_HOOK_TOKEN }}
+          SITE: repos/duffpowell-commits/3-eyed-fox
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::Add the SITE_HOOK_TOKEN secret. The website and itch.io stay on their last build."; exit 1; }
+          gh api "$SITE/statuses/$(gh api "$SITE/commits/main" --jq .sha)" -f state=success -f context="build ready" -f description="$GITHUB_REPOSITORY" --jq .created_at
