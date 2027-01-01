@@ -123,6 +123,10 @@ func _miss(p: Vector3, shoulder: Vector3, reach: float) -> float:
 	return maxf(0.0, p.distance_to(shoulder) - reach)
 
 
+## Where that bone of his is on screen. His skeleton's own numbers leave out what's laid over the clip: the old pose
+## easing out, the body giving to the blow. A hook that throws him again starts both, and the fist stopped 0.35 m short.
 func _at(bone: String) -> Vector3:
+	if _foe.get("drawn") != null and _foe.drawn.has(bone):
+		return _foe.drawn[bone]
 	var sk: Skeleton3D = _foe.skeleton
 	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin

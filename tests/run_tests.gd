@@ -7010,7 +7010,7 @@ func test_a_punch_after_the_hook_finds_him() -> void:
 			thrown += 1 if lying else 0
 			check(a.hits_landed == hits + 1 and a.dummy_hp < hp, "size %.2f: the %s counts" % [size, id])
 			if lying:
-				check(near < 0.35 * maxf(1.0, size), "size %.2f: the fist is on him when the %s counts (%.2f m from his body, head at %.2f m)" % [size, id, near, drawn[[a.dummy, "Head"]].y - a.dummy.global_position.y])
+				check(near < 0.25 * maxf(1.0, size), "size %.2f: the fist is on him when the %s counts (%.2f m from his body, head at %.2f m)" % [size, id, near, drawn[[a.dummy, "Head"]].y - a.dummy.global_position.y])
 		check(thrown >= 2, "size %.2f: some of them met him off his feet (%d)" % [size, thrown])
 		a.queue_free()
 		await process_frame

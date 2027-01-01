@@ -22,6 +22,8 @@ SILENT KILL were sword swings, LUNGE a shield bash, LAUNCHER a throw. Every enem
 6. *Grabs*: TAKEDOWN and SILENT KILL on a minion hold him (`scripts/clinch.gd`): hands on him from the moment Cain has him until he's
    on the floor. He's dead by the rules when he always was, and any move of Cain's lets go at once. Hollis's embrace closes round Cain.
 7. *HUSH*: every boss's head went inside Cain's. He stands a cheek's width off now.
+8. *Down on the floor*: a low punch aimed at the pose his clip was about to start, not the one on screen, so a hook that threw him again
+   stopped 0.33 m short (on main too). `scripts/low_reach.gd` reads the drawn body now: 0.14 m, and the test holds it under 0.25.
 
 Not done: the finisher still throws everyone within 3.2 m and only meets one of them; a boss survives TAKEDOWN, so he's seized and thrown but
 not pinned; grubs are too low to grab; thrown dice, papers and sermons still land without anything touching him.

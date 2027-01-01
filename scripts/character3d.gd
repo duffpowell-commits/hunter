@@ -172,7 +172,7 @@ var _seen_ids := PackedInt32Array()
 var _off := {}                          # who to stand off from, how far, and when by: stand_off()
 var _shift_v := 0.0
 var _blow := {}                         # the last blow he took, for the ragdoll to carry on
-const SEEN := ["pelvis", "spine_01", "spine_03", "neck_01", "Head", "calf_l", "calf_r", "hand_l", "hand_r"]
+const SEEN := ["pelvis", "spine_01", "spine_03", "neck_01", "Head", "calf_l", "calf_r", "thigh_l", "thigh_r", "hand_l", "hand_r"]
 var _low := ""                          # the action playing as its kneeling twin ("" = none)
 var _swapped := false                   # this swing changed between high and low on the way (re_aim)
 var _down_t := -1.0                    # seconds since he was thrown off his feet; -1 = standing
