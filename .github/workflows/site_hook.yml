@@ -1,0 +1,24 @@
+name: site hook
+
+# When main's build finishes green, tell duffpowell-commits/3-eyed-fox. It checks that build, starts it in a
+# browser, and puts it on 3idfoxstudios.com and the game's itch.io page (its docs/HOOK.md). No timer.
+# SITE_HOOK_TOKEN can only start that run. Duff adds it under Settings > Secrets and variables > Actions.
+# This never touches the build: if it fails, the game and its downloads are fine and only the two pages wait.
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+    branches: [main]
+permissions: {}
+jobs:
+  tell:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start the update
+        env:
+          GH_TOKEN: ${{ secrets.SITE_HOOK_TOKEN }}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::Add the SITE_HOOK_TOKEN secret. The website and itch.io stay on their last build."; exit 1; }
+          gh workflow run update_game.yml -R duffpowell-commits/3-eyed-fox --ref main -f game=the-devil-you-owe
