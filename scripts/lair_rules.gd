@@ -29,7 +29,14 @@ static func blank() -> Dictionary:
 		# Dec 31: which run that was (Save.id), so its file can't be played on if it couldn't be deleted.
 		"finished_run": "",
 		# Dec 23: ids of the old v3 runs whose rewards are in here already (save_game.gd _hand_over).
-		"carried": []}
+		"carried": [],
+		# Dec 31: the speeches this player has heard (ids from data/speeches.json, scripts/speech_scene.gd).
+		"said": []}
+
+
+## How many of the demons he hunts are still alive, Price among them. (An eaten one is a voice; Price never is.)
+static func bosses_left(p: Dictionary) -> int:
+	return GameData.load_json("realms").realms.size() - (p.get("voices", []) as Array).size()
 
 
 static func gain(p: Dictionary, delta: Dictionary) -> void:

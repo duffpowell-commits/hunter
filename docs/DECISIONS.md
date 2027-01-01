@@ -26,6 +26,42 @@ SILENT KILL were sword swings, LUNGE a shield bash, LAUNCHER a throw. Every enem
 Not done: the finisher still throws everyone within 3.2 m and only meets one of them; a boss survives TAKEDOWN, so he's seized and thrown but
 not pinned; grubs are too low to grab; thrown dice, papers and sermons still land without anything touching him.
 
+## 2026-12-31: Cain's tide speech, as the fight with Vesper opens (Claude; Duff, Dec 31)
+
+**Duff's calls:** the shape of a famous promise turned malevolent, "not overtly threatening ... inescapable"; "Love it" on the
+words; "All in one hunt"; "Make it early...I think its a good hook". They are Cain's first spoken words. **The words are
+his, exactly** (`test_the_tide_speech_is_duffs_words`): a changed line goes back to him.
+
+1. *Where.* The Pews, the moment the fight opens: after the AMBUSH tap, or when Vesper sees him first. Stalking, studying and
+   the ambush the first hunt teaches are untouched before it, and the ambush lands right after "Okay." with its free special.
+2. *Once per player.* The profile remembers it (`said`, filled in for old profiles). Dying, limping home or a later visit
+   never brings it back. An old profile hears it on its next church visit, while three or more of the six are alive; after
+   that "when there's two of you left" isn't a promise any more.
+3. *Nothing is booked until it's over.* The game doesn't save while he talks, so whoever closes the tab halfway comes back to
+   the stalk and hears it then. PAUSE (or a phone call) holds it and RESUME goes on; a kill ends instead.
+4. *A tap brings the next line, SKIP ends it.* One tap doesn't end all of it: a player who's hammering STRIKE would lose
+   the only time it's played. The first 0.6 s take no tap.
+5. *How.* `scripts/speech_scene.gd` plays `data/speeches.json` on the endings' stage (`scripts/ending_stage.gd`), in the room the
+   hunt already stands in; its people are made while the hunt loads. The words use the endings' low lettering, now in `UI`.
+6. *Subtitles only:* the game has no voice acting.
+
+## 2026-12-31: two phone apps, one without the DEV MENU (Claude; Duff: "Take the dev menu out", then "Yes, make two apps")
+
+The one app CI made was a debug export, so any player could open the DEV MENU (SKIP LEVEL, GOD MODE) with three fingers
+or five taps on the version. Three fingers happens by itself when two thumbs are playing.
+
+1. *`hunter.apk` is the players' app now*, a release export. `DebugMenu` only switches on in a debug one, so nothing in the
+   game had to change. It kept the name because every app already out there updates itself from that file: the itch
+   ones lose the menu with their next update.
+2. *`hunter-dev.apk` is Duff's*, the debug export with the menu. Same package, build number and key, so it goes over the
+   other and keeps the save. Duff's app before this one also asks for `hunter.apk`, so the dev one has to be put on by
+   hand once; from then on it asks for its own kind (`Config.apk_name()`).
+3. *CI checks it* with `tools/check_apks.sh`: both apps have our package, this build number, the update permissions and the
+   keystone's certificate (`signing/keystone.sha256`, the one every installed app has), and only the dev one is debuggable.
+   `tools/test_check_apks.sh` breaks each of those on purpose first. A build with a throwaway key fails now, because
+   its app couldn't go over an installed one. (Codex on ecc6ef2: written straight into `build.yml`, a failed signer
+   check was hidden by the pipe after it.)
+
 ## 2026-12-31: the four endings, picked at Price's desk (Claude; Duff, Dec 31: "Build the endings")
 
 **What decides, and why.** Duff, Dec 21 to 30: his choices pick the ending, with no meter; four endings; each leaves its own

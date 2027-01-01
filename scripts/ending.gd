@@ -11,7 +11,6 @@ const Stage = preload("res://scripts/ending_stage.gd")
 
 const ROLL_SPEED := 70.0           # canvas units a second
 const FAST := 5.0                  # a held tap speeds the roll up
-const WORDS_UP := 18                # canvas units from the bottom edge to the last line
 const BLACK := 2.2                 # seconds a shot that ends in the dark stays there before the credits
 
 var ending: Dictionary
@@ -54,7 +53,7 @@ func _ready() -> void:
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
-	add_child(_low_dark())
+	add_child(UI.low_dark())
 	black = ColorRect.new()
 	black.name = "Black"
 	black.color = Color.BLACK
@@ -65,7 +64,7 @@ func _ready() -> void:
 	var words := UI.story(self)
 	text = words[0]
 	sub = words[1]
-	_low_words()
+	UI.low_story(words)
 	dots = UI.label("", 16, UI.DIM)
 	dots.add_theme_font_size_override("font_size", mini(UI.font_size(16), 16))      # it shares the words' last row on a short phone
 	dots.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT      # out of the words' way, and of the names' later
@@ -89,38 +88,6 @@ func _ready() -> void:
 	get_node("/root/Subs").clear()
 	get_node("/root/Audio").music_layers("music_loop", "music_combat")
 	_show()
-
-
-## The introduction's lettering, but smaller and along the bottom edge, like subtitles: here somebody is standing where
-## the introduction's words go (Duff, Dec 31 2026: the big gold lines ran across people's bodies).
-func _low_words() -> void:
-	var story: VBoxContainer = get_node("Story")
-	story.offset_top = -WORDS_UP
-	story.offset_bottom = -WORDS_UP
-	story.add_theme_constant_override("separation", 0)
-	sub.add_theme_font_size_override("font_size", mini(UI.font_size(19), 25))
-	(story.get_node("Stroke") as Control).custom_minimum_size.y = 24
-
-
-## The dark the words stand on: only the bottom of the picture, so the faces keep their light.
-func _low_dark() -> TextureRect:
-	var g := Gradient.new()
-	g.set_color(0, Color(0.03, 0.02, 0.02, 0.0))
-	g.set_color(1, Color(0.03, 0.02, 0.02, 0.92))
-	var tex := GradientTexture2D.new()
-	tex.gradient = g
-	tex.width = 4
-	tex.height = 128
-	tex.fill_to = Vector2(0, 1)
-	var r := TextureRect.new()
-	r.name = "LowDark"
-	r.texture = tex
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.set_anchors_preset(Control.PRESET_FULL_RECT)
-	r.anchor_top = 0.66
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
 
 
 ## The lines after the title, one a shot.

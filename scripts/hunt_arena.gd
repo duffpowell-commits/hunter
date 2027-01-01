@@ -17,6 +17,10 @@ signal voice_moment(kind: String)
 const Realms = preload("res://scripts/realms.gd")
 const KillScene = preload("res://scripts/kill_scene.gd")
 var kill_scene: Node = null              # Cain's boss kill while it plays (looks only)
+const SpeechScene = preload("res://scripts/speech_scene.gd")
+var speech: Node = null                  # a speech still to come as the fight opens, or on now (looks only)
+
+signal speech_began
 
 const DUMMY_ONLY := ["enemy_attack_every", "enemy_telegraph", "enemy_damage", "dummy_max_hp"]
 
@@ -671,3 +675,32 @@ func play_kill(method: String, kind := "") -> Node:      # kind: which of the tw
 
 func in_kill_scene() -> bool:
 	return kill_scene != null
+
+
+# ---------------------------------------------------------------- a speech
+
+## This hunt opens with one (scripts/speech_scene.gd). Called while it loads.
+func will_say(id: String) -> void:
+	speech = SpeechScene.make(id, self, get_node("/root/Settings").get_value("low_graphics"))
+
+
+## The fight is about to open. True = there's something to be said first, and `then` opens it afterwards: nothing about
+## the fight may be booked before that.
+func speak_first(then: Callable) -> bool:
+	if speech == null or speech.playing:
+		return speech != null
+	speech.over.connect(func():
+		speech = null
+		then.call())
+	speech.play()
+	speech_began.emit()
+	return true
+
+
+func in_speech() -> bool:
+	return speech != null and speech.playing
+
+
+## A picture is on, a kill or a speech: the fight stands still behind it and nothing the player presses reaches it.
+func in_scene() -> bool:
+	return in_kill_scene() or in_speech()

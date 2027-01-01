@@ -234,13 +234,9 @@ func _enemy(dt: float) -> void:
 		var angle := acos(clampf(forward.dot(to_hero.normalized()), -1.0, 1.0)) if distance > 0.001 else 0.0
 		var seen := distance <= float(rules.config.stalking.sight_radius) and angle <= deg_to_rad(float(rules.config.stalking.view_cone_degrees) / 2.0)
 		rules.tick_stalking(rules.studied, distance, angle, hero.crouching, seen, dt)
-		if rules.engaged:
-			encounter_started = true
-			spotted = true
-			get_node("/root/Subs").cue("[%s spots you]" % boss_short())
-			voice_moment.emit("fight")
-		else:
+		if not rules.engaged or speak_first(_spotted):
 			return
+		_spotted()
 	if _boss_telegraph > 0.0:
 		dummy.move_input = Vector2.ZERO
 		_boss_telegraph -= dt
@@ -257,6 +253,23 @@ func _enemy(dt: float) -> void:
 ## How the power he's winding up looks and where it lands (data/strikes.json "vesper:sermon" and so on).
 func _boss_strike(n := 0) -> Dictionary:
 	return Strikes.foe(boss_short(), _boss_move, n)
+
+
+## He saw you first: the fight opens on his terms.
+func _spotted() -> void:
+	encounter_started = true
+	spotted = true
+	get_node("/root/Subs").cue("[%s spots you]" % boss_short())
+	voice_moment.emit("fight")
+
+
+func _ambush() -> void:
+	var result := rules.start_ambush()
+	encounter_started = true
+	_ambush_free_special = bool(result.get("free_first_special", false))
+	dummy.act("hit_chest")
+	get_node("/root/Subs").cue("[AMBUSH: %s is staggered]" % boss_short())
+	voice_moment.emit("fight")
 
 
 ## Vesper turns to the hero and closes in between powers. Why (M2 review): he never moved or
@@ -574,7 +587,7 @@ func _special_move(dir: String) -> Dictionary:
 
 
 func context_label() -> String:
-	if in_kill_scene():
+	if in_scene():
 		return ""
 	var combo_c := combo_move()
 	if not combo_c.is_empty() and not boss_defeated:
@@ -628,12 +641,8 @@ func context_action() -> void:
 	elif silent_target() >= 0:
 		silent_kill()
 	elif rules.ambush_ready():
-		var result := rules.start_ambush()
-		encounter_started = true
-		_ambush_free_special = bool(result.get("free_first_special", false))
-		dummy.act("hit_chest")
-		get_node("/root/Subs").cue("[AMBUSH: %s is staggered]" % boss_short())
-		voice_moment.emit("fight")
+		if not speak_first(_ambush):
+			_ambush()
 	elif boss_defeated and rules.finisher.is_empty():
 		finish_requested.emit()
 	elif boss_defeated and not rules.eaten:

@@ -30,9 +30,10 @@ static func repo() -> String:
 	return r if r != "" else FALLBACK_REPO
 
 
-## The APK in the dev release is named after the repo: <name>.apk
-static func apk_name() -> String:
-	return repo().get_file() + ".apk"
+## The APKs in the dev release are named after the repo: <name>.apk for players, <name>-dev.apk with the DEV MENU
+## (Dec 31 2026). Each app updates itself with its own kind, so Duff's keeps the menu and a player's never gets it.
+static func apk_name(dev: bool = dev_build()) -> String:
+	return repo().get_file() + ("-dev" if dev else "") + ".apk"
 
 
 static func release_url() -> String:
@@ -51,6 +52,6 @@ static func version_label() -> String:
 	return "v0.1.%d" % c if c > 0 else "v0.1"
 
 
-## Dev-only tools (debug menu): debug exports (the dev APK) and the editor. Never a release export.
+## Dev-only tools (debug menu): debug exports (<name>-dev.apk) and the editor. Never a release export.
 static func dev_build() -> bool:
 	return OS.is_debug_build()

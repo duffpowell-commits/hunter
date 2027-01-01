@@ -30,6 +30,11 @@ in every PR**, not only at the end: the log at the bottom is the running record.
 - `tools/fullrun.sh --ending new_partner` (or any of the four) plays from NEW GAME, earns it in the cage and picks it.
 - Still open from M12: choices that lower corruption, ERASE EVERYTHING.
 
+## A speech in a hunt (Dec 31 2026)
+- Cain's tide speech opens the fight with Vesper, once per player. A speech is an entry in `data/speeches.json`; how to write one is at
+  the top of `scripts/speech_scene.gd`, why it works as it does in docs/DECISIONS.md, 2026-12-31. Its words are Duff's pick: don't edit them.
+- Look at it with `tools/render_speech.gd` (stills or a film's frames). To hear it again on a played profile, take "tide" out of `said`.
+
 ## Lettering and icon (Dec 30 2026)
 - A story card uses `UI.story()`, a new heading `UI.title()`, a new name or warning in the world
   `UI.letter(Label3D.new())`, all else `UI.label()`.
@@ -56,7 +61,8 @@ in every PR**, not only at the end: the log at the bottom is the running record.
   can be finished there, and **M9, realm depth**. M10 is next.
 - Not built: full voice kits and grudges,
   Mom, Detective Wren, the story between hunts.
-- Live builds (from main, by CI): APK at Releases -> `dev` -> `hunter.apk`; browser at
+- Live builds (from main, by CI): two apps at Releases -> `dev`: `hunter.apk` for players (a release export, no
+  DEV MENU) and `hunter-dev.apk` for Duff (a debug export, with it). Each updates itself with its own kind. Browser at
   https://duffpowell-commits.github.io/hunter/.
 - Open PRs that are NOT this work (don't merge, don't build on): #43 Cain v5 model prototype,
   #44 its fix round (stacked on #43), #42 lair homecoming, #41 launcher icons, #12 art guide.
