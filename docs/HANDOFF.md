@@ -16,6 +16,13 @@ in every PR**, not only at the end: the log at the bottom is the running record.
 - A new screen goes in `tests/wide_screens.gd`; the fit test and `tools/render_wide.gd` pick it up.
 - Play it at the shape of Duff's phone with `SIZE=1560x720 tools/autoplay.sh`.
 
+## Hits and grabs (Jan 1 2027)
+- A new move, enemy or boss power needs a line in `data/strikes.json` (the format is at its top), or it uses the nearest one there is.
+  It says what the blow looks like and where on the body it lands. It can't change what the blow does.
+- New clip: a function in `tools/bake_contact.gd`, run it, commit `assets/anim/contact.res`. Keep him over his own feet: how far
+  apart the two stand is `gap`, not the clip. `test_every_blow_meets_the_body` measures whether it lands.
+- Cain's model can stand up to 1.15 m from `global_position` while he strikes (`shown_shift`). Rules read `global_position`, drawing reads `bone_at()`.
+
 ## The endings (Dec 31 2026)
 - The player picks one at Price's desk; what he did for Furfur decides which are there. Why and how: docs/DECISIONS.md, 2026-12-31.
 - A shot is one line in `data/endings.json` "shots"; the format is at the top of `scripts/ending_stage.gd`. Look at it with

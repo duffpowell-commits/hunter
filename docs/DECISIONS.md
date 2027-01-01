@@ -1,5 +1,33 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2027-01-01: hits and grabs that meet the body (Claude; Duff: "do what you can to make the hits and grabs in devil you owe more realistic")
+
+**Looks only. No damage, reach, timing, position or difficulty changed.** `test_contact_changes_only_the_picture` plays the
+same fight with and without it, tick for tick. `tools/fullrun.sh` seeds 1 and 2 matched main on every tick too, once the bot's dice
+were taken off the random stream it shares with footstep sounds (that sharing is why a plain run's `damage_taken` differs).
+
+What was wrong, measured on main 0bfb3ff: only the jab, cross and hook touched anyone. With empty hands HEAVY, SPIN, TAKEDOWN and
+SILENT KILL were sword swings, LUNGE a shield bash, LAUNCHER a throw. Every enemy and boss had one claw swipe, and it stopped 0.3 to
+1.7 m short of Cain. Every hit played one chest flinch from any side. A killed man stood still for half a second, then sank.
+
+1. *What a blow looks like and where it lands* is `data/strikes.json`, a line for each move, enemy and boss power: clip, limb, part
+   of the body, how far apart. `scripts/strikes.gd` reads it.
+2. *Bare-hand clips* and two matched grabs are baked by `tools/bake_contact.gd` (docs/ANIMATION_RECEIPTS.md, Set 6).
+3. *Distance*: the drawn body steps in or off (`Character3D.stand_off`, `shown_shift`); the body the rules know stays put, and he
+   walks back after. Two people never stand drawn inside each other.
+4. *The last centimetres*: `scripts/touch.gd` puts the fist, hands, foot, shoulder or blade on him for the frame the hit counts.
+5. *What it does to him*: `scripts/flinch.gd` pushes him the way the blow went, from the part it hit, as hard as it was, feet
+   planted, already giving on the frame that freezes. A dead man's ragdoll carries the last blow on. The white hit flash is half as
+   strong, so you can see it.
+6. *Grabs*: TAKEDOWN and SILENT KILL on a minion hold him (`scripts/clinch.gd`): hands on him from the moment Cain has him until he's
+   on the floor. He's dead by the rules when he always was, and any move of Cain's lets go at once. Hollis's embrace closes round Cain.
+7. *HUSH*: every boss's head went inside Cain's. He stands a cheek's width off now.
+8. *Down on the floor*: a low punch aimed at the pose his clip was about to start, not the one on screen, so a hook that threw him again
+   stopped 0.33 m short (on main too). `scripts/low_reach.gd` reads the drawn body now: 0.14 m, and the test holds it under 0.25.
+
+Not done: the finisher still throws everyone within 3.2 m and only meets one of them; a boss survives TAKEDOWN, so he's seized and thrown but
+not pinned; grubs are too low to grab; thrown dice, papers and sermons still land without anything touching him.
+
 ## 2026-12-31: Cain's tide speech, as the fight with Vesper opens (Claude; Duff, Dec 31)
 
 **Duff's calls:** the shape of a famous promise turned malevolent, "not overtly threatening ... inescapable"; "Love it" on the
@@ -134,7 +162,7 @@ His yes on the new film comes before any merge. Claude's calls, all easy to chan
    off. The scene looks for clear floor and a camera nothing drawn stands in front of; a boxed-in kill plays from high up.
    Painted people have their own arms and shoulders, so Cain's hands are set last of all, on the boss as drawn
    (`scripts/kill_grip.gd`); where an arm falls short, his hips go with it and his feet stay planted.
-5. *Not done:* SILENT KILL and TAKEDOWN on minions keep the heavy swing. A short neck snap for SILENT KILL is the
+5. *Not done (done Jan 1, 2027, above):* SILENT KILL and TAKEDOWN on minions keep the heavy swing. A short neck snap for SILENT KILL is the
    obvious next one, if Duff wants it.
 
 ## 2026-12-23: the whole game painted (Claude; Duff: "Get an art pass on hunter in its own lane please")

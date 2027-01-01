@@ -595,6 +595,7 @@ func chain_furfur() -> void:
 	refresh()
 
 
+const VENT_LANDS := 0.22                # s
 ## VENT: the hero takes it out on him with the hit it just unlocked.
 func vent_on_furfur(hit: Dictionary) -> void:
 	if caged_furfur == null:
@@ -602,9 +603,15 @@ func vent_on_furfur(hit: Dictionary) -> void:
 	var to := caged_furfur.global_position - hero.global_position
 	hero.heading = atan2(to.x, to.z)
 	hero.model.rotation.y = hero.heading
-	hero.act(str(hit.get("action", "hook")))
-	caged_furfur.hit(hero.global_position + Vector3(0, 1.2, 0), float(hit.get("power", 0.5)))
-	get_node("/root/Feel").impact(caged_furfur.global_position + Vector3(0, 1.3, 0), 0.5, self)
+	hero.strike = Strikes.hero(hit, 0.0)
+	hero.act(str(hit.get("action", "hook")), VENT_LANDS, caged_furfur)
+	# He feels it when it lands on him, not when it starts (Jan 1, 2027).
+	create_tween().tween_callback(func():
+		if caged_furfur == null or hero.dead:
+			return
+		hero.land_on(str(hit.get("action", "hook")), caged_furfur)
+		caged_furfur.hit(hero.global_position + Vector3(0, 1.2, 0), float(hit.get("power", 0.5)), _blow_of(hero, caged_furfur, hero.strike))
+		get_node("/root/Feel").impact(_met(caged_furfur), 0.5, self)).set_delay(VENT_LANDS)
 	get_node("/root/Subs").cue("[you take it out on Furfur: %s]" % str(hit.get("name", "")).to_lower())
 
 

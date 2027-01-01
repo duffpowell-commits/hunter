@@ -21,6 +21,8 @@ const PROP_PAINT := {"amb": 0.75, "amb_up": "d8c8a8", "amb_dn": "4a3a28", "rim":
 const CameraRig = preload("res://scripts/camera_rig.gd")
 const Combat = preload("res://scripts/combat.gd")
 const GameData = preload("res://scripts/game_data.gd")
+const Strikes = preload("res://scripts/strikes.gd")
+const Clinch = preload("res://scripts/clinch.gd")
 const UI = preload("res://scripts/ui.gd")
 const TOON = preload("res://shaders/toon.gdshader")
 const OUTLINE = preload("res://shaders/outline.gdshader")
@@ -121,6 +123,7 @@ var takedowns := 0
 var finishers := 0
 var _lunge := {}                       # {"move", "target"} while the hero dashes in to swing
 var _counter_lock := 0.0               # a whiffed COUNTER locks it out briefly (no mashing)
+var _at: Character3D = null            # who the swing in progress was started at (looks only)
 var _marks := {}                       # actor instance id -> its Demon Sight marker
 
 
@@ -167,6 +170,7 @@ func _ready() -> void:
 	hero.extra_actions = clips.merged({"let_it_out": "out/" + str(out.clip)})
 	add_child(hero)
 	hero_body = PaintedBody.dress(hero, "cain")
+	hero.gives = Strikes.gives("cain")
 	dummy = Character3D.new()
 	dummy.name = "Dummy"
 	dummy.tint = GameData.color(enemy.tint)
@@ -349,6 +353,7 @@ func _process(dt: float) -> void:
 	hero.guard = _fight_near()
 	hero_body.holding = _held != null
 	_move_age += dt * hero.time_scale        # hero time: hit-stop pauses the swing's clock too
+	_keep_apart()
 	if not _lunge.is_empty():
 		_update_lunge()
 	if _move.get("kind", "") == "finisher":
@@ -366,6 +371,53 @@ func _process(dt: float) -> void:
 	var near := not dummy.dead and hero.global_position.distance_to(dummy.global_position) < 5.0
 	get_node("/root/Audio").set_intensity(1.0 if near else 0.0)
 	_update_sight()
+
+
+## Cain is drawn where his blow belongs: a step in or a step off while he swings, and never standing inside the one he's
+## fighting. Looks only (Character3D.stand_off): where the rules have him doesn't change.
+const NEAREST := 0.86
+const LOW_GAP := [0.8, 1.3]            # a man on the floor: the kneeling punches reach this far (scripts/low_reach.gd)
+func _keep_apart() -> void:
+	if hero.dead or hero.dash_t > 0.0 or hero.is_acting("dodge") or hero.is_acting("knockback"):
+		return
+	var s: Dictionary = hero.strike
+	if not _move.is_empty() and s.get("what", "") == _move.action and s.has("gap") and hero.is_acting(_move.action):
+		var left := float(_move.get("hit_at", 0.0)) - _move_age
+		var v := _victim(_move) if left > 0.0 else _at
+		if v == null:
+			v = _at
+		if v != null and is_instance_valid(v) and left > -float(s.get("hold", 0.07)) - 0.05 and _flat_dist(v) <= combat.reach(_move) + 0.2 \
+				and (left > 0.0 or v.is_acting("knockback") == false and not v.dead or v.held != null):
+			var gap: Array = s.gap if hero._low != _move.action else LOW_GAP
+			hero.stand_off(v, float(gap[0]), float(gap[1]), left)
+			return
+	var close: Character3D = null
+	for t in _targets():
+		if is_instance_valid(t) and not t.dead and not t.floored_in(0.0) and (close == null or _flat_dist(t) < _flat_dist(close)):
+			close = t
+	if close != null and _flat_dist(close) < NEAREST:
+		hero.stand_off(close, NEAREST, INF, 0.14)
+
+
+## What the enemy's swing will look like, and him stepping into it while it comes.
+func _wind_up_at_hero(who: Character3D, how: Dictionary, left: float) -> void:
+	if left > 0.0 and not how.is_empty() and who._led == "":
+		who.strike = how
+	if how.get("run", false):                 # he crouches to run; the blow is at the far end
+		return
+	who.lead_in("enemy_swing", left, hero)
+	if who._led != "" and how.has("gap") and not hero.dead:
+		who.stand_off(hero, float(how.gap[0]), float(how.gap[1]), left)
+
+
+## The last blow's way, for the body that took it. `from` = who threw it, as drawn.
+func _blow_of(from: Character3D, to: Character3D, s: Dictionary) -> Dictionary:
+	var way := (to.global_position + to.shown_shift - from.global_position - from.shown_shift) * Vector3(1, 0, 1)
+	if way.length() < 0.05:
+		way = Vector3(sin(from.heading), 0, cos(from.heading))
+	way = way.normalized()
+	var side := float(s.get("side", 0.0))
+	return {"way": (way + way.cross(Vector3.UP) * side * 0.7).normalized(), "zone": str(s.get("zone", "chest")), "side": side, "much": float(s.get("much", 1.0)) * (0.35 if to.floored_in(0.0) else 1.0)}      # the floor takes the rest
 
 
 ## Cain puts his fists up while anyone who has noticed him is this close (looks only).
@@ -443,6 +495,30 @@ func _floor_spot(target: Character3D) -> Vector3:
 	return hero.low_reach.spot if hero.low_reach.is_on(target) else target.chest()
 
 
+## The frame it lands is the one that freezes: he has already given a little, and the fist has gone with him.
+func _press(from: Character3D, to: Character3D) -> void:
+	if from.touch.weight() > 0.0 and not to.dead:
+		for sk: Skeleton3D in [to.skeleton, from.skeleton]:
+			sk.set_bone_pose_position(0, sk.get_bone_pose_position(0))      # or it thinks nothing changed
+			sk.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+
+
+## Where the blow met him, for the sparks: the fist if it's on him, else his chest height as before.
+func _met(target: Character3D) -> Vector3:
+	if hero.touch.is_on(target) and hero.touch.weight() > 0.5:
+		return hero.touch.spot
+	if hero.hook_reach.is_on(target):
+		return hero.hook_reach.spot
+	return target.global_position + Vector3(0, 1.3, 0)
+
+
+## Cain has hold of him (scripts/clinch.gd). Nobody painted to crawl can be picked up.
+func _clinch(target: Character3D, id: String) -> void:
+	if target.dead or target.get_meta("crawls", false):
+		return
+	Clinch.take(self, hero, target, id)
+
+
 func _land_hit(target: Character3D) -> Dictionary:
 	_landed = true
 	var r := combat.land(_move)
@@ -457,11 +533,15 @@ func _land_hit(target: Character3D) -> Dictionary:
 	hits_landed += 1
 	var feel: Node = get_node("/root/Feel")
 	var low := target.floored_in(0.0)          # before the hit: a hook can throw him down again
-	if r.kind == "light":
+	if r.kind == "light" or not low:
 		hero.land_on(_move.action, target)
-	target.hit(hero.global_position + Vector3(0, 1.2, 0), float(r.power))
+	_at = target
+	if r.kind == "takedown" and not _is_boss(target) and not low:
+		_clinch(target, "throw")
+	target.hit(hero.global_position + Vector3(0, 1.2, 0), float(r.power), _blow_of(hero, target, hero.strike))
+	_press(hero, target)
 	hero.hit_stop(0.06 * feel.stop_scale)
-	feel.impact(_floor_spot(target) if low else target.global_position + Vector3(0, 1.3, 0), float(r.power), self)
+	feel.impact(_floor_spot(target) if low else _met(target), float(r.power), self)
 	if r.kind == "light":
 		_last_light_landed = true
 	if r.broke:
@@ -506,7 +586,7 @@ func _enemy(dt: float) -> void:
 	var d := hero.global_position.distance_to(dummy.global_position)
 	if telegraphing:
 		_tele_t -= dt
-		dummy.lead_in("enemy_swing", _tele_t)
+		_wind_up_at_hero(dummy, Strikes.foe("anyone"), _tele_t)
 		if _tele_t <= 0.0:
 			_swing(d)
 		return
@@ -539,7 +619,8 @@ func _swing(d: float) -> void:
 	hp = maxi(0, hp - int(enemy_damage))
 	hero_hits_taken += 1
 	combat.drop_combo()
-	hero.hit(dummy.global_position + Vector3(0, 1.2, 0), float(enemy.hit_power))
+	hero.hit(dummy.global_position + Vector3(0, 1.2, 0), float(enemy.hit_power), _blow_of(dummy, hero, dummy.strike))
+	_press(dummy, hero)
 	get_node("/root/Feel").impact(hero.global_position + Vector3(0, 1.3, 0), float(enemy.hit_power), self)
 	hero_hurt.emit(hp)
 	if hp <= 0:
@@ -745,7 +826,15 @@ func _begin(m: Dictionary, target: Character3D = null) -> void:
 	_landed = false
 	_move_age = 0.0
 	var v := _victim(m)
-	hero.act(m.action, float(m.get("hit_at", -1.0)), v if v != null else target)
+	if v == null:
+		v = target
+	_at = v
+	var hit_in := float(m.get("hit_at", -1.0))
+	var blade := float(weapon_data[combat.weapon].get("length", 0.8)) if combat.weapon != "" else 0.0
+	hero.strike = Strikes.hero(m, blade, v != null and v.floored_in(hit_in))
+	if v != null and v.model.scale.y > 1.15 and str(hero.strike.get("zone", "")) in ["head", "jaw"]:
+		hero.strike.zone = "chest"             # Rook's chin is over his head: what he can reach is Rook's chest
+	hero.act(m.action, hit_in, v)
 
 
 func _face(to: Vector3) -> void:
@@ -925,7 +1014,7 @@ func _check_finisher() -> void:
 	var r := _land_hit(victims[0])
 	for v in victims:
 		if v != victims[0]:
-			v.hit(hero.global_position + Vector3(0, 1.2, 0), float(r.power))
+			v.hit(hero.global_position + Vector3(0, 1.2, 0), float(r.power), _blow_of(hero, v, hero.strike))
 		_apply_damage(v, r)
 
 

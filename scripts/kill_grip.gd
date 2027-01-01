@@ -6,6 +6,7 @@ const FootIK = preload("res://scripts/foot_ik.gd")
 
 const LEAN := 0.45                     # how far his hips may follow a hand that falls short, feet planted (m)
 
+var lean := LEAN
 var holds := {}                        # "l" / "r" -> [where the wrist belongs (world), how much 0..1]
 
 
@@ -31,7 +32,7 @@ func _process_modification() -> void:
 			var leg := ["thigh_", "calf_", "foot_"].map(func(b): return sk.find_bone(b + s))
 			feet[leg] = sk.get_bone_global_pose(leg[2]).origin
 		var g := sk.get_bone_global_pose(hips)
-		g.origin += short.limit_length(LEAN)
+		g.origin += short.limit_length(lean)
 		sk.set_bone_global_pose(hips, g)
 		for leg: Array in feet:
 			_solve(sk, leg, feet[leg])
