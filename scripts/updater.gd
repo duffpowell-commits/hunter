@@ -3,7 +3,7 @@ extends CanvasLayer
 ## headless tests and the editor (no build number there).
 ##
 ## CI stamps every APK with a counting build number (res://build_code.txt + Android
-## version/code = the workflow run number) and on main uploads <repo>.apk plus version.json
+## version/code = the workflow run number) and on main uploads <repo>.apk, <repo>-dev.apk and version.json
 ## ({"code": N, "sha": "abc1234"}) to the repo's public "dev" release, version.json LAST.
 ## On launch, when the app comes back to the front, and every RECHECK_S while it stays open, this
 ## reads version.json; if its code is higher it offers UPDATE NOW, downloads the APK into user:// and hands it to Android's

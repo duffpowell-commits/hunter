@@ -114,7 +114,8 @@ func test_updater_compare() -> void:
 
 
 func test_config_paths() -> void:
-	check(Config.apk_name().ends_with(".apk"), "apk name")
+	check(Config.apk_name(false) == "hunter.apk", "a player's app updates itself with the players' app (%s)" % Config.apk_name(false))
+	check(Config.apk_name(true) == "hunter-dev.apk" and Config.apk_name() == Config.apk_name(OS.is_debug_build()), "and one with the DEV MENU with its own kind (%s)" % Config.apk_name())
 	check(Config.release_url().begins_with("https://github.com/") and Config.release_url().ends_with("/releases/download/dev/"), "release url")
 
 

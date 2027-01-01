@@ -1,5 +1,22 @@
 # Decisions log (catch-up file for Claude, Grok and any agent)
 
+## 2026-12-31: two phone apps, one without the DEV MENU (Claude; Duff: "Take the dev menu out", then "Yes, make two apps")
+
+The one app CI made was a debug export, so any player could open the DEV MENU (SKIP LEVEL, GOD MODE) with three fingers
+or five taps on the version. Three fingers happens by itself when two thumbs are playing.
+
+1. *`hunter.apk` is the players' app now*, a release export. `DebugMenu` only switches on in a debug one, so nothing in the
+   game had to change. It kept the name because every app already out there updates itself from that file: the itch
+   ones lose the menu with their next update.
+2. *`hunter-dev.apk` is Duff's*, the debug export with the menu. Same package, build number and key, so it goes over the
+   other and keeps the save. Duff's app before this one also asks for `hunter.apk`, so the dev one has to be put on by
+   hand once; from then on it asks for its own kind (`Config.apk_name()`).
+3. *CI checks it* with `tools/check_apks.sh`: both apps have our package, this build number, the update permissions and the
+   keystone's certificate (`signing/keystone.sha256`, the one every installed app has), and only the dev one is debuggable.
+   `tools/test_check_apks.sh` breaks each of those on purpose first. A build with a throwaway key fails now, because
+   its app couldn't go over an installed one. (Codex on ecc6ef2: written straight into `build.yml`, a failed signer
+   check was hidden by the pipe after it.)
+
 ## 2026-12-31: the four endings, picked at Price's desk (Claude; Duff, Dec 31: "Build the endings")
 
 **What decides, and why.** Duff, Dec 21 to 30: his choices pick the ending, with no meter; four endings; each leaves its own
