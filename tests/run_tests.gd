@@ -20,6 +20,9 @@ var bad := 0
 
 
 func _initialize() -> void:
+	# With no screen to draw on, Godot sleeps 6.9 ms after every frame. That was most of CI's two minutes, and it made a
+	# frame longer than the step _hurry asks for.
+	OS.low_processor_usage_mode_sleep_usec = 1
 	await process_frame   # autoloads are ready after the first frame
 	for m in get_method_list():
 		if m.name.begins_with("test_"):
@@ -607,8 +610,9 @@ func _ticks(k: int) -> void:
 
 ## The move tests watch real seconds of moves go by. On: up to four times as fast, with the step the game has
 ## (1/60 s) and never more than one of them in a frame, so nothing they look at is skipped however slow the machine.
-func _hurry(on: bool) -> void:
-	var fast := 4 if on else 1
+## `most`: a test that turns the crank itself (nothing in it reads a frame's real length) can go faster than four.
+func _hurry(on: bool, most := 4) -> void:
+	var fast := most if on else 1
 	Engine.time_scale = fast
 	Engine.physics_ticks_per_second = 60 * fast
 	Engine.max_physics_steps_per_frame = 1 if on else 8
@@ -7351,9 +7355,7 @@ func test_every_blow_meets_the_body() -> void:
 		var at := _as_drawn([a.hero, a.dummy])
 		var moves := {"jab": "l", "cross": "r", "hook": "r", "heavy": "r", "toward": "shoulder", "away": "r", "up": "r", "takedown": "lr", "finisher": "r"}
 		for id: String in moves:
-			await _until(func(): return a._free() and a.hero._acting.is_empty(), 240)
-			a.hero._clear_actions()
-			a.dummy._clear_actions()
+			_start_over(a)
 			a.dummy.velocity = Vector3.ZERO
 			a.hero.velocity = Vector3.ZERO
 			a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -float(row[0]))
@@ -7384,9 +7386,7 @@ func test_every_blow_meets_the_body() -> void:
 			check(a.hero.global_position.distance_to(a.dummy.global_position) < float(row[0]) + 0.1, what + ": and the rules never moved either of them")
 		# His turn.
 		for d: float in [0.7, 1.6]:
-			await _until(func(): return a._free() and a.hero._acting.is_empty(), 240)
-			a.hero._clear_actions()
-			a.dummy._clear_actions()
+			_start_over(a)
 			a.hp = a.max_hp
 			a.dummy.global_position = a.hero.global_position + Vector3(0, 0, -d)
 			await _ticks(14)
@@ -7401,10 +7401,19 @@ func test_every_blow_meets_the_body() -> void:
 	_hurry(false)
 
 
+## Both of them back on their feet with nothing going on: no move, no freeze, nobody half way down.
+func _start_over(a: Arena) -> void:
+	a._move = {}
+	for c: Character3D in [a.hero, a.dummy]:
+		c._clear_actions()
+		c.time_scale = 1.0
+		c.velocity = Vector3.ZERO
+
+
 ## Two fights with the same inputs, one with data/strikes.json and one without: who stands where, who's hurt, and every
 ## clock the rules read, tick for tick. All of this is paint.
 func test_contact_changes_only_the_picture() -> void:
-	_hurry(true)
+	_hurry(true, 16)
 	var data: Dictionary = Strikes.data()
 	var kept := {"cain": data.cain, "foes": data.foes}
 	var logs := []
