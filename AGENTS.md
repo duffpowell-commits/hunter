@@ -57,9 +57,11 @@ arena (`arena.gd` + `combat.gd`, numbers in `data/*.json`).
 - 3D characters: `Character3D` on the shared skeleton, real clips only (docs/MOVEMENT_3D.md).
 - Every gameplay number gets a TUNE slider (`standards/03`). Every new feature gets an autoplay PASS line.
 - Renderer is Compatibility everywhere. Visual decisions need real engine renders, saved to files.
-- Base canvas 720x1280 with `stretch/scale` 1.3333, so UI code still lays out on a 540-wide canvas
-  and the touch rule in `ui.gd` holds. The scale is Grok's choice waiting on Duff's review, not his
-  rule. Why (Nov 21): BUILD_SPEC asks for 720x1280; the starter's UI was tuned for 540 wide (docs/DECISIONS.md).
+- Widescreen: base canvas 1280x720 with `stretch/scale` 1.3333, so UI code lays out on a 960x540 canvas
+  (1170x540 on Duff's phone) and the touch rule in `ui.gd` holds. Orientation 4, sensor landscape. Why
+  (Dec 22, 2026): Duff's studio rule, "unless specified our games will be made widescreen", and he picked
+  this game to turn first (docs/DECISIONS.md, 2026-12-22). A new screen goes in `tests/wide_screens.gd`.
+  Where `standards/` still says portrait 540x960, this line wins until the starter's copy is synced here.
 - Push after every chunk of work; merge to main at the end of every milestone.
 - Up to three milestones per session, merged and handed off after each. Save renders to files, not chat.
 - After an engine upgrade delete `.godot/imported/` (stale cache = T-pose).
@@ -111,7 +113,7 @@ arena (`arena.gd` + `combat.gd`, numbers in `data/*.json`).
 - `tests/run_tests.gd` rule tests. `tools/` check_scripts.gd, test.sh, autoplay.sh, gen_audio.py.
 - `assets/audio/` (list every clip in SOURCES.md), `assets/art/`, `assets/models/`. `grok_art/` never ships.
 - `signing/` keystone (encrypted) + `unlock.sh`. `docs/renders/` autoplay screenshots, committed at
-  720x1280 (standards/00-core.md "Show, don't describe"; refresh them with `tools/autoplay.sh` after
+  1280x720 (standards/00-core.md "Show, don't describe"; refresh them with `tools/autoplay.sh` after
   visual changes). Only `gameplay.mp4` is ignored. Why (Nov 21 review): this line used to say they
   weren't committed, which contradicted that standard.
 - Starter docs that came along: docs/MILESTONE0.md (what the foundation does), docs/MOVEMENT_3D.md,
