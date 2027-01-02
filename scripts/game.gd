@@ -878,7 +878,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if _in_scene():
 		if e.is_pressed() and not e.is_echo():
 			if _in_speech():
-				arena.speech.next()
+				if e.is_action_pressed("pause"):
+					pause()
+				else:
+					arena.speech.next()
 			else:
 				arena.kill_scene.skip()
 		return
@@ -1001,6 +1004,7 @@ func _step_aside() -> void:
 ## The fight opens with a speech (scripts/speech_scene.gd). After it, the fight is saved as it opened.
 func _on_speech() -> void:
 	_step_aside()
+	arena.speech.pause_requested.connect(pause)
 	arena.speech.over.connect(func():
 		modulate.a = 1.0
 		checkpoint()

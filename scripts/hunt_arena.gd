@@ -202,7 +202,8 @@ func seen_people() -> Array:
 func _process(dt: float) -> void:
 	super._process(dt)
 	var room := get_node_or_null("PaintedRoom")
-	if room != null:
+	# Being spotted can start the speech inside super, clearing the wall openings mid-frame.
+	if room != null and not in_speech():
 		room.see(seen_people())
 	if get_tree().get_nodes_in_group("sheet").is_empty():
 		_tick_big_moment(dt)           # it waits behind an open sheet, so he sees it when the sheet closes

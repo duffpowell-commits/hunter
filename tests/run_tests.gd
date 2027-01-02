@@ -624,6 +624,11 @@ func _uncap(on: bool) -> void:
 
 ## A real press and release at a canvas point, through the viewport's own input.
 func _tap(at: Vector2) -> void:
+	_press_and_release(at)
+	await process_frame
+
+
+func _press_and_release(at: Vector2) -> void:
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
@@ -631,7 +636,6 @@ func _tap(at: Vector2) -> void:
 		e.position = at
 		e.global_position = at
 		root.push_input(e, true)
-	await process_frame
 
 
 ## A hero on a floor, ticked by the engine, for the move tests below.
@@ -7160,6 +7164,36 @@ func _behind_vesper(g: Control) -> void:
 	g.checkpoint()
 
 
+func _check_speech_pause(g: Control, key: bool) -> void:
+	var s: Node = g.arena.speech
+	var here := func(): return [s.stage.i, s._line, s.words.text, s.stage.t]
+	var before: Array = here.call()
+	if key:
+		var e := InputEventKey.new()
+		e.physical_keycode = KEY_ESCAPE
+		check(e.is_action("pause"), "Escape maps to PAUSE")
+		for down in [true, false]:
+			e.pressed = down
+			root.push_input(e, true)
+	else:
+		var b := _button(s._ui, "PAUSE")
+		check(b != null and b.is_visible_in_tree() and b.size.y >= UI.MIN_TOUCH, "speech has a visible PAUSE target")
+		if b == null:
+			return
+		_press_and_release(b.get_global_rect().get_center())
+	check(g.paused and g.modulate.a == 1.0 and not s._ui.visible and s.process_mode == Node.PROCESS_MODE_DISABLED, "PAUSE holds it, and the menu can be seen")
+	if not g.paused:
+		return
+	await process_frame
+	await process_frame
+	check(here.call() == before, "PAUSE holds the shot, words and clock")
+	check(root.get_node("Save").read().realm.engaged == false, "and saves nothing of it")
+	_press_and_release(_button(g.sheet_box, "RESUME").get_global_rect().get_center())
+	check(g.arena.in_speech() and not g.paused and here.call() == before and s._ui.visible and g.modulate.a == 0.0 and g.arena.process_mode == Node.PROCESS_MODE_DISABLED, "RESUME starts at that exact instant, the hunt still waiting")
+	await process_frame
+	check(s.stage.t > before[3], "the speech clock runs again")
+
+
 ## Nothing about the fight counts until he's done, and the ambush is worth what it was.
 func test_the_speech_comes_before_the_fight_and_once() -> void:
 	var prof := _fresh_profile("test_speech_profile")
@@ -7167,8 +7201,12 @@ func test_the_speech_comes_before_the_fight_and_once() -> void:
 	var g := await _pews_game(prof)
 	_behind_vesper(g)
 	var stood: Vector3 = g.arena.hero.global_position
-	g._context_action()
+	g._refresh_hud()
+	check(g.pick_btn.visible and g.arena.context_label() == "AMBUSH", "AMBUSH is there to tap")
+	await _tap(g.pick_btn.get_global_rect().get_center())
 	var a = g.arena
+	var wall: ShaderMaterial = a.get_node("PaintedRoom").tall[0].material_override
+	check(wall.get_shader_parameter("see_n") == 0, "AMBUSH: hidden fighters do not open walls")
 	check(a.in_speech() and not a.encounter_started and not a.rules.engaged and not a._ambush_free_special, "AMBUSH: he talks first, the fight hasn't opened")
 	check(g.modulate.a == 0.0 and a.process_mode == Node.PROCESS_MODE_DISABLED and a.speech.stage.cam.current and a.context_label() == "", "the HUD steps aside and the hunt stands still")
 	check(not a.hero.visible and not a.dummy.visible and not a._foes[0].actor.visible and not a.fox.visible, "only the two who play it are in the picture")
@@ -7181,11 +7219,10 @@ func test_the_speech_comes_before_the_fight_and_once() -> void:
 	check(a.speech.stage.i == 0 and a.speech.words.text.begins_with("Wherever one of you makes"), "a tap brings the words")
 	a.speech.next()
 	check(a.speech.stage.i == 1, "and the next one the next shot")
-	g.pause()
-	check(g.paused and g.modulate.a == 1.0 and not a.speech._ui.visible and a.speech.process_mode == Node.PROCESS_MODE_DISABLED, "PAUSE holds it, and the menu can be seen")
-	check(save.read().realm.engaged == false, "and saves nothing of it")
-	g.resume()
-	check(a.in_speech() and a.speech.stage.i == 1 and a.speech._ui.visible and g.modulate.a == 0.0 and a.process_mode == Node.PROCESS_MODE_DISABLED, "RESUME goes on where he stopped, the hunt still waiting")
+	await _tap(root.get_visible_rect().size / 2.0)
+	check(a.speech.stage.i == 1 and not a.speech.words.text.is_empty(), "pause mid-line after a tap")
+	await _check_speech_pause(g, false)
+	await _check_speech_pause(g, true)
 	var last: Node = a.speech
 	last._shot(last.stage.shots.size() - 1)
 	last.next()
@@ -7194,6 +7231,8 @@ func test_the_speech_comes_before_the_fight_and_once() -> void:
 	check(g.modulate.a == 1.0 and a.process_mode == Node.PROCESS_MODE_INHERIT and a.rig.cam.current and a.hero.visible and a.dummy.visible and a._foes[0].actor.visible, "and everything is back")
 	check(a.hero.global_position.is_equal_approx(stood), "Cain's where he stood")
 	check(save.read().realm.engaged == true and prof.data.said == ["tide"], "saved: the fight, and that he's said it")
+	await process_frame
+	check(wall.get_shader_parameter("see_n") == a.seen_people().size(), "AMBUSH: the walls follow the fighters again")
 	g.free()
 	await process_frame
 	prof.load_profile()
@@ -7207,9 +7246,12 @@ func test_the_speech_comes_before_the_fight_and_once() -> void:
 	g = await _pews_game(prof)
 	a = g.arena
 	a.hero.global_position = a.dummy.global_position + Vector3(0, 0.05, -1.9)
-	a._enemy(0.016)
+	await process_frame    # let the entire hunt frame finish after _enemy starts the speech
+	wall = a.get_node("PaintedRoom").tall[0].material_override
+	check(wall.get_shader_parameter("see_n") == 0, "spotted: hidden fighters do not reopen walls")
 	check(a.in_speech() and not a.encounter_started and not a.spotted, "Vesper sees him: he talks first there too")
-	(a.speech._ui.get_node("Screen/Skip") as Button).pressed.emit()
+	await _tap(_button(a.speech._ui, "SKIP").get_global_rect().get_center())
+	check(a.rig.cam.current and a.hero.visible and a.dummy.visible and wall.get_shader_parameter("see_n") == a.seen_people().size(), "spotted: camera, fighters and wall openings return")
 	check(not a.in_speech() and a.encounter_started and a.spotted and not a.rules.ambush_started and prof.data.said == ["tide"], "SKIP: the fight, on Vesper's terms, and it counts as said")
 	g.queue_free()
 	await process_frame

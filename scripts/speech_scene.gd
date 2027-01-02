@@ -15,6 +15,7 @@ extends Node3D
 ##   "lines":  [[seconds in, words], ...]; each one takes the last one's place
 
 signal over
+signal pause_requested
 
 const UI = preload("res://scripts/ui.gd")
 const GameData = preload("res://scripts/game_data.gd")
@@ -171,7 +172,7 @@ func _labels(on: bool) -> void:
 		l.layers = 1 if on else 0
 
 
-## Black bars, the words low down like an ending's, SKIP in its corner, and a tap anywhere to go on.
+## Black bars, the words low down like an ending's, PAUSE and SKIP in the corners, and a tap elsewhere to go on.
 func _screen() -> void:
 	_ui = CanvasLayer.new()
 	_ui.layer = 5
@@ -191,6 +192,14 @@ func _screen() -> void:
 	story[1].visible = false
 	words = story[0]
 	words.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var pause := UI.button("PAUSE", pause_requested.emit)
+	pause.name = "Pause"
+	pause.mouse_filter = Control.MOUSE_FILTER_STOP    # the press must not reach the tap-to-advance screen
+	pause.offset_left = 28
+	pause.offset_right = 170
+	pause.offset_top = 28
+	pause.offset_bottom = 28 + UI.MIN_TOUCH
+	all.add_child(pause)
 	var skip := UI.button("SKIP", finish)
 	skip.name = "Skip"
 	skip.anchor_left = 1.0
