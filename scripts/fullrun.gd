@@ -458,7 +458,7 @@ func _lair(game: Node, arena: Node, prof: Dictionary) -> void:
 
 
 func _hunt(game: Node, arena: Node, _prof: Dictionary) -> void:
-	if arena.call("in_kill_scene") == true:
+	if arena.call("in_scene") == true:
 		arena.bot_stick = Vector2.ZERO
 		return
 	var label := str(arena.call("context_label"))
